@@ -6,7 +6,9 @@ import { createFollowing } from '../src/arising/follows.js';
 import { lengthOf } from '../src/arising/lengths.js';
 import type { Stretch } from '../src/arising/playback.ts';
 // @ts-expect-error (the same)
-import { clockOf, settled } from '../src/arising/score.js';
+import { clockOf } from '../src/arising/score.js';
+// @ts-expect-error (the same)
+import { settled } from '../src/arising/score-laid.js';
 import type { Leaf } from '../src/language/eval.ts';
 import { begunIn, leavesOn, posesIn } from '../src/language/rounds.ts';
 
@@ -39,6 +41,6 @@ export function rehearse(
 /** A leaf as it is, once all that is in it is known to play. */
 export function forPage(leaf: Leaf): Leaf {
   if ('plant' in leaf) leavesOn(leaf.plant).forEach(forPage);
-  else clockOf(leaf, lengthOf);
+  else for (const note of clockOf(leaf, lengthOf).notes) process.stderr.write(`In "${leaf.name}": ${note}\n`);
   return leaf;
 }

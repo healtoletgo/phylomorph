@@ -85,7 +85,7 @@ export function lex(src: string): Tok[] {
           'unknown-unit',
           span(j, j + u[0].length),
           `Unknown unit "${u[0]}".`,
-          'Units are mm cm m km, ° (angle), m/s and s.',
+          'Units are mm cm m km, ° (angle), m/s, s and min.',
         );
       v *= spec[0];
       dim = spec[1];

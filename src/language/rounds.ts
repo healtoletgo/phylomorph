@@ -10,8 +10,8 @@ export interface Given {
 /** the most of one score that is looked at: more would take the build minutes to solve */
 const MOST = 100;
 
-/** one time through what goes on forever, or as many times as fit */
-const timesOf = (repeat: number | 'forever' | 'fill'): number => (typeof repeat === 'number' ? repeat : 1);
+/** one time through what goes on without end */
+const timesOf = (repeat: number | 'fill'): number => (typeof repeat === 'number' ? repeat : 1);
 /** how long a leaf is */
 function longOf(leaf: Leaf | Part, lengthOf: (leaf: Leaf | Part) => number): number {
   if (!('score' in leaf)) return lengthOf(leaf);

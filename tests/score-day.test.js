@@ -125,7 +125,7 @@ test('hours asleep are caught up in few parts a step', () => {
       aim: () => ({}),
     });
     const time = { now: () => now, paused: () => false };
-    const run = player.begin({ contents, repeat: 'forever' }, {}, {}, { time, say() {} });
+    const run = player.begin({ contents, repeat: 'fill' }, {}, {}, { time, say() {} });
     run.step();
     now = 4 * 3600;
     asked = 0;

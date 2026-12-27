@@ -2,6 +2,7 @@
 // A score being played: its parts begun when they are due, each by what plays its kind, as one process (meta/design/processes.md, A
 // score). A part whose thing has been taken, or that is out of sight, passes as silence.
 import { kindOf, lengthOf } from './lengths.js';
+import { happened } from './messages.js';
 import { poseThing } from './owners.js';
 import { clockOf } from './score.js';
 import { createTime } from './time.js';
@@ -114,6 +115,7 @@ export function createScorePlayer({ kinds, clock: page, current, set, seed = ane
       const { time, say, another } = with_;
       const score = /** @type {Leaf} */ ({ score: of });
       const clock = clockOf(score, lengthOf, seed());
+      for (const note of clock.notes) happened(note);
       const leaves = leavesOf(score);
       validateParts(leaves, (leaf) => Boolean(leaf['change'] || kinds[kindOf(leaf)]));
       const needs = [...new Set(leaves.flatMap(needsOf))];

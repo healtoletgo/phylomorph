@@ -1061,13 +1061,17 @@ let silence = object {
   input name: Text
   input duration: Duration
 }
-// A score: leaves played in order, all of them so many times over; forever is until it is stopped. With `together` they
-// all begin at once, and it is as long as the longest. In a score, `duration` is how long a part is, whatever the part:
-// a silence, a becoming, words, or a change, which takes all of it to come (with none, a change holds nothing up).
-// Given a `duration`, all of a score is that long, every round of it: a silence that fills takes what its other parts
-// leave, and what comes after the last of those ends as the score does. `repeat = fill` is as many times as fit.
+// A score: leaves played in order, laid out in time as Bell & Silence does. With `together` they all begin at
+// once, and it is as long as the longest. In a score, `duration` is how long a part is: a silence, a becoming,
+// words, or a change, which takes all of it to come (with none, a change holds nothing up).
+// A score that is played has the time its own `duration` says; one inside another takes what its place gives it.
+// First comes what must be there. Then `repeat` takes whole rounds of what is left: 5 is up to five, fill as many
+// as fit. Then silences that fill share the rest, and what comes after them ends as the score does. In a round of
+// a repeat nothing is left to fill.
 // `score { duration = 20min; contents = [bell {}, silence { duration = fill }, bell {}] }`
-let forever = 1/0
+// With no `duration`, what fills has no end: forever is fill's other name. A bell right after a bell waits a
+// second.
+let forever = fill
 let score = object {
   input name: Text
   input contents: List

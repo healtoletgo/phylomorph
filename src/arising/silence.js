@@ -14,7 +14,8 @@ export const createSilence = () => ({
     return {
       moving: () => !over && time.now() < duration,
       ...{ stop: end, end },
-      progress: () => `silence, ${Math.max(0, Math.ceil(duration - time.now()))} s left`,
+      progress: () =>
+        duration === Infinity ? 'silence' : `silence, ${Math.max(0, Math.ceil(duration - time.now()))} s left`,
     };
   },
 });

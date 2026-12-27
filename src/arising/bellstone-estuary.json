@@ -65,7 +65,7 @@
       { "name": "The bell", "bell": { "pitch": 1 } },
       {
         "name": "A bell now and then",
-        "score": { "contents": [{ "bell": { "pitch": 1 } }, { "silence": { "duration": 600 } }], "repeat": "forever" }
+        "score": { "contents": [{ "bell": { "pitch": 1 } }, { "silence": { "duration": 600 } }], "repeat": "fill" }
       }
     ],
     "here": [
@@ -463,7 +463,7 @@
             }
           }
         ],
-        "repeat": "forever"
+        "repeat": "fill"
       }
     }
   ],

@@ -2095,7 +2095,7 @@ type Length = number | [number, number] | 'fill';
 /** what a score plays; `duration`: all its rounds together */
 interface Played {
   contents: Part[];
-  repeat: number | 'forever' | 'fill';
+  repeat: number | 'fill';
   duration?: Exclude<Length, 'fill'>;
   together?: true;
 }
@@ -3848,17 +3848,15 @@ function scoreOf(v: Obj, path: string, at: Span, wrong: ReturnType<typeof wrongI
     const part = givenBy(item, leaf, name ?? `part ${i + 1}`, `${path}: ${name ?? `part ${i + 1}`}`, at) as Part;
     return { ...(name && { name }), ...part };
   });
-  const forever = repeat?.t === 'num' && repeat.v === Number.POSITIVE_INFINITY;
   const long = given(v, 'duration', at) && durationOf(v, 'duration', at, wrong);
-  if (long === 'fill')
-    return wrong('duration', 'a time for its "duration": what fills is a silence in it', 'duration = 10min');
   const together = given(v, 'together', at);
   if (together?.t !== 'bool') return wrong('together', '"together" to be true or false', 'together = true');
   if (together.v) apartIn(contents, (what) => wrong('contents', what, 'the two one after the other'));
   return {
     contents,
-    repeat: repeat?.t === 'fill' ? 'fill' : forever ? 'forever' : wholeOf(v, 'repeat', 1, at, wrong),
-    ...(long !== undefined && { duration: long }),
+    repeat: repeat?.t === 'fill' ? 'fill' : wholeOf(v, 'repeat', 1, at, wrong),
+    // (one that fills takes what its place gives it, as one that says nothing does)
+    ...(long !== undefined && long !== 'fill' && { duration: long }),
     ...(together.v && { together: true as const }),
   };
 }

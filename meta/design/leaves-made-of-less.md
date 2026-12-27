@@ -1,14 +1,14 @@
 # The leaves, made of less
 
 Status: **Shawn said yes, 27 December 2026. Orin has reviewed it; `duration`, `fill`, `repeat = fill` and lengths by chance are built, and `breathing` is no
-name the evaluator knows**: it is a score of the library. Shawn asked for the special names to go (“start removing them”), and
+name the evaluator knows**: it is a score of the library. **Later that day Shawn chose Bell & Silence's rules for all of it,** over Orin's changes. Shawn asked for the special names to go (“start removing them”), and
 then to look at the scores of Bell & Silence, whose meaning “was iterated on and worked out intuitively”. That overturned the first draft.
 
 ## What Bell & Silence settled
 
 From `bellandsilence`: `src/score/time.ts`, `src/score/kinds.ts` and `DESIGN.md` (“Time”); tried by running its own layout.
 
-| Question | There | Arising now |
+| Question | There | Arising before |
 |---|---|---|
 | What takes time | **A silence** (and a recording). A bell, a text, an image, a breath and a heart take none: each goes on over what follows | The same for bell, breath, heart. Words and practices have lengths of their own |
 | A silence's length | exact, between two times by chance, or **fill**: what is left | exact |
@@ -40,24 +40,37 @@ It made a silence an empty score with a `duration`, for one round. Bell & Silenc
 
 Both apps would then speak of time in one way, and a practice made in one could be played in the other.
 
-## The rules, as Orin settled them
+## The rules: Bell & Silence's
 
-1. `fill` is a value of its own, for a silence's `duration` and a score's `repeat`. `silence {}` says nothing, and is refused.
-2. A score's `duration` is for all its rounds. With nothing in it that fills, or too little time, it is refused with what it needs. In `repeat = n`,
-   what fills shares each round's time (in Bell & Silence it gets nothing, which here would be a silent nothing).
-3. A nested score keeps a `duration` of its own. One without, that has something to fill in it, fills as one silence would.
-4. `repeat = 5` is five. `repeat = fill` takes at least one round, then as many as fit, before silences share the rest. With no such silence,
-   the rest is quiet after its last round.
-5. What fills needs a time from around it. With `together`, each part has all of it. `passing`, `heart` and `breath` end with a score that has a time;
-   a bell rings on.
-6. `2min..5min` is drawn anew each round, from one seed for each playing. Whether it fits is checked with the silences at their longest. A score's
-   own `duration` may be drawn too.
+Shawn, 27 December: Bell & Silence's semantics for all. `src/arising/score-laid.js` is its layout (`time.ts`), carried over. 20,000 scores made at random were laid
+out by both, and every bell rang at the same time; what one refused, so did the other. Orin had changed six of these rules, and one more had changed by mistake.
+
+1. **What must be there comes first.** Then the repeats, in turn, take whole rounds of what is left. Then the silences that fill share the rest.
+   With none, the rest goes before what closes the score, which ends at its end.
+2. **`repeat = 5` is up to five,** and `repeat = fill` as many as fit. Where not one fits, it is left out.
+3. **In a round of a repeat nothing is left to fill:** a silence that fills takes no time there, and a repeat that fills plays once.
+4. **A score inside another takes what its place gives it.** Its own `duration` is for when it is played by itself.
+5. **With nothing in it that can take up time, a score ends early.** With too little time for what must be there, it is refused, saying what it needs.
+6. **A bell right after a bell waits a second.**
 7. **`circle` is a part beside others,** as `breath` is. The breaths beside it lay it, one share on each breath out, for as many whole breaths as
    its round has. With no breath beside it, or under one breath of time, it is refused. When its score is over the circle closes and the drop goes
    home, as a bell rings on. `breathing` is `[breath, circle, silence { duration = count * (inhale + exhale) }]`, written as before.
    **What changed:** the drop comes during the first breath in, not before it, and what follows begins after the last breath, not after the drop has gone home.
    So ten breaths last 100 s in a score, not 121.6. Shawn may want the old times: a silence before and after would give them.
-8. Two bells in a row sound at once: write the second between them.
+
+**What Arising adds, and nothing there has:** `together`, `circle`, words and practices with lengths of their own; and a score with no `duration` anywhere, in which
+what fills has no end (`forever` is another name for `fill`). What is left out, cut short or never reached is told in the messages, and by the build.
+
+## Reusing a score, there and here
+
+| | Bell & Silence | Arising |
+|---|---|---|
+| Using one from the library | an instance that follows its original | the same: `sit` |
+| Changing something on it | only that is its own; the rest follows the original | the same: `sit { duration = 5min }` |
+| One made from another, and so on | any depth | the same |
+| Undoing a change | Restore | take the line out |
+| Changing a part inside | by hand; the list then becomes a copy, whose parts still follow the library's | give the part a name (`part rest = …`) or an `input`; the list stays shared. Otherwise write the list again |
+| Adding a part to an inherited list | the same as above | write the list again: `[contents, bell {}]` is refused in a score, though it works for the leaves of a plant |
 
 ## What stays
 

@@ -40,7 +40,7 @@ test('a leaf by itself is a score of one part', () => {
   assert.deepEqual(begins(bell, 0, 1), [[0, 'bell']]);
 });
 test('a score that goes on forever begins its parts again and again', () => {
-  const now = score([bell, silence(600)], 'forever');
+  const now = score([bell, silence(600)], 'fill');
   assert.equal(clock(now).length, Infinity);
   assert.deepEqual(begins(now, 6e6, 6e6 + 600), [
     [6e6, 'bell'],
@@ -98,11 +98,8 @@ test('a passing with nothing of any length after it goes on until it is stopped'
   assert.deepEqual(on(followed, 10), []);
 });
 test('what could never be played is refused, by name', () => {
-  const forever = score([silence(1)], 'forever');
   assert.throws(() => clock(score([])), /no contents/);
-  assert.throws(() => clock(score([forever, { name: 'Last', bell: {} }])), /"Last" comes after/);
-  assert.throws(() => clock(score([silence(1), forever], 2)), /never comes round/);
-  assert.throws(() => clock({ name: 'Bells', ...score([bell], 3) }), /"Bells" repeats, but takes no time/);
+  assert.throws(() => clock({ name: 'Quick', ...score([silence(0.01)], 'fill') }), /"Quick" repeats without end/);
   for (const repeat of [-1, 1.5, Number.NaN, '3'])
     assert.throws(() => clock({ score: { contents: [silence(1)], repeat } }), /whole number/);
   assert.throws(() => clock(score([bell, silence(Number.NaN)])), /part 2 is NaN seconds/);
@@ -142,7 +139,7 @@ test('what may still begin', () => {
   assert.deepEqual(left(settling, 0), ['view', 'bell', 'silence', 'breathing']);
   assert.deepEqual(left(settling, 30.1), ['bell']);
   assert.deepEqual(left(settling, 91), []);
-  const forever = score([breathing, score([bell, silence(5)], 'forever')]);
+  const forever = score([breathing, score([bell, silence(5)], 'fill')]);
   assert.deepEqual(left(forever, 1e6), ['bell', 'silence']);
   const twice = score([bell, silence(5)], 2);
   assert.deepEqual(left(twice, 3), ['bell', 'silence']);
@@ -154,34 +151,54 @@ const given = (duration, contents, repeat) => ({ score: { contents, duration, ..
 const rings = (of) => begins(of, 0, 1e5).flatMap(([at, what]) => (what === 'bell' ? [at] : []));
 const fill = silence('fill');
 
+const notes = (of) => clock(of).notes.join(' ');
+
 test('a silence that fills takes the time that is left, and what closes ends at the end', () => {
   assert.deepEqual(rings(given(600, [bell, fill, bell])), [0, 600]);
   assert.deepEqual(rings(given(600, [bell, fill, bell, fill, bell])), [0, 300, 600]);
-  assert.deepEqual(rings(given(100, [score([bell, fill], 4), bell])), [0, 25, 50, 75, 100]);
-  assert.deepEqual(rings(given(600, [given(300, [bell, fill, bell]), fill, bell])), [0, 300, 600]);
-  assert.equal(clock(given(100, [bell, fill], 7)).length, 100);
   assert.deepEqual(on(given(60, [{ breath: {} }, fill]), 60), []);
+  // with no time given, it has no end
+  assert.equal(clock(fill).length, Infinity);
+  assert.match(notes(score([bell, fill, bell])), /Part 3 never comes/);
 });
 test('a score repeats as many times as fit, and the rest comes before what closes', () => {
-  const each = score([silence(240), bell], 'fill');
-  assert.deepEqual(rings(given(1000, [each, bell])), [240, 480, 720, 960, 1000]);
-  assert.deepEqual(rings(given(1000, [each, fill, bell])), [240, 480, 720, 960, 1000]);
-  assert.deepEqual(on(given(1000, [each, bell]), 980), []);
+  const each = (repeat) => score([silence(240), bell], repeat);
+  assert.deepEqual(rings(given(1000, [each('fill'), bell])), [240, 480, 720, 960, 1000]);
+  assert.deepEqual(rings(given(1000, [each('fill'), fill, bell])), [240, 480, 720, 960, 1000]);
+  assert.deepEqual(on(given(1000, [each('fill'), bell]), 980), []);
+  // a number is up to that many, and what does not fit is told
+  assert.deepEqual(rings(given(1000, [each(2), fill, bell])), [240, 480, 1000]);
+  assert.deepEqual(rings(given(1000, [each(9), fill, bell])), [240, 480, 720, 960, 1000]);
+  assert.match(notes(given(1000, [each(9), fill, bell])), /Part 1 plays 4 of its 9 times: no more fit/);
+  assert.deepEqual(rings(given(100, [each('fill'), fill, bell])), [100]);
+  assert.match(notes(given(100, [each('fill'), fill, bell])), /Part 1 is left out/);
 });
-test('a time that can not be kept is refused, with what it needs', () => {
-  const no = (of, says) => assert.throws(() => clock(of), says);
-  no(given(600, [silence(700), fill, bell]), /given 10 min, and needs at least 11 min 40 s/);
-  no(given(600, [bell]), /its parts take 0 s/);
-  no(score([bell, fill]), /nothing it is in has a time/);
-  no(fill, /nothing it is in has a time/);
-  no(score([bell, fill], 'forever'), /repeats forever/);
-  no(given(60, [bell, fill], 'fill'), /how long one time is must be known/);
-  no(given(60, [score([bell, silence(3)], 'forever')]), /goes on forever/);
-  no(given(60, [fill, passing(1)]), /begins just as it ends/);
+test('in a round of a repeat nothing is left to fill: a fill takes no time, a repeat plays once', () => {
+  assert.deepEqual(rings(given(60, [score([bell, fill], 3), bell])), [0, 0, 0, 60]);
+  assert.match(notes(given(60, [score([bell, fill], 3), bell])), /takes no time/);
+  const inner = score([silence(5), bell], 'fill');
+  assert.deepEqual(rings(given(60, [score([inner, silence(4)], 2), fill, bell])), [5, 14, 60]);
+  assert.deepEqual(rings(given(60, [score([score([silence(5), bell], 3), silence(4)], 2), fill, bell])).length, 7);
+});
+test('a score inside another takes what its place gives it', () => {
+  const sit = given(1800, [bell, fill, bell]);
+  assert.deepEqual(rings(sit), [0, 1800]);
+  assert.deepEqual(rings(given(60, [sit, silence(1), bell])), [0, 59, 60]);
+  assert.match(notes(given(60, [sit, silence(1), bell])), /takes the time its place gives it, not 30 min of its own/);
+});
+test('a bell right after a bell waits a second, and those played together do not', () => {
+  assert.deepEqual(rings(score([bell, bell, bell])), [0, 1, 2]);
+  assert.deepEqual(rings(score([bell], 3)), [0, 1, 2]);
+  assert.deepEqual(rings({ score: { contents: [bell, bell], together: true } }), [0, 0]);
+});
+test('a time that can not be kept is refused, or told when it only ends early', () => {
+  assert.throws(() => clock(given(600, [silence(700), fill, bell])), /given 10 min, and needs at least 11 min 40 s/);
+  assert.deepEqual(rings(given(60, [bell, silence(10), bell])), [0, 10]);
+  assert.match(notes(given(60, [bell, silence(10), bell])), /takes 10 s, not the 60 s|takes 10 s, not the 1 min/);
 });
 
 test('a silence between two times is drawn anew each round, the same whenever it is asked about', () => {
-  const sometime = score([silence([15, 45]), bell], 'forever');
+  const sometime = score([silence([15, 45]), bell], 'fill');
   const one = clockOf(sometime, lengthOf, 7);
   const at = [...one.between(0, 3600)].flatMap((part) => (kind(part) === 'bell' ? [part.began] : []));
   const waits = at.map((when, i) => when - (at[i - 1] ?? 0));
@@ -205,15 +222,12 @@ test('chance never moves the end, nor makes what was said to fit not fit', () =>
       if (leaf.silence) assert.ok(Math.abs(ends - began - leaf.silence.duration) < 1e-9);
   }
   assert.throws(() => clock(given(60, [silence([10, 90]), fill])), /needs at least 90 s/);
-  assert.throws(() => clock(given(60, [silence([10, 60]), bell])), /its parts take 10 s/);
 });
 test('whether a score can be played never hangs on chance', () => {
   // (the breath comes last there only when one round fits)
   const inner = given([104, 451], [{ breath: {} }, silence([7, 9]), score([silence(25)], 2), bell], 'fill');
-  const shares = score([bell, fill], 3);
   for (let seed = 0; seed < 50; seed++) {
     clockOf(given(735, [silence(26), inner], 'fill'), lengthOf, seed);
-    assert.equal(rings(given(60, [silence([1, 59]), shares])).length, 3);
-    assert.throws(() => clockOf(given(60, [silence([1, 60]), shares]), lengthOf, seed), /needs at least 60.3 s/);
+    assert.throws(() => clockOf(given(60, [silence([1, 61]), fill]), lengthOf, seed), /needs at least 61 s|1 min 1 s/);
   }
 });

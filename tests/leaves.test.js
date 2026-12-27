@@ -238,13 +238,13 @@ test('a score plays leaves, over and over, and never a menu', () => {
     name: 'A',
     score: {
       contents: [{ name: 'North', change: { pan: 0, tilt: 0, fov: 40 } }, { bell: { pitch: 1 } }],
-      repeat: 'forever',
+      repeat: 'fill',
     },
   });
 });
 test("the prelude's scores can be begun in any world", () => {
   const { scores } = withLeaf('north');
-  assert.ok(scores.anywhere.some((leaf) => 'score' in leaf && leaf.score.repeat === 'forever'));
+  assert.ok(scores.anywhere.some((leaf) => 'score' in leaf && leaf.score.repeat === 'fill'));
   assert.deepEqual(scores.here, []);
 });
 

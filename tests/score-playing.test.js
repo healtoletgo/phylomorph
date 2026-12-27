@@ -103,7 +103,7 @@ test('the last bell rings out, and a pause holds the rest', () => {
 });
 test('a bell now and then goes on until it is stopped', () => {
   const one = page();
-  one.begin([bell, silence(60)], 'forever');
+  one.begin([bell, silence(60)], 'fill');
   one.pass(600);
   assert.equal(one.did.filter(([due, , what]) => what === 'begins' && due <= 600).length, 11);
   one.processes.stopNewest();
@@ -141,7 +141,7 @@ test('what another takes passes as silence, and with nothing else left the score
   one.pass(80);
   assert.equal(one.did.filter(([, name, what]) => name === 'attending' && what === 'begins').length, 2);
   const two = page();
-  two.begin([attending, silence(500), attending], 'forever');
+  two.begin([attending, silence(500), attending], 'fill');
   two.pass(5);
   two.owners.act('breath');
   two.pass(2);
@@ -170,14 +170,14 @@ test('what only says how things are is so at its time, unless its hour is taken'
 });
 test('a score of what is out of sight ends', () => {
   const one = page();
-  one.begin([{ attending: { ...attending.attending, hidden: 'The sun is down.' } }], 'forever');
+  one.begin([{ attending: { ...attending.attending, hidden: 'The sun is down.' } }], 'fill');
   one.pass(1);
   assert.deepEqual([one.told, one.names()], [['The sun is down.'], []]);
 });
 test('what was out of sight once is played when it comes round again', () => {
   const one = page();
   const seen = { ...attending.attending, hidden: 'The sun is down.' };
-  one.begin([bell, silence(30), { attending: seen }], 'forever');
+  one.begin([bell, silence(30), { attending: seen }], 'fill');
   one.pass(35);
   assert.deepEqual(one.told, ['The sun is down.']);
   seen.hidden = undefined;
