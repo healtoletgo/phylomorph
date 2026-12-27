@@ -10,6 +10,7 @@ origin and the tips of its three axes, one unit long. What was not seen is NaN.
 """
 
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -19,8 +20,24 @@ import ezc3d
 import numpy as np
 
 
+def opened(path):
+    try:
+        return ezc3d.c3d(str(path))
+    except RuntimeError as error:
+        # (Visual3D writes a group for segments even where there are none, with nothing in it, and ezc3d refuses the file for
+        # that: the empty group is given a name that says nothing to it)
+        if "DATA_START is not present in ROTATION" not in str(error):
+            raise
+        # (a group is the length of its name, its number below nought, and its name)
+        data, groups = re.subn(rb"(\x08[\x80-\xff])ROTATION", rb"\1NOTHING_", path.read_bytes())
+        if groups != 1:
+            raise
+        path.write_bytes(data)
+        return ezc3d.c3d(str(path))
+
+
 def read(path):
-    c = ezc3d.c3d(str(path))
+    c = opened(path)
     point = c["parameters"]["POINT"]
     labels, parts = [], []
     marks = c["data"]["points"]

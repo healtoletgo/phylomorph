@@ -72,4 +72,47 @@ function theia(): Marks {
   const worked = SIDES.flatMap((side): Point[] => [`knuckle.index.${side}`, `knuckle.little.${side}`]);
   return { up: 'z', at, worked: ['head', ...worked] };
 }
-export const MARKS = { theia: theia() } satisfies Record<string, Marks>;
+type Mix = readonly (readonly [label: string, share: number])[];
+/** several places mixed, each with its share */
+const mixed = (...parts: readonly (readonly [Mix, number])[]): Mix =>
+  parts.flatMap(([mix, share]) => mix.map(([label, part]) => [label, part * share] as const));
+const half = (a: string, b: string): Mix => [
+  [a, 0.5],
+  [b, 0.5],
+];
+/** UMONS's 68 markers, on the skin: a joint is midway between those on its two sides. The hip and shoulder have one only on the
+ * outside, so they are set in from it: the hip by three tenths of the way to the other hip's, the shoulder by a seventh of the
+ * way down the upper arm. */
+function umons(): Marks {
+  const front = half('LFHD', 'RFHD');
+  const neck = half('CV7', 'CLAV');
+  const at: Marks['at'] = {
+    head: mixed([front, 0.5], [half('LBHD', 'RBHD'), 0.5]),
+    neck,
+    // (the band is worn higher in front than behind: the nose is under it)
+    nose: mixed([front, 0.87], [neck, 0.13]),
+  };
+  for (const side of SIDES) {
+    const other = side === 'L' ? 'R' : 'L';
+    const elbow = half(`${side}_HLE`, `${side}_HME`);
+    Object.assign(at, {
+      [`ear.${side}`]: half(`${side}FHD`, `${side}BHD`),
+      [`shoulder.${side}`]: mixed([[[`${side}AC`, 1]], 6 / 7], [elbow, 1 / 7]),
+      [`elbow.${side}`]: elbow,
+      [`wrist.${side}`]: half(`${side}_RSP`, `${side}_USP`),
+      [`knuckle.index.${side}`]: [[`${side}_HM1`, 1]],
+      [`knuckle.little.${side}`]: [[`${side}_HL5`, 1]],
+      [`hip.${side}`]: [
+        [`${side}_FTC`, 0.7],
+        [`${other}_FTC`, 0.3],
+      ],
+      [`knee.${side}`]: half(`${side}_FLE`, `${side}_FME`),
+      [`ankle.${side}`]: half(`${side}_FAL`, `${side}_TAM`),
+      [`heel.${side}`]: [[`${side}_FCC`, 1]],
+      [`toe.${side}`]: half(`${side}_FM1`, `${side}_FM5`),
+    });
+  }
+  const worked = SIDES.flatMap((side): Point[] => [`shoulder.${side}`, `hip.${side}`]);
+  return { up: 'z', at, worked: ['nose', ...worked] };
+}
+export const MARKS = { theia: theia(), umons: umons() } satisfies Record<string, Marks>;

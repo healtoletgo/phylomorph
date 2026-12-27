@@ -86,6 +86,23 @@ function stances(): Reader {
       }),
   };
 }
+function umons(): Reader {
+  const { page, licence, credit } = DATABASES.umons;
+  const file = 'Segmented_C3D.zip';
+  const zip = kept('umons', file);
+  const source = { url: page, licence, credit, sha256: sumOf('umons', file) };
+  return {
+    names: () => inside(zip).filter((name) => name.endsWith('.c3d')),
+    read: (names) =>
+      takesOfC3d(zip, names, MARKS.umons, (name) => {
+        const [, who, , , what, way] = /P(\d+)T(\d+)C(\d+)G(\d+)D(\d+)S\d+/.exec(name) ?? [];
+        if (!what) throw new Error(`${name} is not named by person, take, class and technique as its database says.`);
+        // (it numbers its techniques and does not name them)
+        const says = `tai chi, technique ${Number(what)} of 13, way ${Number(way)}`;
+        return { name: `umons ${path.basename(name, '.c3d')}`, person: `umons ${who}`, says, source };
+      }),
+  };
+}
 function videos(): Reader {
   const files = DATABASES.videos.files.filter((file) => file.own);
   const model = kept('videos', 'pose_landmarker_heavy.task');
@@ -108,7 +125,7 @@ function videos(): Reader {
     },
   };
 }
-const READERS: Record<string, () => Reader> = { cmu, stances, videos };
+const READERS: Record<string, () => Reader> = { cmu, stances, umons, videos };
 export const takeFile = (source: string, name: string): string =>
   kept('takes', source, `${name.replace(/\.\w+$/, '').replaceAll('/', ' ')}.json`);
 
