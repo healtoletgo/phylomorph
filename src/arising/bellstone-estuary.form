@@ -40,6 +40,11 @@ let stones = object {
   part broad = rock { where = @E/0.95m; height = 0.5m; width = 1.2m }
   part small = rock { where = @SW/0.8m; height = 0.26m; width = 0.42m; matter = mossStone }
 }
+// (a score that the page's menu and the seed's both begin)
+let settling = score { name = "Settling"; contents = [
+  hillside, bell {}, silence { duration = 20s }, breathing { name = "Six breaths"; count = 6 }, bell {}] }
+// The small clearing before the Eye, on a low rise: someone sits there, and the stone lies beside them.
+let clearing = @10°/8m
 world {
   seaLevel = -13.65m
   groundAtEye = -1.65m
@@ -140,6 +145,7 @@ world {
       part backTop = pin { where = @E.75/1500m/225m; radius = 420m }
     }
     part eye = pin { where = @N/0m/-1.65m; radius = 12m }
+    part rise = pin { where = @8°/8.2m/-1.15m; radius = 6m }
     part control01 = pin { where = @N/20m/-1.15m }
     part control02 = pin { where = @NE/100m/5m }
     part control03 = pin { where = @E/20m/-0.25m }
@@ -268,9 +274,6 @@ world {
     part fringe = whitewater { from = @290.7°/173m; to = @291.2°/153m; width = 8m; bend = 2m; cover = 0.84 }
   }
 
-  // Something the mind says, standing in the meadow as a stone does.
-  part thought = words { text = "here"; where = @13.6°/58m; height = 3m }
-
   // Rocks stand where they are written, on the ground.
   part rocks = object {
     part byTheStones = mushroom { where = @38°/13m }
@@ -315,8 +318,8 @@ world {
       spacing = 1.5m; scale = 0.3..1.6 }
     // low broad boulders in loose groups, a large one and a few smaller, as the photographed references have them
     part inTheGrass = object {
-      part fieldRock1 = rock { where = @N.2222/9.5m; height = 0.80m; width = 1.45m }
-      part fieldRock2 = rock { where = @N.4646/10.6m; height = 0.33m; width = 0.61m }
+      part fieldRock1 = rock { where = @355.5°/10.4m; height = 0.80m; width = 1.45m }
+      part fieldRock2 = rock { where = @25.5°/8.7m; height = 0.42m; width = 0.95m }
       part fieldRock3 = rock { where = @NNW.7155/7.8m; height = 0.49m; width = 1.07m }
       part fieldRock4 = rock { where = @N.6667/17.0m; height = 1.00m; width = 1.78m }
       part fieldRock5 = rock { where = @N.5427/19.9m; height = 0.66m; width = 0.96m }
@@ -430,8 +433,8 @@ world {
     part valleyForest = population {
       of = fir; where = sum([low([within(@SE/950m, 560m), flat(85m)]), noise(240m, 150m, 3, 24)])
       spacing = 15m; edge = 130m; scale = 0.8..1.7 }
-    part groveNearTrunk = pine { where = @NNW.11111111/7.5m; height = 11.5m; width = 6.2m; crownBase = 3.9m }
-    part groveTree1 = pine { where = @NNW.6/10m; height = 11.5m; width = 6m; crownBase = 3.4m }
+    part groveNearTrunk = pine { where = @338°/21m; height = 13m; width = 6.6m; crownBase = 3m }
+    part groveTree1 = pine { where = @345°/14m; height = 3.4m; width = 2.2m; crownBase = 0.4m }
     part groveTree2 = pine { where = @NW.35555556/13m; height = 9.5m; width = 5.2m; crownBase = 2.6m }
     part groveTree3 = pine { where = @NNW.82222222/18m; height = 13m; width = 6.8m; crownBase = 3.4m }
     part groveTree4 = pine { where = @NW.463/23m; height = 11.5m; width = 6.2m; crownBase = 2.6m }
@@ -444,7 +447,7 @@ world {
     part fernC = fern { where = @331°/9.1m; height = 0.54m; width = 1.45m }
     part woodlandSapling = pine {
       where = @NNW.622/13.0m; height = 0.85m; width = 0.63m; crownBase = 0.13m }
-    part northFrameLeft = pine { where = @NNW.46666667/15m; height = 11m; width = 5.6m; crownBase = 3.2m }
+    part northFrameLeft = pine { where = @346°/27m; height = 12m; width = 6m; crownBase = 2.4m }
     // (it stands off from the grove, so the saddle is seen between them: this land's is at 16 degrees, V8's was at 4)
     part northFrameRight = pine { where = @N.91111111/28m; height = 9.5m; width = 5m; crownBase = 1.9m }
     part riversideTree = broadleaf {
@@ -488,7 +491,8 @@ world {
   // @85°/25m takes none of the wind's push, and round @100°/30m it lies nearly flat.
   part meadow = population {
     of = grass { damping = disc(@85°/25m, 5m); lean = 0.9 * disc(@100°/30m, 5m) }
-    where = inland(coast.course, 2m); edge = 50cm; spacing = 7cm
+    // (bare in the middle of the clearing, then low turf that rises to the full grass 4.5 m out)
+    where = low([inland(coast.course, 2m), -0.7 * within(clearing, 3.1m)]); edge = 50cm; spacing = 7cm
   }
   // The wild flowers, all over it.
   part wildflowers = population {
@@ -505,9 +509,9 @@ world {
     where = within(@97°/24m, 8m); spacing = 8cm; edge = 5m
   }
 
-  // Someone else, among the same mountains.
+  // Someone else, among the same mountains, in the clearing.
   part someone = person {
-    where = @6°/19.5m
+    where = @4°/8m
     facing = 265°
     pose = "lotus"
     age = 45
@@ -523,7 +527,7 @@ world {
 
   // A seed in the grass beside them: pressed, it opens into leaves.
   part opener = seed {
-    where = @20.5°/18m
+    where = @17°/7.7m
     touched = menu { contents = [
       menu { name = "Places"; contents = [summit, hillside, riverValley, coastView, refuge] },
       menu { name = "The day"; contents = [
@@ -579,8 +583,7 @@ world {
         attending { name = "Body scan"; on = [someone]; breaths = 6 },
         attending { name = "The lights"; on = [sun, moon, stars] }] },
       score { name = "The bell"; repeat = 3; contents = [bell {}, silence { duration = 12s }] },
-      score { name = "Settling"; contents = [
-        hillside, bell {}, silence { duration = 20s }, breathing { name = "Six breaths"; count = 6 }, bell {}] },
+      settling,
       walking { name = "Footfalls" },
       breathing { name = "Ten breaths" },
       heart { name = "A calm heart"; interval = 1.07s }
@@ -588,11 +591,12 @@ world {
   }
 
   // What is being played as it opens.
-  playing = [yoga, breathing { name = "Three breaths"; count = 3 }]
+  playing = [yoga]
+  scores = [settling]
 
   // Where the eye turns; these never move it.
   views = [
-    view { name = "Framed saddle"; pan = 9°; tilt = 8°; fov = 40° },
+    view { name = "Framed saddle"; pan = 9°; tilt = 6.5°; fov = 40° },
     summit,
     view { name = "Layered mountains"; pan = 42°; tilt = 11°; fov = 32° },
     view { name = "Boulder and mountain"; pan = 63°; tilt = 3°; fov = 40° },

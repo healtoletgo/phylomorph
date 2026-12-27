@@ -1,6 +1,6 @@
 # The clearing, the stone and the tour
 
-*Asked for by Shawn, 27 December 2026. It comes before the rest of the unification. Step 1 is built.
+*Asked for by Shawn, 27 December 2026. It comes before the rest of the unification. Steps 1 and 2 are built, and the menu's list.
 “Asked” is his. “Suggested” is Claude's, and may be changed.*
 
 **The aim.** Arising is a beautiful place one enters, looks about in and touches a little. A tour, begun by choice, then shows that it
@@ -29,13 +29,12 @@ there, and a heart hears the same air. By itself it takes 9 s; a breathing or an
   or a rock that turns into one, belongs to the tour.
 - The scene no longer begins with “Three breaths”. The yoga goes on, looping.
 
-**Today** (`bellstone-estuary.form`; opening picture looked at, 1400x900). The person is at `@6°/19.5m`, about a thirteenth of the
-picture high. `groveNearTrunk`, an 11.5 m pine 7.5 m from the eye, fills the left third. The stone, `opener` at `@20.5°/18m`, can't be seen for grass and flowers: only its glow. `playing` has the yoga and “Three
-breaths”. The bare ground by the person seems to be the pines' needles, not a clearing: check before relying on it.
-
-**Suggested.** The person at 8 to 10 m, the stone 1.5 to 2 m from them. Height and bareness of the grass come from a field over the
-ground, as `where` and `edge` do now, so any meadow can have a clearing; wild flowers thin with it. Moving the person moves the shadows,
-rests and views that name them: search for `someone`.
+**Built, 27 December.** `clearing` is a place in the scene, on a low rise (`rise`), 8 m off. The person sits at `@4°/8m` and the stone lies at
+`@17°/7.7m`, 1.8 m from them. The meadow's `where` is the lower of its old one and `-0.7 * within(clearing, 3.1m)`: the grass's own cover
+already makes it thinner and shorter as it falls, and the wild flowers go by the same field, so any meadow can have a clearing in the
+words there were. The rise can't be steeper: the yoga's poses need nearly level ground (the build refuses one that is not). Three big
+pines stand 21 to 27 m off, a young one near; two boulders moved to the clearing's edge. Pictures looked at: 1400x900 by day and by
+night, the phone's shape by day, and four other views by day. The phone by night was not.
 
 **Done when** at the phone's shape and the desktop's, by day and by night, one sees the person first and the stone second.
 
@@ -72,8 +71,8 @@ shape, words on leaves, touch on leaves, replacing a leaf, the score, and deleti
 **Asked.** The scene's scores are listed in the main menu, as one of the first things there. The tour is among them, and so are the
 breaths.
 
-**Today.** `viewer.js` (about 495) already lists them, after the day's choices, the world's own ones first. Suggested: a heading of their
-own at the top, the scene's own first, the tour the first of all.
+**Built, 27 December.** “Scores” is the first heading in the page's main menu: the scene's own first (Settling, Yoga), then those of any
+world. The play button's list has the same order. The tour goes first in the scene's `scores` when there is one.
 
 ## 5. The tour
 

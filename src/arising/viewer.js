@@ -472,13 +472,18 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     menu.hidden = true;
     playButton.setAttribute('aria-expanded', 'false');
   }
-  /** One of the menu's buttons. @param {string} name @param {() => void} run */
-  function choice(name, run) {
+  function began() {
+    closeMenu();
+    playButton.focus({ preventScroll: true });
+  }
+  /** What may be begun, the scene's own first (some wait for what plays them to be made). */
+  const offered = () => [...study.scores.here, ...study.playing, ...estuary.scores.anywhere].filter(play.can);
+  /** A button that begins something. @param {string} name @param {() => void} run @param {() => void} after */
+  function choice(name, run, after) {
     const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
     button.onclick = () => {
       run();
-      closeMenu();
-      playButton.focus({ preventScroll: true });
+      after();
     };
     return button;
   }
@@ -487,14 +492,23 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     const homes = (runtime.seeds ?? []).filter((seed) => seed.stone).map((seed) => seed.home());
     return homes.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0] ?? [0, 0, 0];
   };
+  /** The same scores, first in the page's own menu, which goes away as one begins so that it is seen. */
+  function offerScores() {
+    const list = el('scores-offered');
+    const buttons = offered().map((leaf) => choice(leaf.name, () => play.begin(leaf, home), ui.close));
+    /** @type {Element} */ (list.querySelector('.offered')).replaceChildren(...buttons);
+    list.hidden = buttons.length === 0;
+  }
   playButton.onclick = () => {
     if (!menu.hidden) return closeMenu();
     const paused = play.day();
-    const day = paused === null ? [] : [choice(paused ? 'Let the day go on' : 'Pause the day', play.toggleDay)];
-    // (some wait for what plays them to be made)
-    const scores = [...estuary.scores.anywhere, ...study.scores.here, ...study.playing].filter(play.can);
+    const day = paused === null ? [] : [choice(paused ? 'Let the day go on' : 'Pause the day', play.toggleDay, began)];
     const legend = /** @type {Element} */ (menu.querySelector('legend'));
-    menu.replaceChildren(legend, ...day, ...scores.map((leaf) => choice(leaf.name, () => play.begin(leaf, home))));
+    menu.replaceChildren(
+      legend,
+      ...offered().map((leaf) => choice(leaf.name, () => play.begin(leaf, home), began)),
+      ...day,
+    );
     menu.hidden = false;
     playButton.setAttribute('aria-expanded', 'true');
     menu.querySelector('button')?.focus({ preventScroll: true });
@@ -820,6 +834,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
         furnished();
         addAgain();
         play.open(study.playing, home, query.has('benchmark'));
+        offerScores();
         ready();
       })
       .catch((error) => fail(error, 'Preparing scene layers'))

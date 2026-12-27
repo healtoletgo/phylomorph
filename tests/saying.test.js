@@ -177,7 +177,7 @@ test('a line that can’t add anything changes nothing', async () => {
     ['words { }', /text.*Write part words1 = words/],
     ['words { text = "up"; where = @E/0.1m }', /half a metre/],
     ['part words = words { text = "x" }', /There is a “words” already/],
-    ['part thought = words { text = "x" }', /There is a “thought” already/],
+    ['part river = words { text = "x" }', /There is a “river” already/],
     ['person { where = @N/9m }', /person can’t be added/],
     ['words { text = "no" }', /too long/],
   ]) {

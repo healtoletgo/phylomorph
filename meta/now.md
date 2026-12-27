@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`, handing over to a fresh session. Glow is live (`302c3a10`); nothing is half done.
+**Written by** Claude, 2026-12-27, on `main`, at work on the clearing and the tour. Steps 1 and 2 are live; nothing is half done.
 
 ## The goal
 
@@ -16,9 +16,8 @@ moves at a time, and each move deletes the old way.
 **Start here: [`meta/design/clearing-and-tour.md`](design/clearing-and-tour.md).** Shawn asked for all of it on 27 December, to be pursued
 at once and hard, ahead of the rest of the unification. Read it whole, then build in this order, publishing after each:
 
-1. **One breath** for everything in the scene; a guided breathing leads it.
-2. **The clearing:** the person nearer and larger, the glowing stone beside them, short grass round both, smaller trees near. The scene
-   opens with natural forms only: no word “here”, no “Three breaths”; the yoga stays. Scores are listed first in the page's menu.
+1. **One breath:** built and live (`c8adaf40`).
+2. **The clearing, the quiet opening, scores first in the menu:** built and live. Shawn hasn't judged it yet.
 3. **No more `seed`:** a rock, a plant, leaves with words and touch, and a score, each usable anywhere. Orin first, on paper.
 4. **How thoughts look**, for captions.
 5. **The tour:** a short, scripted, spectacular score that shows what Phylomorph can do.
@@ -39,6 +38,7 @@ limit on showing an added form. Keep `/forms/` true.
 
 ## Waiting for Shawn
 
+- The new opening, on his iPhone: the person, the stone, the clearing's edge, the trees.
 - Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.
