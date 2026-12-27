@@ -9,19 +9,38 @@ const SUMS = new URL('fetched.json', import.meta.url);
 type Sums = Record<string, string>;
 const readSums = (): Sums => (fs.existsSync(SUMS) ? (JSON.parse(fs.readFileSync(SUMS, 'utf8')) as Sums) : {});
 
-async function sums(file: string): Promise<{ md5: string; sha256: string }> {
-  const [md5, sha256] = [createHash('md5'), createHash('sha256')];
+async function sums(file: string): Promise<{ md5: string; sha1: string; sha256: string }> {
+  const [md5, sha1, sha256] = [createHash('md5'), createHash('sha1'), createHash('sha256')];
   for await (const chunk of fs.createReadStream(file, { highWaterMark: 1 << 20 })) {
     md5.update(chunk as Buffer);
+    sha1.update(chunk as Buffer);
     sha256.update(chunk as Buffer);
   }
-  return { md5: md5.digest('hex'), sha256: sha256.digest('hex') };
+  return { md5: md5.digest('hex'), sha1: sha1.digest('hex'), sha256: sha256.digest('hex') };
 }
 const curl = (url: string, to: string): Promise<void> =>
   new Promise((done, fail) => {
-    const run = spawn('curl', ['-fL', '-sS', '--retry', '4', '--connect-timeout', '20', '-C', '-', '-o', to, url], {
-      stdio: ['ignore', 'inherit', 'inherit'],
-    });
+    const run = spawn(
+      'curl',
+      [
+        '-fL',
+        '-sS',
+        '-A',
+        'movement-research/1.0',
+        '--retry',
+        '4',
+        '--connect-timeout',
+        '20',
+        '-C',
+        '-',
+        '-o',
+        to,
+        url,
+      ],
+      {
+        stdio: ['ignore', 'inherit', 'inherit'],
+      },
+    );
     run.on('error', fail);
     run.on('close', (code) => (code ? fail(new Error(`curl ended with ${code} fetching ${url}`)) : done()));
   });
@@ -34,13 +53,16 @@ async function one(id: string, file: File): Promise<{ name: string; sha256: stri
     await curl(file.url, `${to}.part`);
     fs.renameSync(`${to}.part`, to);
   }
-  const { size } = fs.statSync(to);
+  const size: number = fs.statSync(to).size;
   if (file.bytes !== undefined && size !== file.bytes)
     throw new Error(`${to} is ${size} bytes, and ${id} says ${file.bytes}. Move it away and fetch again.`);
   const sum = await sums(to);
   const known = readSums()[`${id}/${file.name}`];
-  if (file.md5 && sum.md5 !== file.md5)
-    throw new Error(`${to} has MD5 ${sum.md5}, and ${id} says ${file.md5}. Move it away and fetch again.`);
+  for (const kind of ['md5', 'sha1'] as const)
+    if (file[kind] && sum[kind] !== file[kind])
+      throw new Error(
+        `${to} has ${kind.toUpperCase()} ${sum[kind]}, and ${id} says ${file[kind]}. Move it away and fetch again.`,
+      );
   if (known && known !== sum.sha256)
     throw new Error(
       `${to} has SHA-256 ${sum.sha256}, and fetched.json says ${known}. The source changed, or the file did.`,

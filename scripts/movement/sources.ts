@@ -8,6 +8,9 @@ export interface File {
   /** as the source gives them; one that gives none is held to the SHA-256 of our first fetch (fetched.json) */
   bytes?: number;
   md5?: string;
+  sha1?: string;
+  /** for a file with terms, a performer and a subject of its own */
+  own?: { page: string; licence: string; credit: string; person: string; says: string };
 }
 export interface Database {
   title: string;
@@ -45,6 +48,24 @@ const zenodo = (name: string, bytes: number, md5: string): File => ({
 const figshare = (name: string, id: number, bytes: number, md5: string): File => ({
   ...{ name, bytes, md5 },
   url: `https://ndownloader.figshare.com/files/${id}`,
+});
+
+const commons = (at: string, bytes: number, sha1: string, licence: string, author: string, says: string): File => {
+  const name = decodeURIComponent(at.split('/').at(-1) as string);
+  const page = `https://commons.wikimedia.org/wiki/File:${at.split('/').at(-1)}`;
+  return {
+    ...{ name, bytes, sha1, url: `https://upload.wikimedia.org/wikipedia/commons/${at}` },
+    own: { page, licence, credit: `${author}, Wikimedia Commons`, person: author, says },
+  };
+};
+const archive = (id: string, file: string, bytes: number, md5: string, author: string, says: string): File => ({
+  ...{ name: `${id}.mp4`, bytes, md5, url: `https://archive.org/download/${id}/${encodeURIComponent(file)}` },
+  own: {
+    page: `https://archive.org/details/${id}`,
+    licence: 'Public Domain Mark 1.0, as its uploader says',
+    credit: `${author}, Internet Archive`,
+    ...{ person: author, says },
+  },
 });
 
 export const DATABASES = {
@@ -117,6 +138,105 @@ export const DATABASES = {
         name: 'motions.zip',
         url: 'https://github.com/google/aistplusplus_dataset/releases/download/v1.0/motions.zip',
       },
+    ],
+  },
+  videos: {
+    title: 'Videos of one person each, openly licensed, and the model that sees the person in them',
+    page: 'https://commons.wikimedia.org and https://archive.org',
+    licence: 'Each its own: see the file. The model: Apache License 2.0.',
+    credit: 'Each its own: see the file. The model: MediaPipe Pose Landmarker (heavy), Google.',
+    shares: 'freely',
+    holds: 'Sun salutation, headstand, karate kata and basics, wushu, tai chi, exercise.',
+    files: [
+      {
+        name: 'pose_landmarker_heavy.task',
+        url: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task',
+        bytes: 30664242,
+      },
+      ...[
+        [
+          'b/b7/Surya_namaskar.ogv',
+          3451840,
+          '34494bcca9740cf9ac7f2891a8588bc236944442',
+          'CC BY-SA 3.0',
+          'Joseph Renger',
+          'sun salutation',
+        ],
+        [
+          'e/e4/A_position_of_Sirsasana.ogv',
+          13407662,
+          '448599e63c6a1c9c8417fee4834ff4485b988c54',
+          'CC BY-SA 3.0',
+          'Thamizhpparithi Maari',
+          'headstand (sirsasana)',
+        ],
+        [
+          '9/98/Heian_Godan.ogv',
+          49448648,
+          '62d7eb3992ba2658012ed3be761124e927b52dea',
+          'CC BY 2.0',
+          'ColoradoKarateClub',
+          'karate kata Heian Godan',
+        ],
+        [
+          'd/d6/Kihon_for_the_6th_kyu_test.ogv',
+          44192150,
+          'a43411099bf19bd6269ac2225190b4845905d492',
+          'CC BY 2.0',
+          'ColoradoKarateClub',
+          'karate basics (kihon)',
+        ],
+        [
+          'e/e4/Wushu_Basics.ogv',
+          11985467,
+          'd3ee777c37ea390b6a01b50dd0579fde1dc87c12',
+          'CC BY-SA 3.0',
+          'Atoomenergie',
+          'wushu basics',
+        ],
+        [
+          'e/e4/Alex_Chui_Quan_-_drunken_form.webm',
+          29497455,
+          '6d089d4b8d18727858a63879c2761595af9f80a3',
+          'CC BY-SA 3.0',
+          'TMDNE',
+          'wushu, drunken form',
+        ],
+        [
+          '5/57/Jumping_jacks_and_burpees.webm',
+          6544177,
+          'de0408ee2f90afba376f23d86f48d6c98d4eb42b',
+          'CC BY-SA 4.0',
+          'Taco Fleur',
+          'jumping jacks and burpees',
+        ],
+      ].map((one) => commons(...(one as Parameters<typeof commons>))),
+      ...[
+        [
+          'Tai-Chi-Apeldoorn-Yang-Stijl',
+          '20160807_173906.mp4',
+          130542073,
+          'c3598e3a8486d0317b0e29b67ef76152',
+          'Douwe Geluk',
+          'tai chi, Yang style, 37 forms',
+        ],
+        [
+          'small-circle-form-tai-chi-apeldoorn',
+          'smallcircleform.mp4',
+          40104398,
+          'f662e0e4078cd14a5a5a75038dcf8b0d',
+          'Douwe Geluk',
+          'tai chi, small circle form',
+        ],
+        [
+          'TSUBAKICOLLECTION',
+          'AndrewTsubaki-TaiChiDemo.mp4',
+          73548800,
+          'e0725dea194aaa0b0d399855231e11a1',
+          'Andrew Tsubaki',
+          'tai chi demonstration',
+        ],
+      ].map((one) => archive(...(one as Parameters<typeof archive>))),
     ],
   },
 } satisfies Record<string, Database>;

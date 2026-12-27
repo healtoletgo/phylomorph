@@ -8,6 +8,7 @@ import { kept } from './kept.ts';
 import { LAYOUTS, MARKS } from './layouts.ts';
 import { takeOfBvh } from './read-bvh.ts';
 import { takesOfC3d } from './read-c3d.ts';
+import { takeOfVideo } from './read-video.ts';
 import { DATABASES } from './sources.ts';
 import { believable, type Take } from './take.ts';
 
@@ -16,6 +17,8 @@ const SELF = fileURLToPath(import.meta.url);
 
 type Read = { name: string; take?: Take; error?: Error };
 interface Reader {
+  /** one at a time: it uses the graphics chip, which is shared */
+  alone?: true;
   /** the names of the takes there are */
   names: () => string[];
   read: (names: string[]) => AsyncIterable<Read> | Iterable<Read>;
@@ -83,7 +86,29 @@ function stances(): Reader {
       }),
   };
 }
-const READERS: Record<string, () => Reader> = { cmu, stances };
+function videos(): Reader {
+  const files = DATABASES.videos.files.filter((file) => file.own);
+  const model = kept('videos', 'pose_landmarker_heavy.task');
+  return {
+    alone: true,
+    names: () => files.map((file) => file.name),
+    *read(names) {
+      for (const file of files) {
+        const { name, own } = file;
+        if (!own || !names.includes(name)) continue;
+        try {
+          const { page, licence, credit, person, says } = own;
+          const source = { url: page, licence, credit, sha256: sumOf('videos', name) };
+          const about = { name: `videos ${name.replace(/\.\w+$/, '')}`, person: `videos ${person}`, says, source };
+          yield { name, take: takeOfVideo(model, kept('videos', name), about) };
+        } catch (error) {
+          yield { name, error: error as Error };
+        }
+      }
+    },
+  };
+}
+const READERS: Record<string, () => Reader> = { cmu, stances, videos };
 export const takeFile = (source: string, name: string): string =>
   kept('takes', source, `${name.replace(/\.\w+$/, '').replaceAll('/', ' ')}.json`);
 
@@ -94,13 +119,15 @@ export async function readAll(sources: string[]): Promise<void> {
     if (!reader)
       throw new Error(`Nothing reads "${source}" yet. These can be read: ${Object.keys(READERS).join(', ')}.`);
     fs.mkdirSync(kept('takes', source), { recursive: true });
-    const names = reader().names();
+    const { alone, names: namesOf } = reader();
+    const names = namesOf();
+    const parts = alone ? 1 : AT_ONCE;
     const ended = await Promise.all(
       Array.from(
-        { length: AT_ONCE },
+        { length: parts },
         (_, part) =>
           new Promise<number>((done, fail) => {
-            const run = fork(SELF, [source, String(part)], { stdio: 'inherit' });
+            const run = fork(SELF, [source, String(part), String(parts)], { stdio: 'inherit' });
             run.on('error', fail);
             run.on('close', (code) => done(code ?? 1));
           }),
@@ -111,9 +138,9 @@ export async function readAll(sources: string[]): Promise<void> {
   }
 }
 if (process.argv[1] === SELF) {
-  const [source, part] = process.argv.slice(2) as [string, string];
+  const [source, part, parts] = process.argv.slice(2) as [string, string, string];
   const reader = (READERS[source] as () => Reader)();
-  const mine = reader.names().filter((_, i) => i % AT_ONCE === Number(part));
+  const mine = reader.names().filter((_, i) => i % Number(parts) === Number(part));
   for await (const { name, take: whole, error } of reader.read(mine)) {
     if (!whole) {
       process.stderr.write(`${source} ${name}: ${error?.message}\n`);

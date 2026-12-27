@@ -91,9 +91,9 @@ function ending() {
     return qmul(limb, own);
   };
 }
-/** A retargeter for one performer in one take: what is not seen stays as it was in the frame before, so frames are given in order. */
-export function retargeter(body: Body) {
-  const { bones, parents } = body.h;
+/** The rig as it is at rest: its bones by name, and where its points are. */
+function resting(body: Body) {
+  const { bones } = body.h;
   const bone = (name: string): number => {
     const i = bones.indexOf(name);
     if (i < 0) throw new Error(`The body has no bone "${name}", which retargeting turns.`);
@@ -103,6 +103,12 @@ export function retargeter(body: Body) {
   for (let i = 0; i < bones.length; i++) still[4 * i + 3] = 1;
   const atRest = fk(body, { p: [0, 0, 0], q: still });
   const rest = pointsOf(body, atRest) as Required<Points>;
+  return { bone, rest };
+}
+/** A retargeter for one performer in one take: what is not seen stays as it was in the frame before, so frames are given in order. */
+export function retargeter(body: Body) {
+  const { bones, parents } = body.h;
+  const { bone, rest } = resting(body);
   const [restHips, restChest] = [middle(rest, 'hip') as V, middle(rest, 'shoulder') as V];
   const hingeOf = hinging();
   const rolls = new Map<Side, number>();
@@ -130,6 +136,22 @@ export function retargeter(body: Body) {
       for (const name of names) {
         const last = before?.get(bone(name));
         if (last) give(name, last);
+      }
+    };
+
+    /** a limb seen only as far as its middle: what is past that stays as it was on it */
+    const half = (limb: string, joint: 'elbow' | 'knee', upper: string, way: V, past: readonly string[]) => {
+      unseen.push(`${limb} past the ${joint}`);
+      const side = limb.slice(-1) as Side;
+      const root = joint === 'elbow' ? 'shoulder' : 'hip';
+      const carrier = joint === 'elbow' ? high : low;
+      const start = before?.get(bone(upper)) ?? carrier;
+      const was = turned(start, unit(less(rest[`${joint}.${side}`], rest[`${root}.${side}`])));
+      const turn = turnTo(was, way);
+      give(upper, qmul(turn, start));
+      for (const name of past) {
+        const last = before?.get(bone(name));
+        give(name, qmul(turn, last ?? start));
       }
     };
 
@@ -178,8 +200,12 @@ export function retargeter(body: Body) {
         `lowerarm02.${side}`,
         `wrist.${side}`,
       ];
-      if (!shoulder || !elbow || !wrist) {
+      if (!shoulder || !elbow) {
         missing(`arm.${side}`, ...names);
+        return;
+      }
+      if (!wrist) {
+        half(`arm.${side}`, 'elbow', `upperarm01.${side}`, unit(less(elbow, shoulder)), names.slice(2));
         return;
       }
       const [upper, fore] = [unit(less(elbow, shoulder)), unit(less(wrist, elbow))];
@@ -228,8 +254,15 @@ export function retargeter(body: Body) {
     }
     function leg(side: Side): void {
       const [hip, knee, ankle] = [points[`hip.${side}`], points[`knee.${side}`], points[`ankle.${side}`]];
-      if (!hip || !knee || !ankle) {
+      if (!hip || !knee) {
         missing(`leg.${side}`, `upperleg01.${side}`, `lowerleg01.${side}`, `foot.${side}`);
+        return;
+      }
+      if (!ankle) {
+        half(`leg.${side}`, 'knee', `upperleg01.${side}`, unit(less(knee, hip)), [
+          `lowerleg01.${side}`,
+          `foot.${side}`,
+        ]);
         return;
       }
       const [thigh, shin] = [unit(less(knee, hip)), unit(less(ankle, knee))];
