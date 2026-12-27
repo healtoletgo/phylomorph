@@ -2718,11 +2718,15 @@ function matterOf(o: Obj, n: string, from: Span): Ended {
         isOpen(m) ? ROUND : 'Use matter { ... }.',
       );
 }
+const BROAD = 'broad leaf';
+const SHOOTS = [...SHOOT_PICTURES, BROAD];
 /** Writes a plant's pieces in its program: what draws one on a limb, a number of it, and the matters they are of. */
 function piecesFrom(
   from: Span,
   foliage: PlantMatter,
   matterFor: (on: 'shoot' | 'strand', o: Obj) => PlantMatter,
+  /** a broad leaf's number among its plant's, whose texts and touches are no numbers and so in no program */
+  leafFor: (o: Obj) => number,
 ): {
   draw: (one: Value, limb: string) => void;
   number: (o: Obj, n: string, dim: Dim) => string;
@@ -2789,13 +2793,18 @@ function piecesFrom(
         `A plant is made of strands and shoots, not ${describe(one)}.`,
         'Write strand {...}.',
       );
+    if (piece === 'shoot' && picture(one, SHOOTS) === SHOOT_PICTURES.length) {
+      const its = [place(one, 'where'), place(one, 'toward'), number(one, 'length', 'length'), limb, leafFor(one)];
+      doing(`pen.leaf(${its.join()});`);
+      return;
+    }
     for (const n of ['text', 'touched'])
       if (lookup(one, n)?.expr)
         fail(
           'not-yet',
           lookup(one, n)?.span ?? from,
-          `Nothing draws the ${n} of a ${piece} on a plant that stands in the scene yet.`,
-          'Write it on a plant that opens at a touch, such as a menu.',
+          `Nothing draws the ${n} of a ${piece} yet, unless it is a "broad leaf".`,
+          'Write it on a shoot { picture = "broad leaf" }.',
         );
     if (piece === 'shoot') {
       const which = picture(one, SHOOT_PICTURES);
@@ -3121,7 +3130,14 @@ function madeOf(
     if (!says) mine = made;
     return made;
   };
-  const { draw, number, matters, kept } = piecesFrom(from, plainOf(foliage), matterOn);
+  const { draw, number, matters, kept } = piecesFrom(from, plainOf(foliage), matterOn, (o) =>
+    fail(
+      'not-yet',
+      lookup(o, 'picture')?.span ?? from,
+      'Nothing draws a "broad leaf" on a plant that stands in the scene yet.',
+      'Write it on a plant that opens at a touch, such as a menu.',
+    ),
+  );
   /** a program of the form with its numbers left open */
   const written = (left: Record<string, Dim>, reads: Set<string>, write: (one: Obj) => void): string =>
     programOf(left, (known) => {
@@ -3526,10 +3542,15 @@ function alongLine(line: readonly (readonly number[])[], at: readonly number[]):
 }
 /** what a piece of a plant that opens may not say yet, for nothing draws it; and what the whole plant may not */
 const UNDRAWN = {
-  strand: ['picture', 'matter', 'starts', 'pace', 'spreads', 'touched'],
+  strand: ['picture', 'matter', 'starts', 'pace', 'spreads'],
   shoot: ['matter', 'outward', 'starts'],
   plant: ['foliage', 'autumn', 'matter', 'facing'],
 } as const;
+/** what lays such a plant out, as its program calls it: its strands, each on another or on none (-1), and its leaves */
+interface OpeningPen {
+  strand: (knots: [Way, number][], on: number) => number;
+  leaf: (where: Way, toward: Way, length: number, on: number, said: number) => void;
+}
 /** A plant that opens at a touch (meta/design/menu-is-a-plant.md). `toward`: the way it sets out. */
 function openingOf(v: Obj, path: string, at: Span, toward: Place): Opening {
   const wrong = wrongIn(v, 'plant', path, at);
@@ -3556,89 +3577,60 @@ function openingOf(v: Obj, path: string, at: Span, toward: Place): Opening {
           `Take ${n} out.`,
         );
   };
-  const metresOf = (o: Obj, n: string): number => {
-    const x = settled(read(o, n, at));
-    return x.t === 'num' && x.dim === 'length' && x.v > 0 && x.v < 100
-      ? x.v
-      : fail(
-          'type-mismatch',
-          spanOf(o, n),
-          `Its ${n} must be a length over 0 and under 100 m, not ${describe(x)}.`,
-          `Write ${n} = 50cm.`,
+  const usualOf = (o: Obj): Obj => (pieceForms.has(o) || !o.base ? o : usualOf(o.base));
+  const foliage = matterOf(v, 'foliage', at);
+  const said: { text: string | undefined; its: Value | undefined }[] = [];
+  const { draw, kept } = piecesFrom(
+    at,
+    { program: PLAIN, paints: [foliage, foliage] },
+    (on, o) => {
+      if (on === 'shoot')
+        fail(
+          'not-yet',
+          spanOf(o, 'picture'),
+          `A plant that opens at a touch is drawn with strands and "${BROAD}" shoots only, and "${path}" has another.`,
+          `Write picture = "${BROAD}", or let a touch open a menu.`,
         );
-  };
-  const placeIn = (o: Obj, n: string): Place => {
-    const p = settled(read(o, n, at));
-    return p.t === 'place' && [p.x, p.z, p.h ?? 0].every(Number.isFinite)
-      ? p
-      : fail('type-mismatch', spanOf(o, n), `Expected a place, found ${describe(p)}.`, 'Use place().');
-  };
-  const wayOf = ({ x, z, h = 0 }: Place): Way => [x, h, z];
-  const all = (x: Value): Value[] => (x.t === 'list' ? x.items.flatMap(all) : [x]);
+      undrawn(o, usualOf(o), 'strand');
+      return { program: PLAIN, paints: [foliage, foliage] };
+    },
+    (o) => {
+      undrawn(o, usualOf(o), 'shoot');
+      const its = lookup(o, 'touched')?.expr ? read(o, 'touched', at) : undefined;
+      if (its && !leafOf(its)) notALeaf(wrong);
+      return said.push({ text: textOf(o, its, wrong, at), its }) - 1;
+    },
+  );
+  const program = programOf({}, () => through(read(one, 'contents', at), (x) => draw(x, '-1'), kept));
   const opening: Opening = { strands: [], shoots: [], long: 0 };
-  /** @param on the strand a piece is on: its places, and how far along the plant it starts */
-  const draw = (piece: Value, on?: Opening['strands'][number]): undefined => {
-    let form: Obj | null = piece.t === 'obj' ? piece : null;
-    while (form && !pieceForms.has(form)) form = form.base;
-    if (piece.t !== 'obj' || !form)
-      return fail(
-        'type-mismatch',
-        at,
-        `A plant is made of strands and shoots, not ${describe(piece)}.`,
-        'Write strand {...}.',
-      );
-    if (pieceForms.get(form) === 'strand') {
-      undrawn(piece, form, 'strand');
-      const line = all(read(piece, 'through', at)).map((k): [number, number, number, number] =>
-        k.t === 'obj'
-          ? [...wayOf(placeIn(k, 'where')), metresOf(k, 'width')]
-          : fail('type-mismatch', at, `A strand runs through { where; width }, not ${describe(k)}.`, 'Give both.'),
-      );
-      const [foot] = line;
-      if (!foot || line.length < 2)
-        return fail(
-          'type-mismatch',
-          at,
-          'A strand runs through two places or more.',
-          'through = [{ where; width }, ...]',
-        );
-      const strand = { line, from: on ? on.from + alongLine(on.line, foot).along : 0 };
-      opening.strands.push(strand);
-      opening.long = Math.max(opening.long, strand.from + alongLine(line, foot).long);
-      for (const inside of all(read(piece, 'contents', at))) draw(inside, strand);
-      return;
-    }
-    const picture = read(piece, 'picture', at);
-    if (picture.t !== 'str' || picture.v !== 'broad leaf')
-      return fail(
-        'not-yet',
-        spanOf(piece, 'picture'),
-        'A plant that opens at a touch is drawn with strands and "broad leaf" shoots only, and ' +
-          `"${path}" has a shoot of ${picture.t === 'str' ? `"${picture.v}"` : describe(picture)}.`,
-        'Write picture = "broad leaf", or let a touch open a menu.',
-      );
-    undrawn(piece, form, 'shoot');
-    if (!on) return fail('not-yet', at, 'A broad leaf grows on a strand.', "Write it in a strand's contents.");
-    const goes = placeIn(piece, 'toward');
-    const far = Math.hypot(...wayOf(goes));
-    if (!far)
-      return fail(
-        'type-mismatch',
-        spanOf(piece, 'toward'),
-        'Its toward goes nowhere.',
-        'toward = place(90°, 1m, 40cm)',
-      );
-    const its = lookup(piece, 'touched')?.expr ? read(piece, 'touched', at) : undefined;
-    if (its && !leafOf(its)) notALeaf(wrong);
-    const text = textOf(piece, its, wrong, at);
-    const where = wayOf(placeIn(piece, 'where'));
-    opening.shoots.push({
-      ...{ at: where, way: wayOf(goes).map((x) => x / far) as Way, length: metresOf(piece, 'length') },
-      ...{ along: on.from + alongLine(on.line, where).along, ...(text !== undefined && { text }) },
-      ...(its && { touched: touchedLeaf(its, text, wrong, path, at, goes) }),
-    });
-  };
-  for (const piece of all(read(one, 'contents', at))) draw(piece);
+  const sized = (what: string, x: number): number =>
+    x > 0 && x < 100
+      ? x
+      : fail('type-mismatch', at, `${what} of "${path}" must be over 0 and under 100 m, not ${x} m.`, 'Write 50cm.');
+  const run = new Function('one', 'w', 'pen', program) as (one: object, w: typeof WORK, pen: OpeningPen) => void;
+  run({}, WORK, {
+    strand(knots, on) {
+      const line = knots.map(([where, width]): [...Way, number] => [...where, sized('The width of a strand', width)]);
+      const under = opening.strands[on];
+      const foot = line[0] as [...Way, number];
+      const from = under ? under.from + alongLine(under.line, foot).along : 0;
+      opening.long = Math.max(opening.long, from + alongLine(line, foot).long);
+      return opening.strands.push({ line, from }) - 1;
+    },
+    leaf(where, goes, length, on, k) {
+      const strand = opening.strands[on];
+      if (!strand) return fail('not-yet', at, 'A broad leaf grows on a strand.', "Write it in a strand's contents.");
+      const far = Math.hypot(...goes);
+      if (!far) return fail('type-mismatch', at, 'The toward of a leaf goes nowhere.', 'toward = place(90°, 1m, 40cm)');
+      const { text, its } = said[k] as (typeof said)[number];
+      const way = { t: 'place', x: goes[0], z: goes[2], h: goes[1] } as const;
+      opening.shoots.push({
+        ...{ at: where, way: goes.map((x) => x / far) as Way, length: sized('The length of a leaf', length) },
+        ...{ along: strand.from + alongLine(strand.line, where).along, ...(text !== undefined && { text }) },
+        ...(its && { touched: touchedLeaf(its, text, wrong, path, at, way) }),
+      });
+    },
+  });
   if (!opening.shoots.some(({ touched }) => touched))
     return wrong(
       'contents',

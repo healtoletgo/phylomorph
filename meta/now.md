@@ -8,8 +8,8 @@
 
 `seed` is gone and published ([`no-seed.md`](design/no-seed.md)). The next cut is designed in [`menu-is-a-plant.md`](design/menu-is-a-plant.md). Orin
 accepted it with changes (at its end; they win). **Cuts 0 and 1 are live:** a menu is a plant in the library, any plant of strands and `"broad leaf"`
-shoots opens at a touch, and the evaluator has no `menu`. **Next is cut 2,** not begun: words and touch on a plant that stands, and one reading of a
-plant in `eval.ts` where there are now two (`piecesFrom`, `openingOf`). See “Cut 1, as built” there. Not looked at yet: the menu by night and on a phone.
+shoots opens at a touch, and the evaluator has no `menu`. **Next is the rest of cut 2,** not begun: words and touch on a plant that stands. A plant is
+already read one way, whether it stands or opens. “Where cut 2 begins” there says what to settle first. Not tried yet: the new menu on his iPhone.
 After it: the other names in `LEAVES` and `THINGS` (`eval.ts`).
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower

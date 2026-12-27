@@ -76,10 +76,18 @@ A birch's own small leaves are too small to read, so cut 2's test puts a `"broad
 - **It is laid out facing south and turned whole toward the Eye** (`openingOf` in `eval.ts`), so a written `facing` is refused for now.
 - **What grows from a shoot's own leaf goes the way that leaf went,** which on the inner side is back over the first stem. It used to go on outward. No
   scene has a menu three deep.
-- **It cost lines:** the evaluator grew by about 245, `growth.js` and `menu.js` shrank by 17. The evaluator now reads a plant twice, once to be drawn by
-  `plants.js` and once to open. Cut 2 has to make those one, or the last “done when” isn't met.
+- **It cost lines:** the evaluator grew by 240, `growth.js` and `menu.js` shrank by 17.
+- **A plant is read one way** (`piecesFrom`): what opens is run through the same program as what stands, with a pen that lays it out. A broad leaf is
+  `pen.leaf(…, k)`, where `k` is its place in a list of texts and touches. A loop that needs `leaves[i]` is written out leaf by leaf by itself.
 - **Compared:** the buttons over the stone's menu and Places are within 12 pixels of where they were, all but one (15). A plant with a leaning
-  stem and two leaves, typed into the page, opened, and a menu grew from its leaf. Not looked at: night, a phone.
+  stem and two leaves, typed into the page, opened, and a menu grew from its leaf. It reads by night, and by day at a phone's size, in Chrome.
+
+## Where cut 2 begins
+
+What stands and has a `"broad leaf"` is refused in `madeOf`, by the last thing given to `piecesFrom`. In its place: keep the list, as `matters` is
+kept, and let `build` (`plant-shapes.ts`) give the leaves their places. To settle first, for it shows: `menu.js` turns a leaf's face to the Eye and
+gives it its own wind, and a birch's limbs bend in `plants.js`' wind, so a leaf drawn as now would come off its limb. Growth, too: a tree's is by
+its height and its size, `growth.js`' by the distance along it.
 
 ## Where cut 1 began
 
