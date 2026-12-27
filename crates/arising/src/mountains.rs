@@ -140,7 +140,7 @@ fn landscape(
             let seen = a.add(footprint, a.mul(plain, c(1e6)));
             let tint = product(
                 a,
-                land::tint(a, p, seen),
+                land::tint(a, meadow.colour, p, seen),
                 a.input3(SEASON, "season: the grass's colour"),
             );
             let slope = grass::slope(a, p, wide);

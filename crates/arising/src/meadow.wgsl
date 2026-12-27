@@ -21,9 +21,46 @@ fn meadowGrain(xz: vec2f, f: f32) -> f32 {
     if seen <= 0.0 { return 0.5; }
     return mix(0.5, vnoise(xz * 0.115, streamSalt(MEADOW_SEED, S_MEADOW_PATCH)), seen);
 }
-/** what they multiply the grass's colour by: cool and blue to warm and rusty (land.rs has it for the CPU) */
+/** what they multiply a grass's colour by: cool and blue to warm and rusty (land.rs has it for the CPU) */
 fn meadowTint(grain: f32) -> vec3f {
     return mix(vec3f(0.73, 0.86, 1.12), vec3f(1.42, 1.1, 0.84), smoothstep(0.12, 0.93, grain));
+}
+// The sown grasses, up to 4, beside the flowers' populations: a row each, its colour and the share of the tufts it takes; its
+// blades' least and greatest height; then how many there are. A tuft is of one of them, or (-1) of the scene's own.
+fn grassTexel(grass: i32, i: i32) -> vec4f { return textureLoad(stirs, vec2i(10 + i, grass), 0); }
+fn grassesMany() -> i32 { return i32(grassTexel(4, 0).x); }
+/** the share of the tufts that are of each at a place (east, north) */
+fn grassesAt(at: vec2f) -> vec4f {
+    var it = vec4f(0.0);
+    let many = grassesMany();
+    if many == 0 { return it; }
+    let whole = grassesWhole(at);
+    for (var i = 0; i < many; i++) { if whole[i] > 0.0 { it[i] = whole[i] * grassTexel(i, 0).w; } }
+    return it;
+}
+/** which one a tuft is of, by a number of its own */
+fn grassOf(shares: vec4f, own: f32) -> i32 {
+    var left = own;
+    for (var i = 0; i < 4; i++) {
+        left -= shares[i];
+        if left < 0.0 { return i; }
+    }
+    return -1;
+}
+fn grassCol(grass: i32) -> vec3f {
+    if grass < 0 { return MEADOW_COLOUR; }
+    return grassTexel(grass, 0).xyz;
+}
+/** their mean colour at a place, where a blade is too small to see: each by how many there are and how high it stands */
+fn grassMean(at: vec2f) -> vec3f {
+    let shares = grassesAt(at);
+    let sown = dot(shares, vec4f(1.0));
+    if sown <= 0.0 { return MEADOW_COLOUR; }
+    var sum = max(1.0 - sown, 0.0) * vec4f(MEADOW_COLOUR, 1.0);
+    for (var i = 0; i < 4; i++) {
+        if shares[i] > 0.0 { sum += shares[i] * grassTexel(i, 1).z * vec4f(grassTexel(i, 0).xyz, 1.0); }
+    }
+    return sum.xyz / sum.w;
 }
 /** the share of the grass that stands clear of the winter's snow, which lies deeper the higher the ground (metres over the sea) */
 fn meadowClear(height: f32, snow: f32) -> f32 { return 1.0 - 0.8 * snow * smoothstep(22.0, 45.0, height); }

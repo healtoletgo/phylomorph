@@ -41,8 +41,8 @@ fn landOpen(colour: vec3f, sun: vec3f) -> vec3f {
     return vec3f((0.75 + 0.35 * hollow) * whole, land_here.stand, left.x * whole);
 }
 
-/** the tint of the grass at a place (east, up, north), seen at how.x metres a pixel */
-fn tintAt(at: vec3f, how: vec3f) -> vec3f { return meadowTint(meadowGrain(vec2f(at.x, -at.z), how.x)); }
+/** (`own`, the scene's own grass's, is for the CPU, which knows no other) the colour of the grass at a place (east, up, north), seen at how.x metres a pixel */
+fn tintAt(at: vec3f, how: vec3f, own: vec3f) -> vec3f { return meadowTint(meadowGrain(vec2f(at.x, -at.z), how.x)) * grassMean(at.xz); }
 var<private> flowers_there: f32;
 /** The flowers too far to draw, their mean colour (meadow.wgsl). at: east, height over the sea, north; how: the
  * footprint, how much the ground faces the Eye, 0 when the ground's means alone are drawn */

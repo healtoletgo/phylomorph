@@ -150,16 +150,16 @@ pub(crate) fn shown(a: &Arena, place: V, how: V, what: V, sun: V) -> Shown {
     }
 }
 
-/// The meadow's cooler and warmer stands: what they multiply the grass's colour by. The CPU knows their mean.
-pub(crate) fn tint(a: &Arena, place: V, footprint: F) -> V {
+/// The grass's colour at a place: its own, or of what is sown there, in cooler and warmer stands. The CPU knows the scene's own
+/// grass (`colour`) and the stands' mean.
+pub(crate) fn tint(a: &Arena, colour: [f32; 3], place: V, footprint: F) -> V {
     a.lookup(
         "tintAt",
-        &[place, a.vec(footprint, a.f(0.), a.f(0.))],
-        |_| {
+        &[place, a.vec(footprint, a.f(0.), a.f(0.)), a.v(colour)],
+        |[_, _, colour]| {
             let warm = smooth(0.12, 0.93, 0.5);
-            Vec3::new(0.73, 0.86, 1.12)
-                .lerp(Vec3::new(1.42, 1.1, 0.84), warm)
-                .to_array()
+            let stand = Vec3::new(0.73, 0.86, 1.12).lerp(Vec3::new(1.42, 1.1, 0.84), warm);
+            (stand * Vec3::from_array(colour)).to_array()
         },
     )
 }

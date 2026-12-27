@@ -1,7 +1,7 @@
 // What the rocks' and the words' layers are given of a scene's own: the build writes it into things.json, and the page works
 // it out in the same way for what a line adds to the scene (added.js). And what a scene says that nothing here draws, so that
 // it is refused and never dropped without a word.
-import { lightOf } from '../language/colour.ts';
+import { lightOf, linear } from '../language/colour.ts';
 import {
   type Ends,
   type Flower,
@@ -80,11 +80,17 @@ export const flowerDrawn = ({ petals, middle, ...shape }: Flower) => ({
   petals: { color: five(petals.color), transmission: petals.transmission },
   middle: { color: five(middle.color), transmission: middle.transmission },
 });
-/** a population of flowers, and the middle of the ground it is on */
-export function bedDrawn({ flower, ...bed }: World['beds'][number]) {
+/** a population of flowers or of a grass, and the middle of the ground it is on */
+export function bedDrawn({ flower, grass, ...bed }: World['beds'][number]) {
   const [x0, z0, x1, z1] = boxOf(bed.where) as [number, number, number, number];
   const middle = { x: cm(bed.from.x + (x0 + x1) / 2), z: cm(bed.from.z + (z0 + z1) / 2) };
-  return { ...bed, ...middle, ...flowerDrawn(flower) };
+  const color = grass && linear(grass.color).map((x) => Number(x.toPrecision(5)));
+  return {
+    ...bed,
+    ...middle,
+    ...(flower && { flower: flowerDrawn(flower) }),
+    ...(grass && { grass: { ...grass, color } }),
+  };
 }
 
 /** to the centimetre */

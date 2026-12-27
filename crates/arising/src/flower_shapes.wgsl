@@ -11,6 +11,7 @@ struct Flower {
     look: u32,
     more: u32,      // its height and bearing, two unorms
     s: u32,         // its sway and tilt, two unorms
+    high: f32,      // how high the tallest blades of the grass there are, metres
 }
 @group(1) @binding(5) var<storage, read_write> flowersPicked: array<Flower>;
 @group(1) @binding(6) var<storage, read> flowers: array<Flower>;
@@ -33,14 +34,14 @@ struct Flower {
     if most <= 0.0 || by.rank >= most { return; }
     let seen = flowerSeen(by.footprint) * clamp((most - by.rank) / (THIN_BAND * most), 0.0, 1.0);
     if seen <= 0.0 { return; }
-    if !mayShow(by.root, by.footprint, 0.8) { return; }
+    if !mayShow(by.root, by.footprint, max(0.8, 1.3 * by.high.y)) { return; }
     let more = numbers(i32(cell.x), i32(cell.y), by.key, 4u);
     let corners = FLOWER_CORNERS[job.shape];
     let at = roomFor(corners);
     if at == NO_ROOM { return; }
     let own = packNormal(by.surface.yz) | (u32(kindOf(there, place, more.x, more.y)) << 18u) | (min(u32(by.s.z * 256.0), 255u) << 24u);
     flowersPicked[at] = Flower(packPlace(by.root), own, pack4x8unorm(vec4f(by.tall, seen, by.r.xy)), pack2x16unorm(more.zw),
-        pack2x16unorm(by.s.xy));
+        pack2x16unorm(by.s.xy), by.high.y);
 }
 
 @vertex fn flower_vs(@builtin(vertex_index) vertex: u32) -> Shown {
@@ -63,7 +64,7 @@ struct Flower {
     let xz = root.xz;
     let f = length(xz) * length(view[1].xyz);
     // it stands a little over the grass
-    let H = view[4].w * mix(0.9, 1.22, more.x) * mix(0.7, 1.0, look.x) + 0.03;
+    let H = by.high * mix(0.9, 1.22, more.x) * mix(0.7, 1.0, look.x) + 0.03;
     let a = 6.2831853 * more.y;
     let lenF = clamp(H / 0.45, 0.3, 1.7);
     let face = vec2f(cos(a), sin(a));
@@ -94,7 +95,7 @@ struct Flower {
         let along = H * (0.45 * up + 0.55 * up * up);
         p = vec3f(base.x + lean.x * along - vd.y * side * wide, mix(base.y, top.y, up), base.z + lean.y * along + vd.x * side * wide);
         n = normalize(vec3f(vd.x, 0.3, vd.y));
-        col = mix(MEADOW_ROOT, MEADOW_TIP, 0.75);
+        col = mix(MEADOW_ROOT, MEADOW_TIP, 0.75) * MEADOW_COLOUR;
         t = up;
     } else {
         // the head: it looks up, a little its own way, and toward the sun

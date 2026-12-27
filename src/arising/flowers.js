@@ -7,7 +7,7 @@ import { estuary } from './shape.js';
 const TUFT = 3; // blades.wgsl's
 /** A flower as flower_cs leaves it, and its corners by its size on screen (flower_shapes.wgsl): its stem, petals and middle;
  * a stem and a triangle a petal; a stem and a square. */
-export const FLOWERS = { label: 'flowers', bytes: 24, corners: [84, 33, 9], most: [50000, 160000, 120000], binding: 5 };
+export const FLOWERS = { label: 'flowers', bytes: 32, corners: [84, 33, 9], most: [50000, 160000, 120000], binding: 5 };
 /** @typedef {{color: number[][], transmission: number}} Matter
  * @typedef {{petalCount: number, petalWidth: number, cup: number, width: number, middleWidth: number, petals: Matter,
  *   middle: Matter}} Flower */
@@ -19,15 +19,21 @@ export const flowersIn = (flowers) =>
       ...[petals, middle].flatMap(({ color, transmission }) => [...color.flat(), transmission]),
     ]),
   );
-/** numbers a population is */
-export const BED_ROW = 24;
-/** @typedef {Flower & {spacing: number, scale: number[]}} Bed a population of them */
+/** numbers a row of populations is: a flower's 24, then a grass's 8 */
+export const BED_ROW = 32;
+const GRASS_AT = 24;
+/** @typedef {{spacing: number, scale: number[], flower?: Flower, grass?: {height: number[], color: number[]}}} Bed a population of
+ * one of them, or of a grass */
 const WILD = estuary.meadow.flowers;
-/** what the populations there now change of what is listed: the most of the tufts with a flower, and the widest (m) */
-const now = { most: 0, widest: 0 };
-/** The populations of flowers as the graphics programs read them (meadow.wgsl, bedKind), six fours a row; and from here on
- * the listing is of them. @param {Bed[]} beds */
-export function bedValues(beds) {
+/** what the populations there now change of what is listed: the most of the tufts with a flower, the widest, and the tallest
+ * blade of a sown grass (m) */
+const now = { most: 0, widest: 0, tallest: 0 };
+export const tallestSown = () => now.tallest;
+/** The populations as the graphics programs read them (meadow.wgsl, bedKind and grassTexel); and from here on the listing is
+ * of them. @param {Bed[]} all */
+export function bedValues(all) {
+  const beds = all.flatMap(({ flower, ...bed }) => (flower ? [{ ...bed, ...flower }] : []));
+  const grasses = all.flatMap(({ grass, ...bed }) => (grass ? [{ ...bed, ...grass }] : []));
   const values = new Float32Array(BED_ROW * (BEDS_MOST + 1));
   for (const [i, one] of beds.entries()) {
     const [[from, to], [inFrom, inTo]] = [one.petals.color, one.middle.color];
@@ -45,6 +51,15 @@ export function bedValues(beds) {
   now.most = mostOf(beds, WILD.length > 0);
   now.widest = Math.max(...WILD.map((one) => one.width), ...beds.map((one) => (one.width * one.scale[1]) / 1.2), 0);
   values.set([beds.length, now.most], BEDS_MOST * BED_ROW);
+  // (the last: how much of the ground a blade of it hides, of what one of the scene's own does)
+  const own = estuary.meadow.height[0] + estuary.meadow.height[1];
+  for (const [i, one] of grasses.entries())
+    values.set(
+      [...one.color, shareOf(one), ...one.height, (one.height[0] + one.height[1]) / own, 0],
+      i * BED_ROW + GRASS_AT,
+    );
+  now.tallest = Math.max(0, ...grasses.map((one) => one.height[1]));
+  values.set([grasses.length, now.tallest], BEDS_MOST * BED_ROW + GRASS_AT);
   return values;
 }
 /** Metres across: past which none is drawn at 2.1 pixels (half as wide again as the mean, as meadow.wgsl, flowerSeen, has

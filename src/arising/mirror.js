@@ -95,7 +95,7 @@ fn slopeAt(r: f32, bearing: f32) -> vec2f {
   let grown = view[9].z;
   let land = landAt(vec3f(p.x, high, p.y), ground.yz, WIDE, vec3f(snow.xy, seasonNow().snow), 1.0 - grown);
   let stands = clamp(land.stand, 0.0, 1.0) * grown;
-  let grass = mix(MEADOW_ROOT, MEADOW_TIP, 0.8) * meadowTint(meadowGrain(vec2f(p.x, -p.y), WIDE)) * view[7].xyz;
+  let grass = mix(MEADOW_ROOT, MEADOW_TIP, 0.8) * meadowTint(meadowGrain(vec2f(p.x, -p.y), WIDE)) * grassMean(p) * view[7].xyz;
   var colour = mix(land.colour, grass, stands);
   if (stands > 0.01) {
     let place = vec3f(p.x, ground.x, -p.y);

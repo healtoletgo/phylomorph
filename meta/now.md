@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-26, on `main`, after flowers typed on the page.
+**Written by** Claude, 2026-12-26, on `main`, after a second grass.
 
 ## The goal
 
@@ -22,9 +22,9 @@ word (`sounds.js:84`), a person who stands still if `motion.bin` fails, no time 
 Step 4 is the forms, one family at a time, **the meadow first (Shawn's yes, 2026-12-26)**, and he widened it: waves in grass and ripples in water are
 one thing, painted and not simulated, on everything. The design and its steps: **`meta/design/painted-waves.md`**.
 Step 1 is live: `stir`, and `swirl`, `boil`, `ripples`, `standingWave`, `rapids`, `calm` made from it (`stirs.wgsl`). A touch is one too: its rings run
-through grass as through water. The first load of a new build froze his phone; `builds.js` makes the programs take turns: 9 s, not 37, on it.
-Step 3 has begun: **`population { of = poppy }`**, up to 4 over the
-same ground, in the file or typed on the page (`meta/design/shared-ground.md`). **Next:** grass itself as a population. `damping` is left, by his word.
+through grass as through water. A new build froze his phone; `builds.js` takes turns: 9 s, not 37.
+Step 3 has begun: **`population { of = poppy }`**, and of a grass, up to 4 of each,
+in the file or typed (`meta/design/grasses.md`). **Next, if he says yes:** the meadow itself said so. `damping` is left, by his word.
 
 **Paused:** other new features, and the standing loop (`loop-toward-the-vision`).
 
@@ -36,7 +36,8 @@ same ground, in the file or typed on the page (`meta/design/shared-ground.md`). 
 
 ## Waiting for Shawn
 
-- The poppies and daisies sown at 62° and 78°: keep them, or somewhere else?
+- The meadow itself as a population of grass (`grasses.md`, “Considered”)? Orin and I say yes.
+- `featherGrass` at 97°: keep it?
 - Stirs and a touch's rings on his iPhone: the look and the movement (judged in stills only). His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

@@ -1,6 +1,6 @@
 import { smooth } from './curves.js';
 import { DEPTH } from './depth.js';
-import { FLOWERS, flowersOf } from './flowers.js';
+import { FLOWERS, flowersOf, tallestSown } from './flowers.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { createPicked } from './picked.js';
 // The Eye's near grass as an instanced draw (crates/arising/src/blades.wgsl): one instance is a world cell, its blades are
@@ -133,7 +133,7 @@ const count = (d, px) => {
 };
 
 const HIDE_FROM = 24; // metres
-const HIDE_HEIGHT = 1.2; // the tallest that stands
+let hideHeight = 1.2; // the tallest that stands
 const HIDE_MARGIN = 0.0005;
 /** How steeply the land surely rises from the Eye before each row of the grid, for each two neighbouring columns: at one
  * distance the land between them is nowhere under the lower of the two, so the highest of those lows hides what is under it. */
@@ -157,7 +157,7 @@ function horizonOf(heights, eye) {
 /** Whether nearer land hides a block wholly, at every bearing it spans: its middle, half its diagonal, its nearest and
  * farthest points, and the highest its ground comes over the Eye. */
 function hidden(xc, zc, radius, nearest, farthest, high, over) {
-  const top = high + HIDE_HEIGHT;
+  const top = high + hideHeight;
   const rise = top / (top > 0 ? nearest : farthest) + HIDE_MARGIN;
   const row = columns * Math.min(ringCount, Math.floor(Math.log1p(nearest / radius0) / du));
   const middle = Math.atan2(-zc, xc) / du;
@@ -272,7 +272,10 @@ function listCells(view, grass, terrain) {
   const outside = frustum(view, 8);
   const allGroups = [];
   const eyeHeight = terrain.heights[0] + clearance;
-  if (cacheEye !== eyeHeight || cacheTerrain !== terrain) {
+  // (as much over the tallest blade as it is over the prelude's)
+  const tallest = Math.max(1.2, 1.5 * tallestSown());
+  if (cacheEye !== eyeHeight || cacheTerrain !== terrain || hideHeight !== tallest) {
+    hideHeight = tallest;
     blocks.clear();
     nearCells.clear();
     horizon = horizonOf(terrain.heights, eyeHeight);
@@ -346,7 +349,7 @@ function listCells(view, grass, terrain) {
       // a near cell (no canvas test below) off the canvas of a perspective view lists nothing: its blades, with their
       // bend, reach this far above the ground and sideways
       if (near3 && mode < 0.5) {
-        const reachUp = 1.5 * Math.max(grass[0], grass[1]) + 0.1;
+        const reachUp = 1.5 * Math.max(grass[0], grass[1], tallestSown()) + 0.1;
         const id = (k * 128 + i + 64) * 128 + j + 64;
         let cell = nearCells.get(id);
         if (!cell) {
@@ -406,7 +409,7 @@ function listCells(view, grass, terrain) {
         // wholly outside a side of the frustum (a perspective view; the block's ground between its points, and the
         // blades' height and bend, widen the box): nothing of it can show, even where part of it is behind the Eye
         if (mode < 0.5) {
-          const up = 1.5 * Math.max(grass[0], grass[1]) + 0.1 + 0.25 * (high - low);
+          const up = 1.5 * Math.max(grass[0], grass[1], tallestSown()) + 0.1 + 0.25 * (high - low);
           if (outside(x0 - up, x1 + up, low - up, high + up, z0 - up, z1 + up)) return;
         }
         facing = Math.min(1, block.facing * FACING_MARGIN);
@@ -646,7 +649,7 @@ export async function createBlades(device, code, grid, shadow, cover, stirs, for
     const view = values.subarray(0, lengths[0]);
     stats.listMs = 0;
     stats.writeMs = 0;
-    const next = `${Array.from(view.subarray(0, 16)).join()}/${view[18]}/${view[19]}`;
+    const next = `${Array.from(view.subarray(0, 16)).join()}/${view[18]}/${view[19]}/${tallestSown()}`;
     if (next === key) return;
     key = next;
     const listStart = performance.now();

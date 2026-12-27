@@ -35,10 +35,10 @@ export function createCover(device, stats) {
   const gpu = allocator(device, stats);
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
   const size = [rings + 1, columns];
-  // (the populations of flowers lie after it, a point to a point: cover.wgsl, bedsAt)
+  // (the populations of flowers lie after it, a point to a point, and then those of grass: cover.wgsl, bedsAt, grassesWhole)
   const map = gpu.texture({
     label: 'Arising ground cover',
-    size: [rings + 1, 2 * columns],
+    size: [rings + 1, 3 * columns],
     format: 'rgba8unorm',
     usage,
   });
@@ -64,10 +64,10 @@ export function createCover(device, stats) {
       write(map, made.map, 4, size);
       write(table, made.table, 16, [STONE_SIDE, STONE_SIDE]);
     },
-    /** where the populations of flowers grow (bed-map.ts) @param {Uint8Array} beds */
+    /** where the populations grow (bed-map.ts) @param {Uint8Array} beds */
     setBeds(beds) {
       this.version++;
-      if (beds.length) write(map, beds, 4, size, columns);
+      if (beds.length) write(map, beds, 4, [size[0], 2 * columns], columns);
     },
     destroy() {
       gpu.free(map);

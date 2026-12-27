@@ -124,6 +124,8 @@ struct Standing {
     rank: f32,
     r: vec4f,       // its own numbers: jitter, cover, rank; facing, height, lean, width
     s: vec4f,
+    grass: i32,     // which it is of (meadow.wgsl, grassOf)
+    high: vec2f,    // the least and greatest height of that grass, metres
     clump: f32,     // -1 in a dip between the clumps to 1 in one, 0 where none can be told
 }
 /** the blade `blade` of a listed block: blades go round its sub-cells, that sub-cell's (n / w^2)th */
@@ -164,7 +166,8 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     if it.surface.x <= terrainSea { return it; }
     let hg = it.surface.x - (grid[0] + terrainClearance);
     it.root = vec3f(xz.x, hg, xz.y);
-    if !mayBeSeen(it.root, it.footprint, max(view[4].w * SEED_STALK, 0.8)) { return it; }
+    let grown = view[4].w / MEADOW_HIGH;
+    if !mayBeSeen(it.root, it.footprint, max(max(view[4].w, grown * grassTexel(4, 0).y) * SEED_STALK, 0.8)) { return it; }
     let there = drawn_evaluate(vec3f(0.0), vec3f(it.footprint, it.surface.x - terrainSea, length(it.surface.yz)));
     // the meadow's own cover (cover.wgsl): fewer blades stand toward its edge, and shorter; rushes by the water stand taller
     it.cover = coverAt(xz);
@@ -179,6 +182,12 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     it.alive = it.rank < it.keep;
     if it.alive {
         it.s = numbers(ci, cj, it.key, 2u);
+        it.grass = -1;
+        it.high = view[4].zw;
+        if grassesMany() > 0 {
+            it.grass = grassOf(grassesAt(xz), numbers(ci, cj, it.key / TUFT, 5u).x);
+            if it.grass >= 0 { it.high = grown * grassTexel(it.grass, 1).xy; }
+        }
         // grass grows in clumps: the blades of one stand taller together and take the light, over the dips between
         let clump = resolved(CLUMP, 4.0 * it.footprint);
         if clump > 0.0 {
@@ -306,8 +315,8 @@ fn seeding(it: Standing, nth: u32) -> f32 {
 }
 /** how high a blade stands: one that bears seed (`head` over 0) stands above the rest */
 fn stalk(it: Standing, head: f32) -> f32 {
-    let H = mix(mix(view[4].z, view[4].w, it.s.y), view[4].w * mix(0.8, SEED_STALK, it.s.y), head);
-    return min(H * it.tall * (1.0 + 0.8 * it.cover.z), view[4].w * SEED_STALK);
+    let H = mix(mix(it.high.x, it.high.y, it.s.y), it.high.y * mix(0.8, SEED_STALK, it.s.y), head);
+    return min(H * it.tall * (1.0 + 0.8 * it.cover.z), it.high.y * SEED_STALK);
 }
 /** how many neighbours stand in front of a blade so high */
 fn neighbours(it: Standing, H: f32) -> f32 {
@@ -355,7 +364,7 @@ fn alongCurve(root: vec3f, c: Curve, t: f32) -> vec3f {
     let square = 1.0 - 0.7 / (1.0 + 0.02 * reach);
     let straw = fract(it.r.w * 23.9) < STRAW;
     let tone = (0.8 + 0.4 * fract(it.r.w * 61.7)) * (1.0 + 0.3 * it.clump) * select((1.0 - STRAW * STRAW_TINT) / (1.0 - STRAW), STRAW_TINT, straw)
-        * meadowTint(meadowGrain(place.xz, 0.0)) * view[7].xyz;
+        * meadowTint(meadowGrain(place.xz, 0.0)) * grassCol(it.grass) * view[7].xyz;
     // the flowers too far to draw colour the grass they stand in
     var flowers = 0u;
     if it.cover.z <= 0.05 {

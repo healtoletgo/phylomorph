@@ -128,7 +128,8 @@ const [first, ...others] = world.stands.map((one) => one.path);
 if (others.length)
   throw new Error(
     `${source}: Arising draws one meadow, ${first}, and would leave out ${others.join(', ')}. ` +
-      `Take out all but one, or change the height, flowers and where of ${first}.`,
+      'Sow each other one in it: ' +
+      'population { of = grass { height = 60cm..100cm }; where = within(@N/20m, 5m); spacing = 7cm }.',
   );
 if (notDrawn.length)
   throw new Error(

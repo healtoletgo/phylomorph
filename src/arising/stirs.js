@@ -88,7 +88,7 @@ export function stirValues(all, t, touches = []) {
 /** @param {GPUDevice} device @param {ReturnType<typeof import('./gpu.js').allocator>} gpu */
 export function createStirs(device, gpu) {
   const size = [EACH / 4, ROWS];
-  // (the populations of flowers lie beside them: meadow.wgsl, bedTexel)
+  // (the populations in the meadow lie beside them: meadow.wgsl, bedTexel and grassTexel)
   const beds = [BED_ROW / 4, BEDS_MOST + 1];
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
   const texture = gpu.texture({
@@ -111,7 +111,7 @@ export function createStirs(device, gpu) {
       none = nothing;
       device.queue.writeTexture({ texture }, stirValues(all, t, touches), { bytesPerRow: 4 * EACH }, size);
     },
-    /** the populations of flowers there are now @param {import('./flowers.js').Bed[]} all */
+    /** the populations of flowers and grass there are now @param {import('./flowers.js').Bed[]} all */
     setBeds(all) {
       device.queue.writeTexture({ texture, origin: [size[0], 0] }, bedValues(all), { bytesPerRow: 4 * BED_ROW }, beds);
     },

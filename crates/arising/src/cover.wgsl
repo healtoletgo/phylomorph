@@ -5,6 +5,8 @@
 fn coverAt(at: vec2f) -> vec4f { return groundMap(at, 0); }
 /** how whole each population of flowers is at a place, 0 to 1 */
 fn bedsAt(at: vec2f) -> vec4f { return groundMap(at, i32(MAP_COLUMNS)); }
+/** and each sown grass */
+fn grassesWhole(at: vec2f) -> vec4f { return groundMap(at, 2 * i32(MAP_COLUMNS)); }
 fn groundMap(at: vec2f, first: i32) -> vec4f {
     let row = min(log(1.0 + length(at) / MAP_R0) / MAP_DU, MAP_RINGS - 0.001);
     // (at the Eye's own place every bearing is the same place)

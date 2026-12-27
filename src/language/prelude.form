@@ -206,6 +206,7 @@ let mallow = flower {
 // steep or high (its matter). A blade's height and a tuft's width are drawn
 // from these ranges by the blade's own number, never by its distance.
 // The blades the eye cannot tell apart are not drawn, and the land's matter stands in.
+// In a population it is one tuft: its height and matter, and none of the rest.
 let grass = object {
   input where: Field = 1
   input height: Range = 29cm..81cm
@@ -886,7 +887,8 @@ let reed = plant {
 // high over the water as their `aboveWater` says.
 // Flowers stand by the tufts of the grass, wherever grass is, so their `spacing` is how thick they grow on the
 // whole, and `scale` is of their width. Up to 4 populations of flowers may share the ground; the wild ones take
-// what they leave.
+// what they leave. A grass takes the place of the meadow's own tufts, one about every `spacing` (7cm: nearly all of
+// them), and flowers grow in it too; its blades have their range of heights, so it takes no `scale`. Up to 4 as well.
 let population = object {
   input of: Form
   input where: Field

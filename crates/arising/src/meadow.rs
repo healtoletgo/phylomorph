@@ -40,7 +40,8 @@ impl Flower {
 pub(crate) struct Meadow {
     /// a blade's height, the least and the most (m)
     pub height: [f32; 2],
-    /// a blade at its root and its tip, linear, before the light
+    /// the scene's own grass, linear; and what a blade of any grass is of its colour at its root and its tip
+    pub colour: [f32; 3],
     pub root: [f32; 3],
     pub tip: [f32; 3],
     /// the most of the sun that comes through a blade, and through the flowers in the mean
@@ -80,7 +81,6 @@ impl Meadow {
             true => x / 12.92,
             false => ((x + 0.055) / 1.055).powf(2.4),
         });
-        let times = |by: [f32; 3]| std::array::from_fn(|i| linear[i] * by[i]);
         // (each kind by what it covers)
         let (mut lets, mut all) = (0., 0.);
         for one in &flowers {
@@ -90,8 +90,9 @@ impl Meadow {
         }
         Ok(Self {
             height: [low, high],
-            root: times(ROOT),
-            tip: times(TIP),
+            colour: linear,
+            root: ROOT,
+            tip: TIP,
             through,
             flowers_through: if all > 0. { lets / all } else { 0.9 },
             flowers,
@@ -117,6 +118,7 @@ impl Meadow {
         let colour = |name: &str, at: usize| list(name, "vec3f", &|k| v(&k.0[at..at + 3]));
         [
             format!("const MEADOW_SEED = {seed}u;\nconst MEADOW_ROOT = {};\nconst MEADOW_TIP = {};\n", v(&self.root), v(&self.tip)),
+            format!("const MEADOW_COLOUR = {};\nconst MEADOW_HIGH = {:?};\n", v(&self.colour), self.height[1]),
             format!("const MEADOW_THROUGH = {:?};\nconst MEADOW_HIDES = {HIDES:?};\nconst FLOWERS_THROUGH = {:?};\n", self.through, self.flowers_through),
             format!("const SPECIES = {many};\nconst WILD_SHARE = {:?};\n", if any { 0.6 } else { 0. }),
             format!("const FLOWER_SIZE = {size:?};\nconst FLOWER_FACE = {:?};\nconst FACES = {FACES:?};\n", FACES * covers),

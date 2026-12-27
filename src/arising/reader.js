@@ -86,7 +86,12 @@ export function createReader(source, library) {
         if (name === 'notDrawn')
           throw mistake(
             `Nothing draws “${last}”.`,
-            'Write words, a rock, a plant, a population of flowers, a stir, or a form with a radius.',
+            'Write words, a rock, a plant, a population of flowers or grass, a stir, or a form with a radius.',
+          );
+        if (name === 'stands')
+          throw mistake(
+            'There is one meadow, and another grass is sown in it.',
+            `Write part ${last} = population { of = grass { height = 60cm..100cm }; where = within(@N/20m, 5m); spacing = 7cm }.`,
           );
         const what = name === 'people' ? 'A person' : `What changes the scene’s ${name}`;
         throw mistake(`${what} can’t be added while the scene runs yet.`, `Write it in the scene’s file: ${last}.`);

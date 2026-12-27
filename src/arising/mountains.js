@@ -256,14 +256,14 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   /** how far along a way it meets a leaf, once there are plants @type {(way: number[]) => number} */
   let leafAlong = () => Infinity;
   let selected = 0; // each selection's own number, so that a late answer is known
-  /** the populations of flowers there are now: the scene's own, then those lines have added @type {any[]} */
+  /** the populations in the meadow now: the scene's own, then those lines have added @type {any[]} */
   let sown = estuary.meadow.beds;
-  /** Lays the populations of flowers, if they are others than there are now, and gives what shows them.
+  /** Lays the populations in the meadow, if they are others than there are now, and gives what shows them.
    * @param {any[]} added */
   async function sow(added) {
     const beds = [...estuary.meadow.beds, ...added];
     if (beds.length === sown.length && beds.every((one, i) => one === sown[i])) return () => {};
-    const { map, mistake } = await ask('flower-beds', 'Sowing the flowers', {
+    const { map, mistake } = await ask('flower-beds', 'Sowing the meadow', {
       ...{ beds, heights: landHeights, map: world.cover.map, rockAt: estuary.materials.rockAt[0] },
       layout: terrainLayout(),
     });
@@ -488,8 +488,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         forms: world.forms.length,
         stirs: world.stirs.length,
       };
-      // (the flowers and the plants first: they are laid out before anything changes)
-      const flower = await sow(added.beds);
+      // (the meadow and the plants first: they are laid out before anything changes)
+      const sowing = await sow(added.beds);
       const others = added.plants.length > 0 || world.plants.length > authored.plants;
       const shows = others && (await made.plants.add(added.plants));
       await made['words'].add(added.words);
@@ -497,7 +497,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       await becoming?.learn(added.rocks);
       for (const kind of /** @type {const} */ (['words', 'rocks', 'plants', 'forms', 'stirs']))
         world[kind].splice(authored[kind], Infinity, ...added[kind]);
-      flower();
+      sowing();
       near = null;
       standing = made.plants.ceiling;
       const stands = new Set(world.forms);
