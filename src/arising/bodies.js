@@ -6,7 +6,7 @@ import { allocator } from './gpu.js';
 import { breathIn } from './light.js';
 import { message } from './messages.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
-import { bodySum, FLESH, PLACES, played, skinned } from './playback.js';
+import { bodySum, breathing, FLESH, PLACES, played, skinned } from './playback.js';
 
 /** @typedef {{t: number, foot: number[], middle: number[], reach: number, height: number, width: number, from: number,
  *   to: number, amount: number, breath: number, dq: Float32Array, turns: number}} Now `foot`: what a place of the body is over
@@ -124,6 +124,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     });
     return {
       ...{ person, runs, uniform, frame, moves },
+      breathed: breathing(person.rig.bones, frame.parents, frame.rest),
       /** whether all of their moves has come */
       whole: false,
       bound: device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: uniform } }] }),
@@ -143,7 +144,9 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
   function place(one) {
     if (!land) throw new Error('Bodies: set the land (setLand) before they are drawn.');
     const { person } = one;
-    const { bones, from, to, amount } = one.moves.at(one.follows.at());
+    const { bones: posed, from, to, amount } = one.moves.at(one.follows.at());
+    const breath = breathIn(pictureValues());
+    const bones = one.breathed(posed, breath, person.round[from], person.round[to], amount);
     let [w, e, n, s, top, far] = [Infinity, -Infinity, -Infinity, Infinity, -Infinity, 0];
     for (const [x, y, z] of bones.wp) {
       [w, e, s, n] = [Math.min(w, x), Math.max(e, x), Math.min(s, -z), Math.max(n, -z)];
@@ -158,8 +161,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     for (const [x, y, z] of bones.wp)
       far = Math.max(far, Math.hypot(foot[0] + x - east, foot[1] + y - middle[1], foot[2] - z - north));
     const old = one.now;
-    const moved = !old || old.dq.some((x, i) => x !== bones.dq[i]);
-    const breath = breathIn(pictureValues());
+    const moved = !old || old.breath !== breath || old.dq.some((x, i) => x !== bones.dq[i]);
     one.now = {
       ...{ t: one.lived, foot, middle, reach: far + FLESH, height, width: Math.max(e - w, n - s) + 2 * FLESH },
       ...{ from: a, to: b, amount, breath, dq: bones.dq, turns: (old?.turns ?? 0) + Number(moved) },

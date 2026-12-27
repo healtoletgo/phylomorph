@@ -7,6 +7,7 @@ import type { Bearer, Hand } from './bearing.ts';
 import { fk, type Skeleton } from './body.ts';
 
 export { skinned } from './body.ts';
+export { breathing } from './breathes.ts';
 
 /** metres of flesh over a joint, at most */
 export const FLESH = 0.13;

@@ -65,7 +65,7 @@ export interface Shown {
   shapes: number[];
   corners: number;
   runs: Record<'places' | 'facings' | 'joints' | 'shares' | 'breath' | 'shapes' | 'triangles', Run>;
-  rig: { parents: number[]; rest: Run };
+  rig: { bones: string[]; parents: number[]; rest: Run };
   /** their moves, solved on their ground (playback.ts): all of them, a run of motion.bin, and the pose they open in, a
    * run of people.bin */
   motion: Run;
@@ -357,7 +357,7 @@ export function people(
         shapes: put(shapes.reduce((a, b) => both(a, b))),
         triangles: put(triangles),
       },
-      rig: { parents: h.parents, rest: put(from.rest) },
+      rig: { bones: h.bones, parents: h.parents, rest: put(from.rest) },
       ...{ motion: run, opens },
     };
   });

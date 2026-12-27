@@ -39,7 +39,7 @@ limit on showing an added form. Keep `/forms/` true.
 ## Waiting for Shawn
 
 - The opening's new composition, and the tour's third cut: does it move him? Sound and pace on his iPhone. (Filmed silent on the Mac only.)
-- How the person sits down and stands up: no turn, no leg folded behind (`grounded.md`).
+- How the person sits down, stands up and breathes (`grounded.md`).
 - Stirs and a touch's rings on his iPhone: the look and the movement. His benchmark: no slower.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.

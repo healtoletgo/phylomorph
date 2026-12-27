@@ -16,6 +16,10 @@ const withEyes = () => {
     throw new Error(`the bake expects the eyes straight after the body: ${count - BODY.NBODY} of ${eyes.length} are`);
   return count;
 };
+/** A deep breath in, as weights on the explorer's shapes: so much of the chest, the ribs and the belly, of the 2 that is its
+ *  Exaggerated. (Its natural one, 0.315, 0.9 and 0.72, moves the chest 4 mm.) */
+const deep = () =>
+  [2, 1.5, 0.8].flatMap((amount, p) => inBetween(amount, BREATH.weights).map((w) => w * BREATH.scale[p]));
 /** the routes take the time, and none needs another: each page asked bakes its share of them, `part` of `parts` */
 const [part, parts] = ['part', 'parts'].map((name) => Number(new URLSearchParams(location.search).get(name)));
 const answer = (said) => fetch('/out', { method: 'POST', body: JSON.stringify(said) });
@@ -133,13 +137,10 @@ void (async () => {
       }
     if (part > 0) return void (await answer({ routes }));
     const arr = (a) => Array.from(a);
-    // The explorer's full natural in-breath in rest space, shared by the skin and the cloth over it.
     const breathAt = (v) => {
       const r = BREATH.row[v];
       if (r < 0) return [0, 0, 0];
-      return [0, 1, 2].map((c) =>
-        [0.315, 0.9, 0.72].reduce((d, w, p) => d + w * BREATH.scale[p] * BREATH.f[r * 36 + p * 6 + c], 0),
-      );
+      return [0, 1, 2].map((c) => deep().reduce((d, w, k) => d + w * BREATH.f[r * 36 + 3 * k + c], 0));
     };
     const C = CLOTH.ok
       ? {

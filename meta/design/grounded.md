@@ -32,6 +32,13 @@ leg folded behind. Now, between standing and a seat, a way is played without its
 (`wayOf`, `moves.ts`). The yoga goes back from the triangle through the warrior to standing, and sits from there. A test refuses more
 than 6° of turn. Ways between a seat and any other pose than standing are as they were, turn and all.
 
+## Breathing (Shawn, 27 December 2026: their chest should rise and fall)
+The one breath moves them, as in the Human Form explorer. The skin and clothes swell over the chest, ribs and belly by the explorer's
+own shapes, near its deepest (`deep`, `scripts/phylomorph-body/bake.js`): the chest comes about 25 mm forward. Its natural depth, which was baked before,
+moved it 4 mm, and nobody saw it. The upper back opens, the collarbones rise and the head follows (`breathes.ts`), on the page, after the
+moves are played. A hand on a knee or on the ground stays there; any other arm hangs from its shoulder. Lying or on the hands, the joints
+are still and only the skin swells. The breath's shapes in `body.bin` were rewritten from the explorer's data, not by a whole new bake.
+
 ## Solved when the scene is built, played on the page
 
 The solver is too slow for a phone, so `npm run arising` runs it on the real land (`scripts/arising-motion.ts`) and keeps

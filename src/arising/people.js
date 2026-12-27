@@ -259,7 +259,6 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
         // (no light comes from under the land)
         shade.people.shades(i, light[1] > 0.01 ? 1 - bodies.left[i] : 0);
         if (light[1] <= 0.01) return;
-        // (a breath is under a point of it)
         const key = [bodies.now(i).turns, ...light].join();
         if (one.key === key || !seen(i)) return;
         one.key = key;
