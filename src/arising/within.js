@@ -118,7 +118,7 @@ struct Wheel { @builtin(position) clip: vec4f, @location(0) p: vec2f, @location(
   let r = length(w.p);
   let tint = WHEEL[u32(w.of_.x)];
   let turn = atan2(w.p.y, w.p.x) + inside.time * (0.25 + 0.05 * w.of_.x);
-  let breath = 0.85 + 0.15 * sin(inside.time * 1.1 + w.of_.x);
+  let breath = 0.7 + 0.3 * breathNow();
   // a lotus: as many petals as the tradition gives it (the thousand drawn as many fine ones)
   let petals = min(w.of_.y, 32.0);
   let edge = 0.62 + 0.38 * pow(abs(cos(0.5 * petals * turn)), 0.7);

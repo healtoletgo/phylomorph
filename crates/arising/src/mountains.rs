@@ -252,6 +252,8 @@ pub struct Mountains {
     /// how much of the sun and of the moon is not in the sky, having left it as drops (becoming.js), each 0 to 1
     left: [f32; 2],
     mist: f32,
+    /// how full the scene's one breath is, 0 to 1 (breath.js)
+    breath: f32,
     /// whether the night has its moon
     moon: bool,
     meadow: Meadow,
@@ -350,6 +352,7 @@ impl Mountains {
             grown: 1.,
             left: [0.; 2],
             mist: 0.,
+            breath: 0.,
             moon: true,
             ground,
             detail: true,
@@ -430,6 +433,13 @@ impl Mountains {
     pub fn set_mist(&mut self, mist: f64) -> Result<(), JsError> {
         crate::input::check("Mountains.setMist", &[mist], &["mist"])?;
         self.mist = mist as f32;
+        Ok(())
+    }
+    /// How full the breath of the scene is, 0 to 1.
+    #[wasm_bindgen(js_name=setBreath)]
+    pub fn set_breath(&mut self, breath: f64) -> Result<(), JsError> {
+        crate::input::check("Mountains.setBreath", &[breath], &["breath"])?;
+        self.breath = breath as f32;
         Ok(())
     }
     /// The Eye's height above the sea (m), which the blades' light and haze read.
@@ -676,6 +686,7 @@ impl Mountains {
         let lit = light.phase * (1. - 0.9 * light.eclipse);
         self.blade_view[VIEW_MOON] = light.moon.extend(lit).to_array();
         self.blade_view[VIEW_MOON + 1][0] = moon_radius;
+        self.blade_view[VIEW_MOON + 1][1] = self.breath;
         self.blade_view[VIEW_MOON + 2] = light.moon_pole.extend(light.eclipse).to_array();
         let high = season[2][2].max(0.01);
         self.blade_view[4] = [self.wind[4], self.wind[0], high * self.meadow.height[0], high * self.meadow.height[1]];

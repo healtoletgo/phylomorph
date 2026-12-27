@@ -1,7 +1,7 @@
 import { allocator, compileWGSL } from './gpu.js';
 import { createGrowth, RISEN, SHOOT, TOP } from './growth.js';
 import { focal, project } from './lens.js';
-import { darkness } from './light.js';
+import { breathIn, darkness } from './light.js';
 
 // A seed: a stone that glows on the ground and, pressed, grows a stem whose leaves are choices, each with its name in it.
 // The leaves are those of the early studies (docs/vegetation/study.html, docs/ink/guide.html): they unroll base first and
@@ -545,8 +545,17 @@ export async function createSeed(
     const passed = Math.min(0.1, (now - then) / 1000);
     then = now;
     air = still() ? 0 : Math.min(1, Math.max(0, air + (held ? -3 : 3) * passed));
-    const breath = still() ? 0.7 : 0.5 - 0.5 * Math.cos((now / 9000) * 2 * Math.PI);
-    plantValues.set([east, up, north, breath, ...right, night, ...toward, stems[0]?.grown ?? 0, air]);
+    plantValues.set([
+      east,
+      up,
+      north,
+      breathIn(pictureValues()),
+      ...right,
+      night,
+      ...toward,
+      stems[0]?.grown ?? 0,
+      air,
+    ]);
     leafValues.fill(0);
     for (const [i, s] of shown.entries())
       leafValues.set(

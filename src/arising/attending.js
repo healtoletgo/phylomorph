@@ -1,6 +1,6 @@
 import { HAND } from './attention.js';
+import { fullness } from './breath.js';
 import { body, outOfSight } from './clock.js';
-import { ease } from './curves.js';
 import { sightOf } from './regions.js';
 import { estuary } from './shape.js';
 
@@ -127,7 +127,7 @@ export function createAttending(_context, { things: { people }, bodies, still, f
     }
     const comes = there < inhale ? 0 : LEAST;
     const rising = inBreath < inhale;
-    const x = rising ? ease(inBreath / inhale) : ease(1 - (inBreath - inhale) / exhale);
+    const x = fullness(now, t);
     const from = rising ? comes : last ? 0 : LEAST;
     const goes = Math.max(0, 1 - Math.max(0, now.time.now() - gone) / GOES);
     const strength = still() ? Number(gone === Infinity) : (from + (1 - from) * x) * goes;

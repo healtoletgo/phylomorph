@@ -26,6 +26,8 @@ fn moonWay() -> vec3f { return view[10].xyz; }
 fn moonPhase() -> f32 { return view[10].w; }
 /** how wide the moon is drawn: its radius, radians */
 fn moonRadius() -> f32 { return view[11].x; }
+/** how full the breath of the scene is, 0 to 1: the one breath, which all that breathes follows (breath.js) */
+fn breathNow() -> f32 { return view[11].y; }
 /** the way of the moon's north pole, by which its face turns; and how much of it is in the earth's shadow, 0 to 1 */
 fn moonPole() -> vec3f { return view[12].xyz; }
 fn moonEclipse() -> f32 { return view[12].w; }

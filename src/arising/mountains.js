@@ -3,6 +3,7 @@
 import { createAnswers } from './answers.js';
 import { Mountains, setCover, Terrain, terrainLayout } from './arising.js';
 import { createBodies } from './bodies.js';
+import { createBreath } from './breath.js';
 import { createBreathSound } from './breath-sound.js';
 import { sunAngles } from './clock.js';
 import { readCover } from './cover.js';
@@ -126,6 +127,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   let becoming = null;
   const touches = createTouches(() => windClock.at, still);
   const clock = () => windClock.held ?? (performance.now() - opened) / 1000;
+  const breath = createBreath(clock, still);
   const opening = {
     ...framing(0, canvas.clientWidth / canvas.clientHeight),
     ...snowDefaults,
@@ -182,6 +184,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     model.setWind(now, speed, windFrom, windGust, windClock.held === null ? windClock.gone : speed * now);
     model.setGrown(v.grown);
     model.setMist(v.mist);
+    model.setBreath(breath.now(windClock.held));
     model.setMoon(v.moons > 0);
     model.setLeft(becoming?.left('sun') ?? 0, becoming?.left('moon') ?? 0);
     const values = model.observe(new Float64Array(args));
@@ -300,8 +303,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   let sceneNow = null;
   const volume = /** @type {HTMLInputElement} */ (document.getElementById('volume'));
   const sounds = createSounds(volume);
-  const breathSound = createBreathSound(sounds);
-  const heart = createHeart({ sounds, volume, air: breathSound.air });
+  const breathSound = createBreathSound(sounds, breath);
+  const heart = createHeart({ sounds, volume, air: breath.air });
   /** the scene as it is now, whichever way one looks */
   const state = () => stateOf(observed);
   /** What stands on the land comes when it is made, seconds after the land itself. */

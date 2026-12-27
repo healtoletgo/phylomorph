@@ -1,6 +1,6 @@
 # The clearing, the stone and the tour
 
-*Asked for by Shawn, 27 December 2026. It comes before the rest of the unification. Nothing here is built yet.
+*Asked for by Shawn, 27 December 2026. It comes before the rest of the unification. Step 1 is built.
 “Asked” is his. “Suggested” is Claude's, and may be changed.*
 
 **The aim.** Arising is a beautiful place one enters, looks about in and touches a little. A tour, begun by choice, then shows that it
@@ -11,11 +11,10 @@ is a dream. All of it is made of parts any scene can use.
 **Asked.** There is one breath in the scene, the person's own. While a guided breathing runs, everything that breathes follows it.
 Another being's breath may come some day; not now.
 
-**Today.** `breathNow()` in `painted.ts` and `breath` in `seed.js` (`prepare`) each work out a 9 s breath from a clock. `breathing.js`
-has its own, with its wind and sound. `heart` has a `coherence` with the breath: look at what it follows.
-
-**Done when** one place says how full the breath is, all of these read it, and `spot.breath` follows “Ten breaths”. Suggested: it eases
-from the slow breath into the guided one and back, with no jump.
+**Built, 27 December.** `breath.js` says how full the one breath is, and the picture's values carry it (`breathNow()` in
+`light.wgsl`, `breathIn` in `light.js`). Bodies, `spot.breath`, the stone, the chakras' light and the breathing's own drop read it
+there, and a heart hears the same air. By itself it takes 9 s; a breathing or an attending leads it, and it comes over to them in
+1.5 s, and goes on from as full as it is when they let it go. With movement off it stays at 0.7.
 
 ## 2. The clearing
 

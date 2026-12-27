@@ -6,7 +6,7 @@ import { ease } from './curves.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { DROP as BREATHING_DROP } from './lengths.js';
 import { comfortable, focal, project } from './lens.js';
-import { darkness } from './light.js';
+import { breathIn, darkness } from './light.js';
 
 const { comes: COMES, home: GOES_HOME } = BREATHING_DROP;
 /** metres before the Eye, the circle's radius, and the drop's at rest and with all its ink, as a comfortable view shows them */
@@ -117,8 +117,8 @@ export async function createBreathing(
   let now = null;
   let drop = /** @type {number[]|null} */ (null);
   /** as last drawn: the share of the circle laid, how far the drop is on its way from the stone, how far the circle has
-   * turned, how warm it glows, how full the breath is */
-  let drawn = { laid: 0, way: 0, turn: 0, warm: 0, swell: 0 };
+   * turned, how warm it glows */
+  let drawn = { laid: 0, way: 0, turn: 0, warm: 0 };
   /** the drop's radius, metres, and when it was last drawn */
   let size = 0;
   let then = 0;
@@ -158,21 +158,20 @@ export async function createBreathing(
     const before = now.let;
     const laid = laidAt(s);
     const thick = doing === 'gathering' ? 1 - ease(share / 0.7) : 1;
-    let [swell, warm, turn, blows] = [0, 0, before?.turn ?? 0, 0];
+    // (it is the one breath that is seen in it)
+    let swell = breathIn(pictureValues());
+    let [warm, turn, blows] = [0, before?.turn ?? 0, 0];
     if (doing === 'in') {
-      swell = ease(share);
       blows = -AIR.in * Math.sin(Math.PI * share);
     } else if (doing === 'out') {
-      swell = 1 - ease(share);
       blows = AIR.out * Math.sin(Math.PI * share);
     } else if (doing === 'closed') {
-      swell = Math.sin(Math.PI * share);
       warm = ease(3 * share);
       if (!quiet) turn = 2 * Math.PI * ease(share);
     } else if (doing === 'gathering') {
-      swell = (before?.swell ?? 0) * (1 - ease(share));
+      swell *= 1 - ease(share);
       warm = (before?.warm ?? 1) * (1 - ease(share));
-    }
+    } else if (doing === 'home') swell *= before?.laid === 0 ? 1 - ease(share) : 0; // (gathered, it is small already)
     // (the wind takes a moment to follow, so letting go never stops it at once)
     const passed = Math.min(0.1, Math.max(0, wind.at - then));
     then = wind.at;
@@ -191,7 +190,7 @@ export async function createBreathing(
     drop = at.map((x, i) => now.home[i] + (x - now.home[i]) * along + (i === 1 ? lift : 0));
     const broad = Math.max(DROP.small, Math.sqrt(ink)) * (1 + SWELLS * (quiet ? 0 : swell)) * (0.2 + 0.8 * way);
     size = broad * scale;
-    drawn = { laid, way, turn, warm, swell };
+    drawn = { laid, way, turn, warm };
     const night = darkness(pictureValues());
 
     values.fill(0);
@@ -247,7 +246,7 @@ export async function createBreathing(
         sound: breathSound.begin(of, COMES, with_),
       };
       now = mine;
-      drawn = { laid: 0, way: 0, turn: 0, warm: 0, swell: 0 };
+      drawn = { laid: 0, way: 0, turn: 0, warm: 0 };
       const going = () => {
         const s = now === mine ? stage() : null;
         return s && s.doing !== 'over' ? { ...s, count: of.count } : null;

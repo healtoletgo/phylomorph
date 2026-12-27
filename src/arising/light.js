@@ -37,6 +37,8 @@ export const moonUp = (values) => /** @type {number} */ (values[41]);
 export const seasonIn = (values) => [...values.subarray(28, 31), ...values.subarray(32, 39)];
 /** the scene's clock as this picture has it, seconds @param {ArrayLike<number>} values */
 export const clockIn = (values) => /** @type {number} */ (values[17]);
+/** how full the breath of the scene is, 0 to 1 (breath.js) @param {ArrayLike<number>} values */
+export const breathIn = (values) => /** @type {number} */ (values[45]);
 /** how dark it is, 0 to 1, for what shines by itself: full a little after sunset (the stars and the meteors wait for more,
  * night.js) @param {ArrayLike<number>} values */
 export const darkness = (values) => 1 - smooth(-0.06, 0.1, sunUp(values));

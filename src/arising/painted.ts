@@ -28,8 +28,6 @@ struct Painted { tint: vec3f, lets: vec3f, glow: vec3f }
 struct Spot { height: f32, upward: f32, chance: f32, formChance: f32, turns: bool, falls: bool,
   around: f32, width: f32, finest: f32,
   place: vec3f }   // on the form as it was made, from its foot, metres: east, up and south
-/** the slow breath of the scene, 0 to 1: nine seconds in and out */
-fn breathNow() -> f32 { return 0.5 - 0.5 * cos(clock() * 0.6981317); }
 /** hash.ts, noiseAt, bit for bit but for the last places of its sums */
 fn spotHash(a: i32, b: i32, c: i32) -> f32 {
   var h = (bitcast<u32>(a) * 0x27d4eb2fu) ^ (bitcast<u32>(b) * 0x165667b1u) ^ (bitcast<u32>(c) * 0x9e3779b1u);

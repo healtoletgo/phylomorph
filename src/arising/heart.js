@@ -10,7 +10,7 @@ const PHONE = 600;
 
 /** What plays a `heart`.
  * @param {{sounds: ReturnType<typeof import('./sounds.js').createSounds>, volume: HTMLInputElement,
- *   air: ReturnType<typeof import('./breath-sound.js').createBreathSound>['air']}} given */
+ *   air: ReturnType<typeof import('./breath.js').createBreath>['air']}} given */
 export function createHeart({ sounds, volume, air }) {
   return {
     needs: /** @type {import('./owners.js').Thing[]} */ (['heart']),

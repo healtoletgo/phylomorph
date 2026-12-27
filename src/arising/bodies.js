@@ -3,11 +3,10 @@
 // their drops (becoming.js), the light that goes down them (attending.js) and what a press finds (touched.js).
 import { createFollowing } from './follows.js';
 import { allocator } from './gpu.js';
+import { breathIn } from './light.js';
 import { message } from './messages.js';
 // biome-ignore lint/correctness/useImportExtensions: the page is served the bundled .js (scripts/arising.ts)
 import { bodySum, FLESH, PLACES, played, skinned } from './playback.js';
-
-const CIRCLE = 9; // seconds a breath takes
 
 /** @typedef {{t: number, foot: number[], middle: number[], reach: number, height: number, width: number, from: number,
  *   to: number, amount: number, breath: number, dq: Float32Array, turns: number}} Now `foot`: what a place of the body is over
@@ -131,7 +130,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       values: new Float32Array(NUMBERS),
       /** where in their moves they are, on the way to the pose they were given */
       follows: createFollowing(person.round, moves.stretches),
-      /** how long they have lived, which their breath goes by, seconds */
+      /** how long they have lived, seconds: they are placed again when it has gone on */
       lived: 0,
       hidden: false,
       now: /** @type {Now|null} */ (null),
@@ -160,7 +159,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       far = Math.max(far, Math.hypot(foot[0] + x - east, foot[1] + y - middle[1], foot[2] - z - north));
     const old = one.now;
     const moved = !old || old.dq.some((x, i) => x !== bones.dq[i]);
-    const breath = 0.5 - 0.5 * Math.cos((2 * Math.PI * one.lived) / CIRCLE);
+    const breath = breathIn(pictureValues());
     one.now = {
       ...{ t: one.lived, foot, middle, reach: far + FLESH, height, width: Math.max(e - w, n - s) + 2 * FLESH },
       ...{ from: a, to: b, amount, breath, dq: bones.dq, turns: (old?.turns ?? 0) + Number(moved) },
