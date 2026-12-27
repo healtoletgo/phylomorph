@@ -6,9 +6,13 @@ import { ease } from './curves.js';
 // breathing or an attending leads it. How full it is goes into the picture's values (light.wgsl, breathNow), and all that breathes
 // reads it there; a heart asks how its air flows.
 
-/** seconds a breath takes that nobody leads, and its two halves as they are written */
+/** seconds a breath takes that nobody leads, and the share of it that is in: a body at rest lets go more slowly */
 const OWN = 9;
-const WRITTEN = { count: Infinity, inhale: OWN / 2, exhale: OWN / 2 };
+const IN = 0.44;
+const WRITTEN = { count: Infinity, inhale: IN * OWN, exhale: (1 - IN) * OWN };
+/** how far round it is, of 1 with its fullest at a half, so much of its time into it; and the other way about */
+const roundAt = (/** @type {number} */ share) => (share < IN ? share / (2 * IN) : 1 - (1 - share) / (2 * (1 - IN)));
+const shareOf = (/** @type {number} */ round) => (round < 0.5 ? 2 * IN * round : 1 - 2 * (1 - IN) * (1 - round));
 /** seconds it takes to come over to who leads it */
 const JOINS = 1.5;
 /** how full it stays when nothing may move by itself */
@@ -66,9 +70,9 @@ export function createBreath(clock, still) {
         full = fullness(of, t) + gap * (1 - ease(t / JOINS));
       } else {
         // (let go, it goes on by itself from as full as it is, and out)
-        if (led) own = { share: 1 - Math.acos(1 - 2 * Math.min(1, Math.max(0, full))) / (2 * Math.PI), at };
+        if (led) own = { share: shareOf(1 - Math.acos(1 - 2 * Math.min(1, Math.max(0, full))) / (2 * Math.PI)), at };
         led = null;
-        full = 0.5 - 0.5 * Math.cos(2 * Math.PI * (held === null ? shareAt(at) : held / OWN));
+        full = 0.5 - 0.5 * Math.cos(2 * Math.PI * roundAt(held === null ? shareAt(at) : (held / OWN) % 1));
       }
       return still() ? RESTS : full;
     },
@@ -79,9 +83,9 @@ export function createBreath(clock, still) {
         if (guide) {
           const t = into(guide) + ahead;
           if (t >= 0 && t < longOf(guide.of)) return guide.flows?.(t) ?? 0;
-          if (t >= 0) return Math.sin((2 * Math.PI * (t - longOf(guide.of))) / OWN);
+          if (t >= 0) return Math.sin(2 * Math.PI * roundAt(((t - longOf(guide.of)) / OWN) % 1));
         }
-        return Math.sin(2 * Math.PI * shareAt(clock() + ahead));
+        return Math.sin(2 * Math.PI * roundAt(shareAt(clock() + ahead)));
       },
       /** the breaths going on now, as they are written */
       written: () => leading() ?? WRITTEN,

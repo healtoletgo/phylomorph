@@ -4,7 +4,7 @@
 // within.bin when it is first shown.
 import { readFileSync } from 'node:fs';
 import { type Body, type BoneFile, type Bones, loadBones } from '../src/arising/body.ts';
-import { facings } from './arising-people.ts';
+import { facings } from './arising-facings.ts';
 
 /** bytes a corner of a bone (its place, its facing, its joint), and numbers a length of a line (two ends with how far
  * along the line each is, which colour it has, how long the whole line is, and each end's four joints

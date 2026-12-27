@@ -5,6 +5,9 @@
 import { readFileSync } from 'node:fs';
 import { atAge, type Body, fitOf, fk, type Layer, poseOf, readBody, skinned } from '../src/arising/body.ts';
 import { FLESH, type Played, played } from '../src/arising/playback.ts';
+import { settled } from '../src/arising/settles.ts';
+import { dressed } from './arising-clothes.ts';
+import { facings } from './arising-facings.ts';
 import { motionOf } from './arising-motion.ts';
 import type { Within } from './arising-within.ts';
 
@@ -77,28 +80,10 @@ let read: Body | undefined;
 const body = (): Body => {
   if (!read) {
     const file = readFileSync('scripts/phylomorph-body/body.bin');
-    read = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+    read = settled(readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer));
   }
   return read;
 };
-
-/** the way each corner faces: its triangles', by their area */
-export function facings(at: Float32Array, triangles: Uint16Array): Float32Array {
-  const n = new Float32Array(at.length);
-  for (let t = 0; t < triangles.length; t += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => 3 * (triangles[t + k] as number)) as [number, number, number];
-    const u = [0, 1, 2].map((k) => (at[b + k] as number) - (at[a + k] as number)) as [number, number, number];
-    const v = [0, 1, 2].map((k) => (at[c + k] as number) - (at[a + k] as number)) as [number, number, number];
-    const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    for (const corner of [a, b, c])
-      for (let k = 0; k < 3; k++) n[corner + k] = (n[corner + k] as number) + (cross[k] as number);
-  }
-  for (let i = 0; i < n.length; i += 3) {
-    const long = Math.hypot(n[i] as number, n[i + 1] as number, n[i + 2] as number) || 1;
-    for (let k = 0; k < 3; k++) n[i + k] = (n[i + k] as number) / long;
-  }
-  return n;
-}
 
 /** The skin's triangles that show: the clothes lie so close over the rest that it would come through them. A triangle
  * is left out when all of it is under the cloth and none of it near a hem. Worked out on the body at rest.
@@ -227,6 +212,38 @@ function openness(at: Float32Array, triangles: Uint16Array): Float32Array {
   });
 }
 
+/** how much blood shows through the skin, 0 to 1 (a lip is 1): where a body is thin or worked, more than elsewhere */
+const BLOOM: { bone: string; at: readonly [number, number, number]; wide: number; much: number }[] = [
+  { bone: 'head', at: [0.082, 0.035, -0.012], wide: 0.03, much: 0.3 }, // the ears
+  { bone: 'head', at: [0.045, 0.0, 0.095], wide: 0.024, much: 0.16 }, // the cheeks
+  { bone: 'head', at: [0, 0.003, 0.121], wide: 0.016, much: 0.2 }, // the nose
+  { bone: 'finger1-3.L', at: [0, 0, 0], wide: 0.022, much: 0.22 },
+  { bone: 'finger2-3.L', at: [0, -0.012, 0.01], wide: 0.022, much: 0.22 },
+  { bone: 'finger3-3.L', at: [0, -0.012, 0.01], wide: 0.022, much: 0.22 },
+  { bone: 'finger4-3.L', at: [0, -0.012, 0.01], wide: 0.022, much: 0.22 },
+  { bone: 'finger5-3.L', at: [0, -0.012, 0.01], wide: 0.022, much: 0.22 },
+  { bone: 'lowerarm01.L', at: [0, 0, -0.03], wide: 0.035, much: 0.14 }, // the elbows
+  { bone: 'foot.L', at: [0, -0.06, -0.03], wide: 0.04, much: 0.2 }, // the heels
+  { bone: 'foot.L', at: [0.02, -0.06, 0.15], wide: 0.06, much: 0.16 }, // the toes
+];
+function bloom(from: Body): Float32Array {
+  const spots = BLOOM.flatMap(({ bone, at, wide, much }) => {
+    const i = from.bone[bone];
+    if (i === undefined) throw new Error(`body.bin has no bone ${bone}, where blood shows through the skin.`);
+    const middle = at.map((x, k) => (from.rest[3 * i + k] as number) + x) as Spot;
+    return [1, -1].map((side) => ({ middle: [side * middle[0], middle[1], middle[2]] as Spot, wide, much }));
+  });
+  return Float32Array.from({ length: from.skin.pos.length / 3 }, (_, v) => {
+    const p = from.skin.pos.subarray(3 * v, 3 * v + 3);
+    return Math.max(
+      ...spots.map(({ middle, wide, much }) => {
+        const far = Math.hypot(...middle.map((m, k) => m - (p[k] as number)));
+        return much * Math.exp(-((far / wide) ** 2));
+      }),
+    );
+  });
+}
+
 /** an eye's corners face straight out from its middle, so the page can paint the iris by the way they face at rest */
 function roundEyes(from: Body, face: Uint8Array, facing: Float32Array): void {
   const middles = ['eye.L', 'eye.R'].map((name) => {
@@ -280,11 +297,12 @@ export function people(
   const bodies: Body[] = [];
   const shown = given.map((person, who): Shown => {
     const { h } = body();
-    const from = atAge(body(), person.age);
+    const plain = atAge(body(), person.age);
+    const { body: from, creased } = dressed(plain);
     bodies.push(from);
     const { skin, clothes } = from;
     const count = skin.pos.length / 3;
-    const shows = bare(from);
+    const shows = bare(plain);
     const places = both(shows.places, clothes.pos);
     const corners = places.length / 3;
     const triangles = Uint16Array.from([...shows.triangles, ...from.clothTriangles.map((i) => i + count)]);
@@ -293,7 +311,11 @@ export function people(
     if (!face) throw new Error('body.bin has no face. Bake it with scripts/phylomorph-body.ts.');
     roundEyes(from, face, facing);
     const what = (v: number) => (v >= count ? -127 : face[4 * v + 3] === EYE ? 64 : 127);
-    const tone = (v: number) => (v >= count ? 0 : ((face[4 * v + 2] as number) - (face[4 * v + 1] as number)) / 255);
+    const rosy = bloom(from);
+    const tone = (v: number) =>
+      v >= count
+        ? 0
+        : Math.max(face[4 * v + 2] as number, 255 * (rosy[v] as number)) / 255 - (face[4 * v + 1] as number) / 255;
     const names = [...new Set(person.round)];
     const posed = (layer: Exclude<Layer, 'bones'>, key: string): Float32Array => {
       const clip = { kind: 'pose', key } as const;
@@ -307,7 +329,9 @@ export function people(
         from.fits.skin.get(key) ?? new Int16Array(3 * count),
         from.fits.clothes.get(key) ?? new Int16Array(clothes.pos.length),
       );
-      return fours(fits, corners, (v) => Math.round(32767 * (open[v] as number)));
+      return fours(fits, corners, (v) =>
+        Math.round(32767 * (open[v] as number) * (v < count ? 1 : 1 - 0.55 * (creased[v - count] as number))),
+      );
     });
     const spans = (at: Float32Array, k: number): [number, number] => {
       let [lo, hi] = [Infinity, -Infinity];

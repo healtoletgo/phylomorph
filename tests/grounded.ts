@@ -9,6 +9,7 @@ import { bearerOf, STANCES, type Stance, stanceOf } from '../src/arising/bearing
 import { atAge, readBody, skinned } from '../src/arising/body.ts';
 import { movesOf } from '../src/arising/moves.ts';
 import { bake, played, type Solved } from '../src/arising/playback.ts';
+import { settled } from '../src/arising/settles.ts';
 
 // (the person of src/arising/bellstone-estuary.form)
 const LOOP =
@@ -34,7 +35,10 @@ const HZ = 20;
 const EVERY = 4;
 
 const file = readFileSync('scripts/phylomorph-body/body.bin');
-const body = atAge(readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer), 45);
+const body = atAge(
+  settled(readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer)),
+  45,
+);
 const names = body.h.bones;
 const flesh = { ...body.skin, fit: (pose: string) => body.fits.skin.get(pose) };
 const carrier = Array.from({ length: body.skin.pos.length / 3 }, (_, v) => {
@@ -103,7 +107,9 @@ const heights = (at: Float32Array, surface: Surface): Float32Array =>
     (_, i) => (at[3 * i + 1] as number) - surface(at[3 * i] as number, at[3 * i + 2] as number),
   );
 const least = (of: Float32Array, list?: number[]) =>
-  list ? list.reduce((low, i) => Math.min(low, of[i] as number), Infinity) : of.reduce((a, b) => Math.min(a, b));
+  list !== undefined
+    ? list.reduce((low, i) => Math.min(low, of[i] as number), Infinity)
+    : of.reduce((a, b) => Math.min(a, b));
 function bearing(pose: string, gaps: Float32Array, off: number, when: string): string[] {
   const stance = stanceOf(pose);
   if ('hovers' in stance) return [];

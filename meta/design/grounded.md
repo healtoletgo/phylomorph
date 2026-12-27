@@ -101,3 +101,14 @@ Language check
 - Second paths: removed (the anchor table, its build script and cache, the second solve, the 2 mm clamp). The explorer
   still lays hands and toes flat on level ground in its own poses; the maker sets the ends again from the ground.
 - Holes: a person can now be on any ground and can hover by asking; a scene file cannot yet say either.
+
+## At rest (2026-12-27)
+
+The Human Form's lotus was held up, not rested in: the chest behind the hips, the shoulders raised, the hands past the
+knees on straight arms. `src/arising/settles.ts` lets it down once, when the body is read, and eases that into the ways to
+and from it. The two sides differ a little. The clothes are made in `scripts/arising-clothes.ts`: free of the skin, drawn
+over its hollows, a few folds, an edge with thickness. Both are baked; the page does nothing more.
+
+The light on a person has two parts that were missing: the sunlight the ground gives back (`returned`, light.wgsl), and
+their own colour where their body hides the sky. Lips, ears, cheeks, nose, fingers and heels share one number, how much
+blood shows. The scene's own breath is 44% in and 56% out; its depth is as Shawn accepted it.

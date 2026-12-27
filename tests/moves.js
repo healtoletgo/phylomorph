@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs';
 import { partsOf } from '../src/arising/apart.ts';
 import { readBody } from '../src/arising/body.ts';
 import { movesOf, smooth } from '../src/arising/moves.ts';
+import { settled } from '../src/arising/settles.ts';
 
 const file = readFileSync('scripts/phylomorph-body/body.bin');
-export const body = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+export const body = settled(readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)));
 /** the furthest any joint is in one from where it is in the other */
 const apart = (p, q) => Math.max(...p.map((at, i) => Math.hypot(...at.map((x, k) => x - q[i][k]))));
 /** the furthest any joint goes from one time to another */

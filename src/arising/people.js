@@ -115,9 +115,10 @@ fn colouredAt(p: Corner) -> Painted {
   let turn = dot(n, l);
   let round = mix(vec3f(0.12, 0.07, 0.05), vec3f(0.08), cloth);
   let lit = max((turn + round) / (1.0 + round), vec3f(0.0)) * freeOf(p.at, faces, l) * past;
-  let open = 0.25 + 0.75 * p.open;
   let colour = colouredAt(p);
-  let light = direct_evaluate(vec3f(0.0)) * lit + fill_evaluate(n) * open;
+  // what hides a place from the sky is their own body, which gives back some of its own colour
+  let open = mix(0.6 * colour.tint, vec3f(1.0), p.open);
+  let light = direct_evaluate(vec3f(0.0)) * lit + (fill_evaluate(n) + returned(n) * past) * open;
   let seen = glowing(weathered(colour.tint * light, p.at), colour.glow).rgb;
   if person.skin.w <= 0.0 { return vec4f(seen, 1.0); }
   // clear dark glass: its rim catches the light, and it is dark enough for what shines within

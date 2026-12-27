@@ -13,7 +13,11 @@ import { clear, hashOf, keep, modulesOf, sealed, unsealed } from './arising-kept
 const KEPT = 'node_modules/.cache/arising-motion';
 const MOST = 8;
 /** the numbers a motion is made from besides the person: the land's heights and the body */
-const DATA = ['src/arising/bellstone-estuary-heights.bin', 'scripts/phylomorph-body/body.bin'];
+const DATA = [
+  'src/arising/bellstone-estuary-heights.bin',
+  'scripts/phylomorph-body/body.bin',
+  'src/arising/settles.ts',
+];
 /** what decides a motion besides the person: the solver, what gives it the ground, and those numbers */
 const madeBy = (): string =>
   hashOf(

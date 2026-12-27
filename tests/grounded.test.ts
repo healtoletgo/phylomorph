@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { type Stance, stanceOf } from '../src/arising/bearing.ts';
 import { atAge, readBody } from '../src/arising/body.ts';
 import { movesOf } from '../src/arising/moves.ts';
+import { settled } from '../src/arising/settles.ts';
 import { bearing, held, stood } from './grounded.ts';
 
 const HOLD = 2;
@@ -12,7 +13,7 @@ const OFF = 0.01;
 const LOOP =
   'lotus standing reach fold plank cobra dog fold reach standing tree warrior triangle warrior standing'.split(' ');
 const file = readFileSync('scripts/phylomorph-body/body.bin');
-const raw = readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+const raw = settled(readBody(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer));
 const body = atAge(raw, 45);
 const flesh = { ...body.skin, fit: (pose: string) => body.fits.skin.get(pose) };
 

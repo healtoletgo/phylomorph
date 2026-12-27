@@ -12,6 +12,12 @@ fn lightWay() -> vec3f { return view[6].xyz; }
 fn lightOn(n: vec3f, lit: f32, open: f32, at: vec3f) -> vec3f {
     return direct_evaluate(vec3f(0.0)) * lit + fill_evaluate(n) * open;
 }
+/** the sunlight that grass and earth in the open give back to what stands on them, on a surface that faces n: most from
+ * below, none from above. `fill_` has the sky's light alone */
+fn returned(n: vec3f) -> vec3f {
+    let falls = direct_evaluate(vec3f(0.0)) * max(lightWay().y, 0.0);
+    return falls * vec3f(0.16, 0.15, 0.07) * (0.5 - 0.5 * n.y);
+}
 /** the way a pixel looks */
 fn rayOf(pixel: vec2f) -> vec3f { return normalize(ray_evaluate(vec3f(pixel, 0.0))); }
 /** the clear sky in a direction, without the sun, the moon or the stars */

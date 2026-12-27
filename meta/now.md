@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`. Steps 1, 2 and 5 of the clearing are live. At work on the person; then step 3, for Orin.
+**Written by** Claude, 2026-12-27, on `main`. Steps 1, 2 and 5 of the clearing are live. The person is done; next is step 3, for Orin.
 
 ## The goal
 
@@ -22,8 +22,8 @@ rest of the unification. Build in this order, publishing after each:
 4. **How thoughts look**, for captions.
 5. **The tour:** the third cut is live: one person, one evening, one loss, 91 s on a 9 s breath: `meta/design/score-as-film.md`. (The second left him unmoved.)
 
-**First, though, the person (Shawn, 27 December):** weight and rest in the seated pose; soft light from sky and ground on them; clothes that read as
-cloth; the breath; warmer, varied skin. Baked or nearly free, no new passes, no finer than the meadow; then stop.
+**The person (Shawn, 27 December):** posture, light, cloth, skin and a longer exhale are live (`grounded.md`, “At rest”); he hasn't judged them. Stop
+there unless he asks. `npm run quick` takes 9.5 s of its 10: mend that next (`tests/moves*.test.js` are the slowest).
 
 Then the unification goes on: what is left is at the end of that page. TypeScript is decided; the working Rust stays. Painted waves:
 `meta/design/painted-waves.md`; populations: `grasses.md`, `meadow.md`; matter and glow: `glow-and-lines.md`.
