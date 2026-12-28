@@ -20,16 +20,18 @@ from sklearn.model_selection import GroupKFold, cross_val_predict  # noqa: E402
 
 FOLDS = 5
 CORES = int(sys.argv[1])  # (from at-once.ts)
+QUICK = sys.argv[2:] == ["quick"]
 # a person with fewer moves than this is learned from, and not counted: one move is right or wrong, and says little
 COUNTED = 10
 SHUFFLES = 8
 
 
 def right(job):
-    """whether each was told rightly, by a classifier that has not seen its group"""
+    """how likely each is what it is, by a classifier that has not seen its group: past a half it was told rightly"""
     x, y, groups, folds = job
     model = HistGradientBoostingClassifier(max_iter=120, max_leaf_nodes=12, learning_rate=0.08, random_state=1)
-    return cross_val_predict(model, x, y, groups=groups, cv=GroupKFold(folds)) == y
+    ours = cross_val_predict(model, x, y, groups=groups, cv=GroupKFold(folds), method="predict_proba")[:, 1]
+    return np.where(y == 1, ours, 1 - ours)
 
 
 def by_person(hits, people):
@@ -68,10 +70,10 @@ def main():
     for kind in kinds:
         jobs["kind", kind] = (beside[first][:, of(lambda one, kind=kind: one == kind)], y, twice, FOLDS)
     # a check of the test itself: people's moves, half of them called ours at random
-    for k in range(SHUFFLES):
+    for k in range(0 if QUICK else SHUFFLES):
         jobs["check", k] = (theirs, rng.permutation(len(rows)) % 2, people, FOLDS)
     # the yardstick: how well one person is told from another, by takes that were not learned from
-    for source in np.unique(sources):
+    for source in [] if QUICK else np.unique(sources):
         own = [p for p in np.unique(people[sources == source]) if (people == p).sum() >= 40]
         for a, one in enumerate(own):
             for other in own[a + 1 :]:
@@ -81,7 +83,8 @@ def main():
                 if min(len(np.unique(takes[mine])), len(np.unique(takes[yours]))) >= 3:
                     jobs["pair", one, other] = (theirs[some], np.repeat([0, 1], n), takes[some], 3)
     with ProcessPoolExecutor(CORES) as pool:
-        hits = dict(zip(jobs, pool.map(right, jobs.values(), chunksize=2)))
+        sure = dict(zip(jobs, pool.map(right, jobs.values(), chunksize=2)))
+    hits = {job: each > 0.5 for job, each in sure.items()}
 
     print(f"told from the person's, % right ({len(rows)} moves, {counted} people counted; 50 is a coin):")
     for way in beside:
@@ -95,8 +98,13 @@ def main():
     pairs = [100 * hit.mean() for name, hit in hits.items() if name[0] == "pair"]
     if pairs:
         print(f"  one person from another {np.mean(pairs):.0f} ({len(pairs)} pairs)")
-    check = np.mean([by_person(hits["check", k], people).mean() for k in range(SHUFFLES)])
-    print(f"  the test itself: people's moves, half called ours at random {check:.0f} (it should be 50)")
+    # (near 100 % right says little of whether it was harder; how sure it was does)
+    each = by_person(1 + np.log2(np.clip(sure["way", first], 1e-3, 1)), twice) / 100
+    low, high = np.percentile([rng.choice(each, len(each)).mean() for _ in range(2000)], [2.5, 97.5])
+    print(f"  how sure it is of {first}: {each.mean():.3f} ({low:.3f} to {high:.3f}; 1 is certain, 0 cannot tell)")
+    if not QUICK:
+        check = np.mean([by_person(hits["check", k], people).mean() for k in range(SHUFFLES)])
+        print(f"  the test itself: people's moves, half called ours at random {check:.0f} (it should be 50)")
     alone = sorted(((by_person(hits["kind", kind], twice).mean(), kind) for kind in kinds), reverse=True)
     print(f"  what tells of {first}, each alone: " + ", ".join(f"{kind} {v:.0f}" for v, kind in alone))
     # which way ours are off: where the middles are furthest apart, for how much people differ

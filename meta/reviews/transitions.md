@@ -123,3 +123,36 @@ stay as an alarm for plain faults, no longer as the aim.
 
 The first three, from what it says now: the hips and the feet that the rounds made worse; the head, chest and hips, which are less smooth than
 people's; and following a recorded person for whole passages in place of one step at a time, with the first step too, which is always a made one now.
+
+## Four rounds with that judge, the same day
+
+Shawn said yes to this, and it was done as above but for the last point: nobody has looked yet. `node scripts/movement/review/judge.ts` makes some 2,500
+recorded moves again, from the same start to the same end, and asks the classifier; it takes 15 seconds. Near 100% right says little of whether it
+was harder, so it also gives how sure it was, from 0 (cannot tell) to 1 (certain). It asks about half of the people, and only the end
+asked about the other half.
+
+1. **The hips. Kept.** In 376 recorded moves of one step the hips went 0.04 to 0.2 of the way to the standing foot, more for a longer step. Round
+   three of the ten had taken 0.45.
+2. **Livelier starts and arrivals. Taken out.** People seemed to set off and arrive faster than we do. At every amount the judge was as sure or
+   surer, and the limbs came further from the person's: some of that speed was the trembling of recordings.
+3. **Lower steps. Taken out.** The feet's path came nearer to people's, but feet were seen to slide in 17% of ways, where none did.
+4. **Calmer variation. Kept.** What is drawn at random had finer waves than people's movement shows. The page does not use it now.
+
+Two rounds in a row had gained nothing, which was where to stop; the fourth had been tried along with the end of the third. On the 28 people
+kept back:
+
+| | Right, of 100 | How sure | Hips from the person's, one step | both step |
+|---|---|---|---|---|
+| Usual way, before the ten rounds | 96 | 0.85 | 2.4 cm | 3.1 cm |
+| Usual way, after them | 95 | 0.80 | 3.7 cm | 7.9 cm |
+| Usual way, now | 96 | 0.83 | 2.2 cm | 3.9 cm |
+| Drawn at random, as it was | 85 | 0.47 | 2.6 cm | 3.8 cm |
+| Drawn at random, now | 82 | 0.42 | 2.6 cm | 3.9 cm |
+
+**What this shows is that the usual way cannot look like a person.** It is the middle of what many people do, and nobody moves like the middle: its hips
+go in a dead straight line. How a person strays from it can hardly be told beforehand from the move (a sixth of it for the hips, a twentieth
+for the limbs), so no better rule for the usual way will bring it in. Drawing a way at random does. It counts for some ten times as much as anything
+else that was tried.
+
+So the next step is Shawn's to choose: the page has gone the usual way since they asked for random variation to be turned off. As it was then
+it jerked more than people do. It is calmer now, and still a little more.

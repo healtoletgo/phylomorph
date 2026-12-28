@@ -215,10 +215,10 @@ function stepsOf(body: Body, rules: Way, a: Skeleton, b: Skeleton, went?: Went):
   }
   return feet;
 }
-/** Before a foot leaves the floor the hips go over the other one, and stay there until it is down: of the way to it by so much, and up
- * by so much, metres. (The middle of 93 recorded steps of 15 cm or more: 11 to 12 cm from the standing foot, where a way straight from
- * end to end passes it by 20.) */
-const OVER = { goes: 0.45, rises: 0.012 };
+/** Before a foot leaves the floor the hips go toward the other one, and back when it is down: a share of the way to it that is `goes` for each
+ * metre the step is long and `most` at the most, and up by so much, metres. (Recorded hips, in 376 moves of one step: 0.04 of the way
+ * for steps of 5 to 10 cm, 0.1 for 10 to 35 and 0.2 for longer ones.) */
+const OVER = { goes: 0.4, most: 0.2, rises: 0.012 };
 /** where the hips are for the steps there are at a share of the way */
 function overFeet(steps: readonly Stepping[], share: number, hips: V): V {
   let to = hips;
@@ -228,13 +228,12 @@ function overFeet(steps: readonly Stepping[], share: number, hips: V): V {
     const [leaves, lands] = when;
     const over =
       ease(Math.max(0, leaves - 0.3), leaves + 0.08, share) *
-      (1 - ease(lands - 0.12, Math.min(1, lands + 0.25), share)) *
-      Math.min(1, far / 0.2);
+      (1 - ease(lands - 0.12, Math.min(1, lands + 0.25), share));
     // (the other foot stands where it is by then: where it was if it goes after, where it goes if it went before)
     const stands = other.when && other.when[0] < leaves ? other.to : other.from;
     const under = mix(stands.ankle, stands.toe, 0.4);
-    to = plus(to, [under[0] - hips[0], 0, under[2] - hips[2]], OVER.goes * over);
-    to = plus(to, [0, OVER.rises * over, 0]);
+    to = plus(to, [under[0] - hips[0], 0, under[2] - hips[2]], Math.min(OVER.most, OVER.goes * far) * over);
+    to = plus(to, [0, OVER.rises * over * Math.min(1, far / 0.2), 0]);
   });
   return to;
 }
