@@ -1,4 +1,5 @@
 // Where each kind of motion capture file has the points of a body.
+import { cross, dot, plus, times, type V } from '../../src/arising/turns.ts';
 import type { Point } from './points.ts';
 import { SIDES } from './points.ts';
 
@@ -7,6 +8,8 @@ type Place = string | { by: string; off: readonly [number, number, number] };
 export interface Layout {
   /** metres in one of the file's units */
   unit: number;
+  /** which way is up in the file */
+  up: 'y' | 'z';
   /** rows at the start that are a calibration pose and no movement */
   skip: number;
   at: Partial<Record<Point, Place>>;
@@ -31,9 +34,57 @@ function cmu(): Layout {
       [`toe.${side}`]: `${word}ToeBase`,
     });
   }
-  return { unit: 0.0254 / 0.45, skip: 1, at };
+  return { unit: 0.0254 / 0.45, up: 'y', skip: 1, at };
 }
-export const LAYOUTS = { cmu: cmu() } satisfies Record<string, Layout>;
+/** A file whose joints are named much as everybody's are, and whose head turns: nose and ears are carried by it, as far off as a
+ * person's are.
+ * @param names its own words for the joints, and @param ahead which way it faces at rest
+ * @param hand from a left wrist to the middle of the knuckles, and @param thumb from there to the first finger's, metres */
+function named(
+  { unit, up, skip }: Omit<Layout, 'at'>,
+  names: Record<'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | 'ankle' | 'toe', string>,
+  ahead: V,
+  hand: V,
+  thumb: V,
+): Layout {
+  const high: V = up === 'y' ? [0, 1, 0] : [0, 0, 1];
+  const left = cross(high, ahead);
+  /** metres up, ahead and to the left, in the file's units */
+  const off = (rise: number, on: number, out: number): V =>
+    times(plus(plus(times(high, rise), ahead, on), left, out), 1 / unit);
+  const at: Layout['at'] = { head: 'Head', neck: 'Neck', nose: { by: 'Head', off: off(0.07, 0.12, 0) } };
+  for (const side of SIDES) {
+    const word = side === 'L' ? 'Left' : 'Right';
+    /** the other side's is the same in a mirror */
+    const mirrored = (v: V): V => times(side === 'L' ? v : plus(v, left, -2 * dot(v, left)), 1 / unit);
+    at[`ear.${side}`] = { by: 'Head', off: off(0.082, 0.02, side === 'L' ? 0.075 : -0.075) };
+    for (const [point, name] of Object.entries(names)) at[`${point}.${side}` as Point] = `${word}${name}`;
+    at[`knuckle.index.${side}`] = { by: `${word}${names.wrist}`, off: mirrored(plus(hand, thumb)) };
+    at[`knuckle.little.${side}`] = { by: `${word}${names.wrist}`, off: mirrored(plus(hand, thumb, -1)) };
+  }
+  return { unit, up, skip, at };
+}
+const USUAL = {
+  ...{ shoulder: 'Arm', elbow: 'ForeArm', wrist: 'Hand', hip: 'UpLeg', knee: 'Leg', ankle: 'Foot', toe: 'ToeBase' },
+};
+const ANKLE = {
+  ...{ shoulder: 'Shoulder', elbow: 'Elbow', wrist: 'Wrist', hip: 'Hip', knee: 'Knee', ankle: 'Ankle', toe: 'Toe' },
+};
+const [METRES, CENTIMETRES] = [
+  { unit: 1, up: 'z', skip: 0 },
+  { unit: 0.01, up: 'y', skip: 0 },
+] as const;
+export const LAYOUTS = {
+  cmu: cmu(),
+  // (HOLD has two skeletons, which stand at rest with their backs to each other)
+  hold: named(METRES, USUAL, [0, 1, 0], [-0.09, 0, 0], [0, 0.03, 0]),
+  holdFingers: named(METRES, USUAL, [0, -1, 0], [0.09, 0, 0], [0, -0.03, 0]),
+  accad: named(CENTIMETRES, USUAL, [0, 0, 1], [0.09, 0, 0], [0, 0, 0.03]),
+  // (its arms hang at rest, the thumbs ahead)
+  style: named(CENTIMETRES, ANKLE, [0, 0, 1], [0, -0.09, 0], [0, 0, 0.03]),
+  // (and its first row is the body at rest, where nobody stood)
+  mpi: named({ ...CENTIMETRES, skip: 1 }, ANKLE, [0, 0, 1], [0, -0.09, 0], [0, 0, 0.03]),
+} satisfies Record<string, Layout>;
 
 /** Where labelled places (markers, or segments and the tips of their axes: c3d.py) have the points of a body. */
 export interface Marks {

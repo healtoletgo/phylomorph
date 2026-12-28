@@ -19,7 +19,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier  # noqa: E402
 from sklearn.model_selection import GroupKFold, cross_val_predict  # noqa: E402
 
 FOLDS = 5
-CORES = 6
+CORES = int(sys.argv[1])  # (from at-once.ts)
 # a person with fewer moves than this is learned from, and not counted: one move is right or wrong, and says little
 COUNTED = 10
 SHUFFLES = 8

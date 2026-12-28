@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { Body, Skeleton } from '../../src/arising/body.ts';
 import { dot, less, long, mix, plus, times as scaled, type V } from '../../src/arising/turns.ts';
+import { AT_ONCE } from './at-once.ts';
 import { weigher } from './weight.ts';
 
 /** looks a second, and how far each is smoothed over its neighbours, seconds: a recording trembles as a made move does not, and
@@ -173,9 +174,13 @@ export interface Shown {
 /** have the classifier try, and give its words */
 export function told(rows: readonly Shown[]): Promise<string> {
   return new Promise((done, fail) => {
-    const run = spawn('uv', ['run', '--quiet', '--script', fileURLToPath(new URL('tell.py', import.meta.url))], {
-      stdio: ['pipe', 'pipe', 'inherit'],
-    });
+    const run = spawn(
+      'uv',
+      ['run', '--quiet', '--script', fileURLToPath(new URL('tell.py', import.meta.url)), String(AT_ONCE)],
+      {
+        stdio: ['pipe', 'pipe', 'inherit'],
+      },
+    );
     let words = '';
     run.stdout.setEncoding('utf8').on('data', (part: string) => {
       words += part;

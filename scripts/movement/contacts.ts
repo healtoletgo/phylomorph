@@ -134,6 +134,8 @@ export const FLESH: readonly (readonly [RegExp, number])[] = [
   [/^lowerleg/, 0.055],
   [/^(root|upperleg|spine|neck|head|clavicle|scapula|shoulder|upperarm)/, 0.08],
   [/^lowerarm/, 0.04],
+  // (the face, for who lies on it)
+  [/^(levator|oris|oculi|orbicularis|risorius|jaw)/, 0.015],
 ];
 /** places in time, each the mean of those about it, near ones counting most, over so many seconds */
 function smoothed(list: readonly V[], t: readonly number[], over: number): V[] {
