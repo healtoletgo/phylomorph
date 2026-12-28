@@ -26,13 +26,14 @@ fn plain(c: vec3f) -> vec3f { return select(pow((c + 0.055) / 1.055, vec3f(2.4))
   return vec4f(xy[i], 0, 1);
 }
 @fragment fn face_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let way = rayOf(pixel.xy);
+  let onIt = pictureAt(pixel.xy);
+  let way = rayOf(onIt);
   let moon = moonWay();
   let R = moonRadius();
   let night = air.y;
   // (a discard alone does not end the work)
   if (dot(way, moon) < cos(R * 1.1 + select(0.0, ${GLOWS}, night > 0.0))
-    || textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0) { discard; return vec4f(0.0); }
+    || textureLoad(hits, vec2i(onIt), 0).x != 0.0) { discard; return vec4f(0.0); }
   let sun = sunWay();
   let north = normalize(moonPole() - moon * dot(moonPole(), moon));
   let right = normalize(cross(north, moon));
@@ -133,7 +134,7 @@ fn mottled(p: vec2f) -> f32 {
   return 0.55 * sin(3.1 * p.x + 1.7 * sin(2.3 * p.y)) * sin(2.7 * p.y + 1.1) + 0.3 * sin(7.3 * p.x - 4.1 * p.y) * sin(5.9 * p.y + 2.0 * p.x);
 }
 @fragment fn moon_fs(m: Moon) -> @location(0) vec4f {
-  if (textureLoad(hits, vec2i(m.clip.xy), 0).x != 0.0) { discard; return vec4f(0.0); }
+  if (textureLoad(hits, vec2i(pictureAt(m.clip.xy)), 0).x != 0.0) { discard; return vec4f(0.0); }
   let r = length(m.p);
   let pixel = pixelSize() / m.way.w;
   let there = clamp((1.0 - r) / pixel + 0.5, 0.0, 1.0);

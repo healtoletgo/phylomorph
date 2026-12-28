@@ -20,6 +20,9 @@ fn returned(n: vec3f) -> vec3f {
 }
 /** the way a pixel looks */
 fn rayOf(pixel: vec2f) -> vec3f { return normalize(ray_evaluate(vec3f(pixel, 0.0))); }
+/** a fragment's place in the picture, by its place in what it is drawn on: a picture made in parts has each in a texture of
+ * its own, and view[11].z is where the part begins (parts.js) */
+fn pictureAt(at: vec2f) -> vec2f { return at + vec2f(0.0, view[11].z); }
 /** the clear sky in a direction, without the sun, the moon or the stars */
 fn skyAt(way: vec3f) -> vec3f { return sky_evaluate(way); }
 /** how fast the sun's drawn disc falls off with the angle from its middle, squared (day.rs) */

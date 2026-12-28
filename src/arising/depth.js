@@ -42,6 +42,7 @@ export const LAID = {
 // (the distance, d / (d + 50): 1 for the sky; clipOf in light.wgsl says the same)
 const FLOOR = /* wgsl */ `
 @group(0) @binding(0) var hits: texture_2d<f32>;
+@group(0) @binding(1) var<uniform> part: vec4f; // where the part being drawn begins (parts.js)
 @vertex fn whole(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
   return vec4f(xy[i], 0, 1);
@@ -49,17 +50,20 @@ const FLOOR = /* wgsl */ `
 // (Safari refuses a pipeline whose shader gives no colour to a target, even one that is never written)
 struct Floor { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
 @fragment fn floor_fs(@builtin(position) p: vec4f) -> Floor {
-  let h = textureLoad(hits, vec2i(p.xy), 0).x;
+  let h = textureLoad(hits, vec2i(p.xy + part.xy), 0).x;
   let d = abs(h);
   return Floor(vec4f(0.0), select(d / (d + 50.0), 1.0, h == 0.0));
 }`;
 
-/** Lays down the depth of the land and the sea, before anything is drawn. @param {GPUDevice} device */
-export async function createFloor(device, formats, stats) {
+/** Lays down the depth of the land and the sea, before anything is drawn. @param {GPUDevice} device @param {GPUBuffer} top */
+export async function createFloor(device, top, formats, stats) {
   const module = await compileWGSL(device, 'Arising depth', FLOOR);
   const layout = device.createBindGroupLayout({
     label: 'Arising depth',
-    entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, buffer: {} },
+    ],
   });
   const pipelines = new Map();
   for (const format of formats) {
@@ -77,7 +81,11 @@ export async function createFloor(device, formats, stats) {
   return (pass, format, hits) => {
     if (hits !== from) {
       from = hits;
-      group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: hits }] });
+      const entries = [
+        { binding: 0, resource: hits },
+        { binding: 1, resource: { buffer: top } },
+      ];
+      group = device.createBindGroup({ layout, entries });
     }
     pass.setPipeline(pipelines.get(format));
     pass.setBindGroup(0, group);
@@ -90,13 +98,14 @@ export async function createFloor(device, formats, stats) {
 const MASK = /* wgsl */ `
 @group(0) @binding(0) var hits: texture_2d<f32>;
 @group(0) @binding(1) var solids: texture_depth_2d;
+@group(0) @binding(2) var<uniform> part: vec4f; // where the part being drawn begins (parts.js)
 @vertex fn whole(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
   return vec4f(xy[i], 0, 1);
 }
 struct Laid { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
 @fragment fn mask_fs(@builtin(position) p: vec4f) -> Laid {
-  let d = abs(textureLoad(hits, vec2i(p.xy), 0).x);
+  let d = abs(textureLoad(hits, vec2i(p.xy + part.xy), 0).x);
   let floor_ = select(d / (d + 50.0), 1.0, d == 0.0);
   // (two of a float's steps: the floor's own depth, worked out again, may differ by one)
   return Laid(vec4f(0.0), select(1.0, 0.0, textureLoad(solids, vec2i(p.xy), 0) < floor_ - 1.2e-7));
@@ -105,8 +114,8 @@ struct Laid { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
   return Laid(vec4f(0.0), textureLoad(solids, vec2i(p.xy), 0));
 }`;
 
-/** Lays down the mask (`mask`), and after the land the depths of what is solid (`again`). @param {GPUDevice} device */
-export async function createMask(device, formats, stats) {
+/** Lays down the mask (`mask`), and after the land the depths of what is solid (`again`). @param {GPUDevice} device @param {GPUBuffer} top */
+export async function createMask(device, top, formats, stats) {
   const module = await compileWGSL(device, 'Arising mask', MASK);
   const visibility = GPUShaderStage.FRAGMENT;
   const layout = device.createBindGroupLayout({
@@ -114,6 +123,7 @@ export async function createMask(device, formats, stats) {
     entries: [
       { binding: 0, visibility, texture: { sampleType: 'unfilterable-float' } },
       { binding: 1, visibility, texture: { sampleType: 'depth' } },
+      { binding: 2, visibility, buffer: {} },
     ],
   });
   const pipelines = new Map();
@@ -139,6 +149,7 @@ export async function createMask(device, formats, stats) {
         entries: [
           { binding: 0, resource: hits },
           { binding: 1, resource: solids },
+          { binding: 2, resource: { buffer: top } },
         ],
       }),
     );

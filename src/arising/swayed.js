@@ -195,7 +195,7 @@ const FROM = /* wgsl */ `${WHOLE}
     textureSampleLevel(push, smoothly, (p.xy - first.zw) * to_map, 0.0).zw);
 }`;
 
-/** @typedef {{land: GPUTextureView, grass: GPUTextureView, leaves: GPUTextureView, push: GPUTextureView, depth: GPUTexture, all: GPUTexture[],
+/** @typedef {{land: GPUTextureView, grass: GPUTextureView, leaves: GPUTextureView, push: GPUTextureView, depth: GPUTexture, all: GPUTexture[], textures: GPUTexture[],
  *   pushed: GPUBindGroup | null, stands: (encoder: GPUCommandEncoder, group: GPUBindGroup, without: GPUTexture, grown: GPUTexture) => void,
  *   maps: Record<'grasses' | 'trees' | 'shares' | 'drawn' | 'first' | 'half' | 'whole', GPUTextureView>, smoothed: GPUBindGroup[], from: GPUBindGroup, shared: GPUBindGroup, table: GPUBuffer | null}} Kept */
 /**
@@ -298,7 +298,13 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
         all.push(one);
         return one.createView();
       };
-      const [land, grass, leaves] = [0, 1, 2].map(() => made(format, [width, height], 'Arising kept'));
+      const textures = [0, 1, 2].map(() => {
+        const copied = usage | GPUTextureUsage.COPY_DST;
+        const one = gpu.texture({ label: 'Arising kept', size: [width, height], format, usage: copied });
+        all.push(one);
+        return one;
+      });
+      const [land, grass, leaves] = textures.map((one) => one.createView());
       // (how far all that is solid in it is, for what is drawn over it at every screen)
       const depth = gpu.texture({ label: 'Arising kept depth', size: [width, height], format: FORMAT, usage });
       all.push(depth);
@@ -307,7 +313,7 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
       const shared = made('rg8unorm', size);
       const [drawn, first, half, whole, push] = [0, 1, 2, 3, 4].map(() => made('rgba16float', size));
       return {
-        ...{ land, grass, leaves, push, depth, all, pushed: null, table: null },
+        ...{ land, grass, leaves, textures, push, depth, all, pushed: null, table: null },
         maps: { grasses, trees, shares: shared, drawn, first, half, whole },
         shared: bind(two, [grasses, trees]),
         smoothed: [first, half].map((one) => bind(two, [one, shared])),

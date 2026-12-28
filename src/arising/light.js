@@ -142,6 +142,11 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, stir
   return {
     context,
     set: own.write,
+    /** The part of the picture being drawn begins at this row (parts.js): light.wgsl's `pictureAt`, in the picture's own
+     * values only, so that what is drawn on the screen meanwhile has none. @param {number} rows */
+    top(rows) {
+      device.queue.writeBuffer(own.buffers[0], 4 * (11 * 4 + 2), new Float32Array([rows]));
+    },
     valued,
     /** Does something with other values in force than the picture's own. @param {ReturnType<typeof valued>} one @param {() => void} doing */
     using(one, doing) {

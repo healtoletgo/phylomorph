@@ -557,10 +557,11 @@ fn blaze(rd: vec3f, sun: vec3f) -> f32 {
   return max(encoded(vec3f(disc)).x - 1.0, 0.0);
 }
 @fragment fn clouds_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let way = rayOf(pixel.xy);
+  let onIt = pictureAt(pixel.xy);
+  let way = rayOf(onIt);
   // (a discard alone does not end the work: the pixel goes on to its return and is thrown away there)
-  if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0 || way.y <= 0.0) { discard; return vec4f(0.0); }
-  let seen = cloudsToward(way, sunWay(), pixel.xy);
+  if (textureLoad(hits, vec2i(onIt), 0).x != 0.0 || way.y <= 0.0) { discard; return vec4f(0.0); }
+  let seen = cloudsToward(way, sunWay(), onIt);
   let covered = 1.0 - seen.through;
   if (covered < 0.002) { discard; return vec4f(0.0); }
   let own = eased((seen.colour + shown(skyAt(way)) * seen.hazed) / covered) * covered;
