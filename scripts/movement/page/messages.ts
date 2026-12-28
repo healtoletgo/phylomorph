@@ -33,3 +33,9 @@ export async function get(url: string, init?: RequestInit): Promise<Response> {
   if (!response.ok) throw new Error(`${url} answered ${response.status}: ${await response.text()}`);
   return response;
 }
+/** show a button as one of the page's icons, with what it does as its name */
+export function iconOf(button: HTMLElement, icon: string, name: string): void {
+  button.querySelector('use')?.setAttribute('href', `#icon-${icon}`);
+  button.title = name;
+  button.setAttribute('aria-label', name);
+}

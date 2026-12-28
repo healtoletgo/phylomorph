@@ -1,64 +1,110 @@
-// The webcam's buttons: open and close the camera, and record what is seen.
-import type { Body } from '../../../src/arising/body.ts';
+// The webcam's part of the page: the camera is open while it is shown, and what is seen can be recorded.
+import type { Body, Pose } from '../../../src/arising/body.ts';
+import type { Face } from '../face.ts';
+import type { Point } from '../points.ts';
+import { relaxing } from '../relax.ts';
 import { retargeter } from '../retarget.ts';
-import { element, say, words } from './messages.ts';
+import { element, iconOf, say, words } from './messages.ts';
 import { type Camera, camera, recording } from './webcam.ts';
 
 export interface Live {
   camera: Camera;
+  relax: ReturnType<typeof relaxing>;
   retarget: ReturnType<typeof retargeter>;
+  follow: ReturnType<typeof following>;
   record: ReturnType<typeof recording> | null;
 }
 
-export function cameraPanel(body: Body, on: { opened: () => void; closed: () => void; kept: () => Promise<void> }) {
-  const [camButton, recordButton, nameField] = [
-    element<HTMLButtonElement>('webcam'),
-    element<HTMLButtonElement>('record'),
-    element<HTMLInputElement>('name'),
-  ];
+/** over how long a face follows what is seen, and goes back to being at ease when it is not, ms */
+const [FOLLOWS, EASES] = [35, 400];
+/** the face as it is shown: on its way to what is seen, or to being at ease */
+function following() {
+  const face: Face = {};
+  let looked = 0;
+  return (seen: Face | null, now: number): Face => {
+    const by = 1 - Math.exp(-(now - looked) / (seen ? FOLLOWS : EASES));
+    looked = now;
+    for (const name of new Set([...Object.keys(face), ...Object.keys(seen ?? {})]))
+      face[name] = (face[name] ?? 0) + ((seen?.[name] ?? 0) - (face[name] ?? 0)) * by;
+    return face;
+  };
+}
+/** what is not seen, in words, by its nearest part to the trunk */
+export function unseen(relaxed: readonly Point[]): string {
+  const out: string[] = [];
+  const all = new Set<string>(relaxed);
+  if (all.has('nose')) out.push('head');
+  if (all.has('hip.L') && all.has('hip.R')) out.push('hips');
+  for (const [side, own] of [
+    ['L', 'left'],
+    ['R', 'right'],
+  ] as const)
+    for (const limb of [
+      [`elbow.${side} ${own} arm`, `wrist.${side} ${own} forearm`, `knuckle.index.${side} ${own} hand`],
+      [`knee.${side} ${own} leg`, `ankle.${side} ${own} shin`, `toe.${side} ${own} foot`],
+    ]) {
+      const first = limb.find((one) => all.has(one.slice(0, one.indexOf(' '))));
+      if (first) out.push(first.slice(first.indexOf(' ') + 1));
+      else if (limb[0]?.startsWith('elbow') && all.has(`tip.index.${side}`)) out.push(`${own} fingers`);
+    }
+  return out.join(', ');
+}
+/** @param stands how the body stands at ease, for what is not seen */
+export function cameraPanel(
+  body: Body,
+  stands: Pose,
+  on: { opened: () => void; closed: () => void; recording: (now: boolean) => void; kept: () => Promise<void> },
+) {
+  const [recordButton, nameField] = [element<HTMLButtonElement>('record'), element<HTMLInputElement>('name')];
   let live: Live | null = null;
-  let starting = false;
   let asked = 0;
+  let starting = 0;
+  const seeing = (now: boolean, said: string): void => {
+    element('picture').hidden = !now;
+    element('recording').hidden = !now;
+    element('seen').textContent = said;
+  };
+  const recordingIs = (now: boolean): void => {
+    iconOf(recordButton, now ? 'stop' : 'record', now ? 'Stop and keep' : 'Record');
+    on.recording(now);
+  };
   function stop(): void {
     asked++;
     if (!live) return;
     if (live.record) say(`The recording of ${live.record.frames()} frames was not kept: the camera was closed.`);
     live.camera.stop();
     live = null;
-    element('camera').hidden = true;
-    recordButton.textContent = 'Record';
-    camButton.textContent = 'Webcam';
+    seeing(false, 'The camera is closed. Press Webcam to open it.');
+    recordingIs(false);
     on.closed();
   }
-  camButton.onclick = () => {
-    if (live) return stop();
-    if (starting) return;
-    starting = true;
+  function open(): void {
+    if (live || (starting && starting === asked)) return;
     const mine = ++asked;
-    element('camera').hidden = false;
-    camButton.textContent = 'Starting…';
+    starting = mine;
+    seeing(false, 'The camera is opening…');
     camera()
       .then((opened) => {
-        // (a take was chosen while it started)
-        if (mine !== asked) {
-          opened.stop();
-          element('camera').hidden = true;
-          camButton.textContent = 'Webcam';
-          return;
-        }
+        // (something else was chosen while it started)
+        if (mine !== asked) return opened.stop();
         on.opened();
-        live = { camera: opened, retarget: retargeter(body), record: null };
-        camButton.textContent = 'Close the webcam';
+        live = {
+          camera: opened,
+          relax: relaxing(body, stands),
+          retarget: retargeter(body),
+          follow: following(),
+          record: null,
+        };
+        seeing(true, '');
       })
       .catch((error: unknown) => {
-        element('camera').hidden = true;
-        camButton.textContent = 'Webcam';
         say(words(error));
+        if (mine === asked) seeing(false, 'The camera did not open. Press Webcam to try again.');
       })
       .finally(() => {
-        starting = false;
+        if (starting === mine) starting = 0;
       });
-  };
+  }
   recordButton.onclick = () => {
     if (!live) return;
     const name = nameField.value.trim();
@@ -70,7 +116,7 @@ export function cameraPanel(body: Body, on: { opened: () => void; closed: () => 
         return;
       }
       live.record = recording(name);
-      recordButton.textContent = 'Stop and keep';
+      recordingIs(true);
       return;
     }
     const holder = live;
@@ -83,7 +129,7 @@ export function cameraPanel(body: Body, on: { opened: () => void; closed: () => 
       .then(async (file) => {
         say(`Kept ${file} (${sent} frames) with the takes, under webcam.`, 'note');
         holder.record = null;
-        recordButton.textContent = 'Record';
+        recordingIs(false);
         await on.kept();
       })
       // (the recording goes on, so that it can be kept under another name)
@@ -94,5 +140,5 @@ export function cameraPanel(body: Body, on: { opened: () => void; closed: () => 
         recordButton.disabled = false;
       });
   };
-  return { live: () => live, stop };
+  return { live: () => live, open, stop };
 }

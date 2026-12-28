@@ -6,14 +6,14 @@ Two things are here: the **movement library**, which brings in recordings and te
 
 One command, in this order. Recordings and what one person did stay in `refs/mocap/`, which git ignores. Only what was learned from them is committed, in [library/](library/).
 
-| Command                                                                           | What it does                                                                                                                                     | Time                                                 |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin yoga videos` | fetches sources, going on where it stopped, and checks each file against its published sum                                                       | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
-| `… read cmu stances umons kyokushin videos`                                       | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name                   | seconds; a video takes about a quarter of its length |
-| `… index`                                                                         | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                                  | 50 s                                                 |
-| `… learn`                                                                         | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 85 s                                                 |
-| `… link`                                                                          | finds which poses go well to which, with the weight borne and no limb whipping, and writes `library/links.json`. Run it after `index` or `learn` | 35 s                                                 |
-| `… show`                                                                          | the page, at this machine only: poses to go to, takes to play, and the webcam                                                                    |                                                      |
+| Command                                                                                  | What it does                                                                                                                                     | Time                                                 |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin yoga videos webcam` | fetches sources, going on where it stopped, and checks each file against its published sum                                                       | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
+| `… read cmu stances umons kyokushin videos`                                              | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name                   | seconds; a video takes about a quarter of its length |
+| `… index`                                                                                | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                                  | 50 s                                                 |
+| `… learn`                                                                                | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 85 s                                                 |
+| `… link`                                                                                 | finds which poses go well to which, with the weight borne and no limb whipping, and writes `library/links.json`. Run it after `index` or `learn` | 35 s                                                 |
+| `… show`                                                                                 | the page, at this machine only: poses to go to, takes to play, and the webcam                                                                    |                                                      |
 
 It needs Node 22.18 or newer and `uv` (which gets Python and its packages by itself).
 
@@ -36,9 +36,21 @@ What is recorded under a licence that asks for the same terms (its name has “-
 - **A video:** add it to `videos` in `sources.ts` with its page, licence, credit, person and what it shows. Then `fetch videos` and `read videos/name`. One person, all of them in the picture, and a camera that keeps still work best.
 - **BVH files:** say in `layouts.ts` which joint is which point (`LAYOUTS`), and add a reader to `read.ts`, as `cmu` is.
 - **C3D files:** say in `layouts.ts` which markers make which point (`MARKS`), and add a reader, as `umons` is.
-- **Yourself:** `show`, then Webcam, then Record. The video is never saved; the points are kept in `refs/mocap/takes/webcam` and never go into the library.
+- **Yourself:** `show`, then Webcam, then Record. The video is never saved; the points, what your face did and the time of day are kept in `refs/mocap/takes/webcam` and never go into the library.
 
 A file that cannot be read is named with the reason, the others go on, and the command fails. Readings that no body can do, such as a leg taken for the other, are left out and counted.
+
+### The page
+
+It needs `fetch videos webcam` first, for its models, and `npm install` for MediaPipe itself.
+
+- **The webcam** sees the body, every joint of the fingers, and the face. The body is looked for in every picture and hands and the face by turns, about 36 ms in all. Three models are used, and not MediaPipe's one for everything (Holistic): in Holistic the body's model is a light one, it takes 37 ms more a picture, and near to the camera it found 84 hands where the hands' own model found 108. From across a room it is the better one: 113 hands to 73, and faces that ours does not see.
+- **What the camera does not see** goes back to being at ease within a second or so: an arm hangs, legs stand, fingers curl a little ([relax.ts](relax.ts)). A recording keeps only what was seen.
+- **The face** is ARKit's 52 blendshapes made turns of our face's bones ([face.ts](face.ts)). How each turns them is in `library/blendshapes.json`, which [face-units.ts](face-units.ts) makes from MakeHuman's pose units (CC0).
+- **Mirror view** turns over what is shown, the body and the camera's picture alike, and never what is kept.
+- **Show the figure** draws the points beside the body: a take's own, what the camera sees, or the joints of the body as it goes to a pose.
+- **Filter** sorts poses by practice and position, and takes by practice and source.
+- **Under the body** is where it comes from: each source with its page, licence and credit, and for a pose every take it is the middle of, which plays from that moment if it is on this machine.
 
 ### What is in the library
 
