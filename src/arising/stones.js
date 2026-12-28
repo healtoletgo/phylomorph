@@ -1,4 +1,4 @@
-import { frustum } from './blades.js';
+import { frustum, inRows } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE } from './noise.js';
 import { ROCK_LIT, ROCK_SKIN } from './rocks.js';
@@ -68,6 +68,34 @@ fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
 }
 `;
 
+/** the stones of a chunk: a kept picture's part draws only the chunks that may show in its rows */
+const CHUNK = 128;
+/** Each draw's stones, the nearest first (in `stones`, which is sorted so), cut into chunks with each its own box, as
+ * ground-cover.ts has a draw's. @param {Float32Array} stones eight numbers each
+ * @param {{draw: number[], box: number[]}[]} draws ground-cover.ts, Stones */
+function chunked(stones, draws) {
+  const far = (s) => Math.hypot(s[0], s[2]);
+  return draws.map(({ draw, box }) => {
+    const [indices, count, index, corner, first] = draw;
+    const own = Array.from({ length: count }, (_, i) => stones.slice(8 * (first + i), 8 * (first + i + 1)));
+    own.sort((a, b) => far(a) - far(b));
+    for (const [i, one] of own.entries()) stones.set(one, 8 * (first + i));
+    const chunks = [];
+    for (let at = 0; at < count; at += CHUNK) {
+      const some = own.slice(at, at + CHUNK);
+      const held = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+      for (const [x, y, z, half] of some)
+        for (const [axis, middle] of [x, y, -z].entries()) {
+          held[2 * axis] = Math.min(held[2 * axis], middle - 2 * half);
+          held[2 * axis + 1] = Math.max(held[2 * axis + 1], middle + 2 * half);
+        }
+      const own_range = /** @type {const} */ ([indices, some.length, index, corner, first + at]);
+      chunks.push({ draw: own_range, box: held });
+    }
+    return { draw, box, chunks };
+  });
+}
+
 /** The small stones as a layer of the picture, as ground-cover.ts lays them. @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  * @returns {Promise<import('./light.js').Layer>} */
 export async function createStones({ device, code, layout, group, formats, depth, stats, pictureValues }, { things }) {
@@ -87,7 +115,9 @@ export async function createStones({ device, code, layout, group, formats, depth
   const numbered = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: number } }] });
   const corners = made('Arising stone forms', stones.corners, GPUBufferUsage.VERTEX);
   const indices = made('Arising stone indices', stones.indices, GPUBufferUsage.INDEX);
-  const each = made('Arising stones', stones.stones, GPUBufferUsage.VERTEX);
+  const sorted = stones.stones.slice();
+  const draws = chunked(sorted, stones.draws);
+  const each = made('Arising stones', sorted, GPUBufferUsage.VERTEX);
   const pipelines = new Map();
   for (const format of formats) {
     pipelines.set(
@@ -125,7 +155,7 @@ export async function createStones({ device, code, layout, group, formats, depth
   }
   return {
     name: 'stones',
-    solid(pass, format) {
+    solid(pass, format, rows) {
       pass.setPipeline(pipelines.get(format));
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, numbered);
@@ -134,7 +164,12 @@ export async function createStones({ device, code, layout, group, formats, depth
       pass.setIndexBuffer(indices, 'uint16');
       const camera = pictureValues();
       const outside = camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
-      for (const { draw, box } of stones.draws) if (!outside(...box)) pass.drawIndexed(...draw);
+      const shows = inRows(camera);
+      for (const { draw, box, chunks } of draws) {
+        if (outside(...box)) continue;
+        if (!rows) pass.drawIndexed(...draw);
+        else for (const chunk of chunks) if (shows(rows, ...chunk.box)) pass.drawIndexed(...chunk.draw);
+      }
     },
     destroy() {
       for (const buffer of [number, corners, indices, each]) gpu.free(buffer);

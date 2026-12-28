@@ -1,6 +1,7 @@
 // The plants of the estuary: trees, ferns and shrubs, as Landfall makes and draws them.
 
 import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
+import { inRows } from './blades.js';
 import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
@@ -249,6 +250,72 @@ export function visible(view, plants, reach, first, behind) {
   return runs;
 }
 
+/** so many pieces that do not show are drawn with their neighbours rather than cost a draw of their own */
+const GAP = 64;
+/** Puts [from, to) at the end of the ranges, which come in order. @param {number[][]} ranges */
+function append(ranges, from, to) {
+  if (to <= from) return;
+  const last = ranges.at(-1);
+  if (last && from - last[1] <= GAP) last[1] = to;
+  else ranges.push([from, to]);
+}
+
+/**
+ * The pieces of those plants in view that may show in a picture's rows: ranges of the lit, and of the wood in view.
+ * A plant's box reaches as far down as out, for what hangs below its foot, and by much more for the wind: with less
+ * room, single pixels of far plants were lost (measured against the whole).
+ */
+function inBand(runs, rows, { plants, reach, first, firstWood }, shows) {
+  /** @type {{lit: number[][], wood: number[][]}} */
+  const found = { lit: [], wood: [] };
+  let [lit, wood] = [0, 0];
+  for (const [a, b] of runs)
+    for (let i = a; i < b; i++) {
+      const [count, ofWood] = [first[i + 1] - first[i], firstWood[i + 1] - firstWood[i]];
+      const at = i * PLANT;
+      const sway = 0.15 * plants[at + 3] + 1;
+      const out = reach[2 * i] + sway;
+      const [x, y, z] = [plants[at], plants[at + 1], -plants[at + 2]];
+      // (while it grows, its leaves hang where they were not laid)
+      const may =
+        plants[at + 11] < 1 || shows(rows, x - out, x + out, y - out, y + reach[2 * i + 1] + sway, z - out, z + out);
+      if (may) {
+        append(found.lit, lit, lit + count);
+        append(found.wood, wood, wood + ofWood);
+      }
+      lit += count;
+      wood += ofWood;
+    }
+  return found;
+}
+
+/** Draws what is solid of these pieces: the wood, and the depth of the leaves that hide others.
+ * @param {{lit: number[][], wood: number[][]}} found @param {number[][]} hiders
+ * @param {(way: string, count: number, first: number, corners?: number) => void} draw */
+function solidOf({ lit, wood }, hiders, draw) {
+  for (const [from, to] of wood) draw('solid', to - from, from);
+  for (const [first, count] of hiders)
+    for (const [from, to] of lit) {
+      const [a, b] = [Math.max(first, from), Math.min(first + count, to)];
+      if (b > a) draw('hiding', b - a, a, 8);
+    }
+}
+/** Draws what is blended of these pieces, in the order they are listed, the farthest first: the hiders in their outlines.
+ * @param {{lit: number[][]}} found @param {number[][]} hiders
+ * @param {(way: string, count: number, first: number, corners?: number) => void} draw */
+function blendedOf({ lit }, hiders, draw) {
+  for (const [from, to] of lit) {
+    let at = from;
+    for (const [first, count] of [...hiders, [to, 0]]) {
+      const [a, b] = [Math.max(first, from), Math.min(first + count, to)];
+      if (b < a || (count && b === a)) continue;
+      draw('blended', a - at, at);
+      draw('outlined', b - a, a, 8);
+      at = b;
+    }
+  }
+}
+
 /** The ways a piece is drawn, for each target format: solid wood, the depth of whole leaves, and the rest,
  * blended, the leaves of near plants in their outlines. */
 async function createPipelines({ device, code, layout, formats, depth, stats }, own, count, programs) {
@@ -423,7 +490,7 @@ export async function createPlants(context, { things, land, river }) {
   let bindings = bind();
   stats.readyMs = performance.now() - start;
 
-  let woodSeen = 0;
+  let [woodSeen, shown] = [0, /** @type {number[][]} */ ([])]; // (shown: the runs of plants in view, as lit)
   let hiders = []; // the pieces, first and count, of the plants near enough that their leaves hide others
   /** the pieces in view, the farthest first, and the wood among them */
   function listed() {
@@ -432,6 +499,7 @@ export async function createPlants(context, { things, land, river }) {
     const { now } = stand;
     const inView = visible(values, plants, now.reach, first, now.behind);
     const runs = now.more ? inOrder(inView, now.count, now.before) : inView;
+    shown = runs;
     const list = [];
     hiders = [];
     const pixel = Math.sqrt(values[4] ** 2 + values[5] ** 2 + values[6] ** 2);
@@ -463,7 +531,12 @@ export async function createPlants(context, { things, land, river }) {
     for (const [i, bound] of [group, bindings].entries()) pass.setBindGroup(i, bound);
     pass.draw(corners, count, 0, first);
   }
-  /** the trees the water shows, once they are asked for */
+  /** the pieces that may show in a picture's rows (all of them, with no rows) @param {number[] | undefined} rows */
+  const found = (rows) =>
+    rows
+      ? inBand(shown, rows, stand.now, inRows(context.pictureValues()))
+      : { lit: [[0, stats.drawn]], wood: [[0, woodSeen]] };
+  const put = (pass, format) => (way, count, first, c) => draw(pass, pipelines[way].get(format), count, first, c);
   let mirrored = /** @type {Awaited<ReturnType<typeof createMirroredTrees>>|null} */ (null);
   let gone = false;
   return {
@@ -483,7 +556,7 @@ export async function createPlants(context, { things, land, river }) {
       return shows;
     },
     ...{ table: () => stand.now.table, leave: stand.leave, broad: stand.broad, leafAlong: stand.leafAlong },
-    /** the table of them (plants-wgsl.js, Plant); what moves the limbs (CARRY), others whenever plants are added */
+    /** what moves the limbs (CARRY), others whenever plants are added */
     moves: () => [stand.held.limbs, stand.now.sway.winds, stand.now.sway.swings],
     prepare(encoder) {
       const values = context.pictureValues(); // (light.wgsl, seasonNow and grownNow)
@@ -492,18 +565,11 @@ export async function createPlants(context, { things, land, river }) {
       mirrored?.prepare(encoder);
       if (stand.now.light.encode(encoder, listed())) bindings = bind();
     },
-    solid(pass, format) {
-      draw(pass, pipelines.solid.get(format), woodSeen, 0);
-      for (const [first, count] of hiders) draw(pass, pipelines.hiding.get(format), count, first, 8);
+    solid(pass, format, rows) {
+      solidOf(found(rows), hiders, put(pass, format));
     },
-    blended(pass, format) {
-      // (in the order they are listed, the farthest first)
-      let at = 0;
-      for (const [first, count] of [...hiders, [stats.drawn, 0]]) {
-        draw(pass, pipelines.blended.get(format), first - at, at);
-        draw(pass, pipelines.outlined.get(format), count, first, 8);
-        at = first + count;
-      }
+    blended(pass, format, rows) {
+      blendedOf(found(rows), hiders, put(pass, format));
     },
     shade(pass) {
       pass.setPipeline(shading);
