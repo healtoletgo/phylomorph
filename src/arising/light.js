@@ -63,6 +63,8 @@ export const darkness = (values) => 1 - smooth(-0.06, 0.1, sunUp(values));
  *   hits: () => GPUTextureView | null, solids: () => GPUTextureView | null, ring: GPUBuffer, lattice: {view: GPUTextureView, filter: GPUSampler}}} LayerContext
  */
 
+/** where in the first of the light's buffers the part's top row is (parts.js) */
+const TOP = 4 * (11 * 4 + 2);
 /** The light, the lens and the wind the layers share: one bind group, filled once a picture. */
 export function createLight(device, { code, lengths }, grid, shadow, cover, stirs, { hits, solids }, formats, stats) {
   const gpu = allocator(device, stats);
@@ -146,7 +148,12 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, stir
     /** The part of the picture being drawn begins at this row (parts.js): light.wgsl's `pictureAt`, in the picture's own
      * values only, so that what is drawn on the screen meanwhile has none. @param {number} rows */
     top(rows) {
-      device.queue.writeBuffer(own.buffers[0], 4 * (11 * 4 + 2), new Float32Array([rows]));
+      device.queue.writeBuffer(own.buffers[0], TOP, new Float32Array([rows]));
+    },
+    /** The same, in the commands' own turn. @param {GPUCommandEncoder} encoder @param {GPUBuffer} from a row, as a float
+     * @param {number} at */
+    topFrom(encoder, from, at) {
+      encoder.copyBufferToBuffer(from, at, own.buffers[0], TOP, 4);
     },
     valued,
     /** Does something with other values in force than the picture's own. @param {ReturnType<typeof valued>} one @param {() => void} doing */
