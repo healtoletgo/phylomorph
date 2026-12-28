@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { kept } from './kept.ts';
-import { everyPose } from './link.ts';
+import { wholeLibrary } from './link.ts';
 import { POINTS, type Point } from './points.ts';
 import { checked, type Take } from './take.ts';
 
@@ -152,7 +152,7 @@ export async function show(words: string[]): Promise<void> {
     '/links.json': ['application/json', () => fs.readFileSync(here('library/links.json'))],
     '/rules.json': ['application/json', () => fs.readFileSync(here('library/rules.json'))],
     '/blendshapes.json': ['application/json', () => fs.readFileSync(here('library/blendshapes.json'))],
-    '/poses.json': ['application/json', () => JSON.stringify({ poses: everyPose() })],
+    '/poses.json': ['application/json', () => JSON.stringify(wholeLibrary())],
     '/takes.json': ['application/json', () => JSON.stringify(takes())],
   };
   let address = '';

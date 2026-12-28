@@ -644,3 +644,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-27 | orin (Opus) | The words of how moves vary, and those of the movement library not yet reviewed | 57,686 | movement |
 | 2026-12-27 | orin (Opus) | Design review of the names left: a population for flowers, a strand for the circle | 135,789 | names |
 | 2026-12-28 | orin (Opus) | Design review of the plan for free performance: one store of patches in levels, depth from the start, relighting before it is the only way | 116,764 | free.md |
+| 2026-12-28 | orin (Opus) | The words for fingers, faces and where things come from, and the page's new controls | 179,447 | movement |
+| 2026-12-28 | fork (Opus) | Tai chi made smoother: a drift is no longer learned as a tremble | 185,479 | movement |

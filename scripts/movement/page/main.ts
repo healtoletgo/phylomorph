@@ -23,9 +23,9 @@ addEventListener('securitypolicyviolation', (e) =>
 );
 
 const ownPoints = (body: Body, sk: Skeleton): Points => ({ ...pointsOf(body, sk), ...fingerPointsOf(body, sk) });
-/** what a camera sees, with its lowest point on the floor */
-function grounded(points: Points): Points {
-  const low = Math.min(...Object.values(points).map((p) => p[1]));
+/** what a camera sees, as high as it is when the whole body, with what is not seen of it, stands on the floor */
+function grounded(points: Points, whole: Points): Points {
+  const low = Math.min(...Object.values(whole).map((p) => p[1]));
   return Object.fromEntries(Object.entries(points).map(([name, p]) => [name, [p[0], p[1] - low, p[2]] as V]));
 }
 /** the body on the stage, looked at wherever it goes */
@@ -66,7 +66,7 @@ function sayTimes({ look, pose }: { look: number; pose: number }, live: boolean)
     `${live ? `seeing ${look.toFixed(1)} ms · ` : ''}moving and drawing ${pose.toFixed(1)} ms`;
 }
 /** the body as the camera sees it, what is not seen at ease; and it is said what that is */
-function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now: number): Pose {
+function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now: number) {
   const { points, relaxed } = live.relax(seen.points, now / 1000);
   const missing = unseen(relaxed);
   const kept = live.record ? ` Recording, ${live.record.frames()} frames.` : '';
@@ -76,7 +76,10 @@ function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now:
       ? `Not seen, so at ease: ${missing}.`
       : '';
   element('seen').textContent = said + kept;
-  return faced(live.retarget(points).pose, live.follow(seen.face, now));
+  return {
+    pose: faced(live.retarget(points).pose, live.follow(seen.face, now)),
+    figure: grounded(seen.points, points),
+  };
 }
 async function start(): Promise<void> {
   const body = readBody(await (await get('body.bin')).arrayBuffer());
@@ -96,6 +99,12 @@ async function start(): Promise<void> {
   let figure: Points | null = null;
   const spent = { pose: 0, look: 0 };
 
+  const pose = (to: Pose): void => {
+    const sk = fk(body, to);
+    stand(sk, 0);
+    figure = ownPoints(body, sk);
+  };
+
   // the poses
   let kind: 'poses' | 'takes' = 'poses';
   // (whether the body is in a pose of the library, or on its way to one)
@@ -106,7 +115,6 @@ async function start(): Promise<void> {
   const trip = going(body, rules, poses, links, () => {
     playing = null;
     picked++;
-    figure = null;
     cam.stop();
     posed = true;
     element('player').hidden = true;
@@ -116,9 +124,7 @@ async function start(): Promise<void> {
   });
   // (it begins standing with its arms down, which is how it stands at ease)
   const stands = trip.now();
-  stand(fk(body, stands), 0);
-  figure = ownPoints(body, fk(body, stands));
-  element('going').hidden = false;
+  pose(stands);
   choosing((one) => {
     kind = one;
     listTakes();
@@ -199,7 +205,6 @@ async function start(): Promise<void> {
     opened() {
       playing = null;
       picked++;
-      figure = null;
       posed = false;
       element('player').hidden = true;
       element('going').hidden = true;
@@ -216,15 +221,13 @@ async function start(): Promise<void> {
 
   mirroring(stage);
 
-  let before = performance.now();
-  let shown = 0;
+  let [before, shown] = [performance.now(), 0];
   function frame(now: number): void {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, Math.max(0, (now - before) / 1000));
     before = now;
     const begun = performance.now();
-    let worked = false;
-    let looking = 0;
+    let [worked, looking] = [false, 0];
     try {
       if (playing) {
         if (playing.going) playing.seconds = (playing.seconds + dt) % Math.max(playing.play.seconds, 1e-3);
@@ -243,17 +246,16 @@ async function start(): Promise<void> {
           looking = seen.taken;
           spent.look += (seen.taken - spent.look) * 0.1;
           live.record?.add(seen.points, seen.face);
-          stand(fk(body, followed(live, seen, faced, now)), null);
-          figure = grounded(seen.points);
+          const made = followed(live, seen, faced, now);
+          stand(fk(body, made.pose), null);
+          figure = made.figure;
           worked = true;
         }
       }
       if (!playing && !cam.live()) {
-        const pose = trip.after(dt);
-        if (pose) {
-          const sk = fk(body, pose);
-          stand(sk, 0);
-          figure = ownPoints(body, sk);
+        const next = trip.after(dt);
+        if (next) {
+          pose(next);
           worked = true;
         }
       }

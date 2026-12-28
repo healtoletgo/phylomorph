@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { BLENDSHAPES, facer } from '../scripts/movement/face.ts';
-import { poseOf, traveller } from '../scripts/movement/library.ts';
+import { checkedPoses, poseOf, traveller } from '../scripts/movement/library.ts';
 import { fingerPointsOf, pointsOf } from '../scripts/movement/points.ts';
 import { relaxing } from '../scripts/movement/relax.ts';
 import { retargeter } from '../scripts/movement/retarget.ts';
 import { body } from '../scripts/movement/rig.ts';
 import { between, shaper } from '../scripts/movement/shape.ts';
 import { checked } from '../scripts/movement/take.ts';
+import { harmonicsAt, harmonicsIn } from '../scripts/movement/variation.ts';
 import { fk } from '../src/arising/body.ts';
 import { plus as add } from '../src/arising/turns.ts';
 
@@ -24,8 +25,7 @@ const shape = shaper(body);
 const blendshapes = read('blendshapes.json');
 
 test('every pose of the library stands on the floor, and says where it comes from', () => {
-  for (const name of files)
-    for (const from of read(name).from) assert.ok(from.url && from.licence && from.credit, name);
+  for (const name of files) checkedPoses(read(name), name);
   assert.equal(
     new Set(files.flatMap((name) => read(name).poses.map((pose) => `${name} ${pose.name}`))).size,
     poses.length,
@@ -34,6 +34,16 @@ test('every pose of the library stands on the floor, and says where it comes fro
     const low = Math.min(...fk(body, poseOf(body, pose)).wp.map((at) => at[1]));
     assert.ok(low > 0.005 && low < 0.1, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
   }
+});
+test('poses that do not say what they were made from are refused', () => {
+  const whole = read('poses.json');
+  const one = whole.poses[0];
+  const of = (pose, from = whole.from) => ({ ...whole, from, poses: [pose] });
+  assert.ok(checkedPoses(of(one), 'one'));
+  assert.throws(() => checkedPoses({ ...whole, format: 'poses 1' }, 'one'), /poses 1/);
+  assert.throws(() => checkedPoses(of(one, []), 'one'), /Nothing says where/);
+  assert.throws(() => checkedPoses(of({ ...one, takes: undefined }), 'one'), /its takes or its page/);
+  assert.throws(() => checkedPoses(of({ ...one, holds: one.holds + 1 }), 'one'), /holds/);
 });
 test('the other side of a pose has each hand and foot as high as the other one was', () => {
   for (const pose of poses) {
@@ -84,6 +94,13 @@ test('a seed draws a way of its own, the same each time, between the same poses'
     assert.ok(far(trip.at(0), from) < 0.01);
     assert.ok(far(trip.at(trip.seconds), usual.at(usual.seconds)) < 1);
   }
+});
+test('a drift at the end of a move is not learned as waves, and a wave is learned as itself', () => {
+  const seen = (stray) => harmonicsIn(Array.from({ length: 21 }, (_, i) => stray(i / 20)));
+  for (const size of seen((x) => x * (1 - x) ** 2)) assert.ok(Math.abs(size) < 1e-6);
+  seen((x) => harmonicsAt(x)[2]).forEach((size, k) => {
+    assert.ok(Math.abs(size - (k === 2 ? 1 : 0)) < 1e-6);
+  });
 });
 test('the points of our own body put it back in the pose they are of', () => {
   const retarget = retargeter(body);

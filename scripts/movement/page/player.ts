@@ -20,12 +20,13 @@ function atEase(body: Body, take: Take, stands: Pose): Take {
  * @param faced the pose with a face */
 export function player(body: Body, given: Take, stands: Pose, faced: (pose: Pose, face: Face) => Pose) {
   const { take } = believable(checked(given));
-  const { poses } = moving(body, take.source.url === 'webcam' ? atEase(body, take, stands) : take);
+  const whole = take.source.url === 'webcam' ? atEase(body, take, stands) : take;
+  const { poses } = moving(body, whole);
   const faces = take.face;
   const faceAt = (i: number): Face =>
     Object.fromEntries(faces?.blendshapes.map((name, k) => [name, faces.frames[i]?.[k] ?? 0]) ?? []);
   // (the take's floor: the height that all but one frame in fifty stay over)
-  const lows = take.frames
+  const lows = whole.frames
     .map((frame) => Math.min(...frame.map((at) => at?.[1] ?? Infinity)))
     .filter(Number.isFinite)
     .sort((a, b) => a - b);

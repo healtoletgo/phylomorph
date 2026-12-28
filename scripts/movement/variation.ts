@@ -47,15 +47,47 @@ export const harmonicsAt = (share: number): number[] =>
         const x = beta * share;
         return (rest * Math.exp(x) + (2 - rest) * Math.exp(-x)) / 2 - Math.cos(x) + (1 - rest) * Math.sin(x);
       });
-/** how much of each harmonic there is in a stray, seen at even times all through a move */
+/** What people do at the ends of a move that no harmonic can say: they are never quite still, and already drift as it begins, or
+ * still do as it ends. Each is a curve that goes at one end, is nowhere at both, and is at rest at the other. */
+const drifts = (share: number): number[] => [share * (1 - share) ** 2, share * share * (share - 1)];
+/** for so many looks, what each of them says of each harmonic */
+const fitted = new Map<number, number[][]>();
+/** How much of each harmonic there is in a stray, seen at even times all through a move: the nearest that the harmonics and the
+ * two drifts come to it together. (By the harmonics alone a drift would be told as a little of every one of them, all in step at
+ * that end; and those, drawn each by itself, are a tremble all through the move.) */
 export function harmonicsIn(stray: readonly number[]): number[] {
-  const sums = RODS.map(() => 0);
-  stray.forEach((x, i) => {
-    harmonicsAt(i / (stray.length - 1)).forEach((h, k) => {
-      sums[k] = (sums[k] as number) + (x * h) / (stray.length - 1);
+  const many = stray.length;
+  let fit = fitted.get(many);
+  if (!fit) {
+    if (many < HARMONICS + 4) throw new Error(`${many} looks are too few to tell ${HARMONICS} harmonics by.`);
+    const shapes = Array.from({ length: many }, (_, i) => {
+      const at = i / (many - 1);
+      return [...harmonicsAt(at), ...drifts(at)];
     });
-  });
-  return sums;
+    fit = leastSquares(shapes).slice(0, HARMONICS);
+    fitted.set(many, fit);
+  }
+  return fit.map((row) => row.reduce((sum, x, i) => sum + x * (stray[i] as number), 0));
+}
+/** by how much each look counts for each shape, so that the shapes together come nearest to what was seen */
+function leastSquares(shapes: readonly (readonly number[])[]): number[][] {
+  const n = shapes[0]?.length ?? 0;
+  const rows = Array.from({ length: n }, (_, a) => [
+    ...Array.from({ length: n }, (_look, other) =>
+      shapes.reduce((sum, at) => sum + (at[a] as number) * (at[other] as number), 0),
+    ),
+    ...shapes.map((at) => at[a] as number),
+  ]);
+  for (let k = 0; k < n; k++) {
+    const row = rows[k] as number[];
+    const by = row[k] as number;
+    for (let c = 0; c < row.length; c++) row[c] = (row[c] as number) / by;
+    rows.forEach((other, r) => {
+      const much = other[k] as number;
+      if (r !== k) for (let c = 0; c < row.length; c++) other[c] = (other[c] as number) - much * (row[c] as number);
+    });
+  }
+  return rows.map((row) => row.slice(n));
 }
 const DEGREES = 180 / Math.PI;
 /** a turn as a way: about it, so many degrees as it is long */

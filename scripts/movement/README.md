@@ -56,6 +56,8 @@ It needs `fetch videos webcam` first, for its models, and `npm install` for Medi
 
 1,272 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 355 from karate, stretching and everyday movement, 172 of them by two or more; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
 
+Each pose says what it was made from. `takes` names every recording that it is the middle of, and the seconds into each at which it was held; a pose made by hand has a `page` instead, that of its own file. `fromOf` in [library.ts](library.ts) gives the page, licence and credit of a take. A file with a pose that cannot say is refused.
+
 To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body is in and gives the way: which poses it goes by, how long it takes and the body at each moment. It uses nothing of Node, so a page can use it.
 
 ### How well it moves
@@ -72,8 +74,8 @@ Give `traveller.to` a seed, and it draws one of the many ways a person might go:
 
 - **time:** how much one person's moves differ in pace.
 - **timing:** how far each part is ahead of where it usually is, or behind; `shared` is how much of that all parts have in common.
-- **aside:** how far each part goes to the side of its straight way, `least` and `slope` times how far it goes.
-- **harmonics:** how large the finer waves of both are beside the first.
+- **aside:** how far each part goes to the side of its straight way, `least` and `slope` times how far it goes. The `place` is of the trunk's middle, halfway from the hips to the neck, because people's hips and chest go to opposite sides of it.
+- **harmonics:** how large the finer waves of both are beside the first. A body already drifts a little as a move begins and ends. That is told apart from the waves, or it would be learned as a tremble all through the move.
 - **spread:** how uneven it is. Some whole moves stray far more than others, and some parts of a move.
 
 Hands that bear the body and hands that are together stay so. A drawn way that would whip a knee, a foot or an elbow round is drawn again. As a check, `learn` learns the rules once more from the moves it drew, and says how near the same numbers they are.
@@ -86,7 +88,7 @@ Kicks and punches are never held, so they are not poses. They are learned from a
 
 `learn` ends with a blind test ([tell.ts](tell.ts), [tell.py](tell.py)). Each of a person's moves is made again by us, from the same start to the same end. Both are turned into the same numbers: when each part moves, how round its path is, how smooth it goes, where the weight is, what the feet do. A classifier learns from some people which moves are ours, and is then asked about people it has not seen. 50% right means that it cannot tell.
 
-On 27 December 2026 it was right 87 times in 100 (83 to 90), and 98 times for the usual way, without a seed. It tells one real person from another 66 times in 100, so that is the mark to come down to. By source it is 64 for the videos, 81 to 87 for karate and the CMU recordings, and 93 for tai chi. Giving our moves the very strays of the person they are compared with, in place of drawn ones, was still told 87 times in 100 when drawn ones were told 92 times, so most of what is left is in how the body carries a move out and not in how it varies. What tells most is that ours are less smooth than the smoothest people. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
+On 28 December 2026 it was right 87 times in 100 (83 to 89), and 98 times for the usual way, without a seed. It tells one real person from another 66 times in 100, so that is the mark to come down to. By source it is 63 for the videos, 81 to 88 for karate and the CMU recordings, and 91 for tai chi, where moves were made smoother that day without the test being much less sure (93 before). The feet tell there too: a foot that comes down is on the floor for 69% of a person's move and 9% of ours, as when it leaves and lands is not learned yet. The day before, giving our moves the very strays of the person they are compared with, in place of drawn ones, was still told 87 times in 100 when drawn ones were told 92 times, so most of what is left is in how the body carries a move out and not in how it varies. What tells most is how round the ways are, and that ours are less smooth than people are. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
 
 These numbers judge. A rule may be learned to mend what they show, but from the recordings, never by trying values until the classifier is fooled.
 

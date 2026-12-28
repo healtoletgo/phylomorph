@@ -1,3 +1,7 @@
+/* (over whatever an element's own rule says) */
+[hidden] {
+  display: none !important;
+}
 html,
 body {
   height: 100%;
@@ -109,10 +113,6 @@ main {
   gap: 8px;
   padding: 8px 10px;
 }
-#player[hidden],
-[hidden] {
-  display: none;
-}
 #about {
   flex: none;
   padding: 0 10px 10px;
@@ -202,9 +202,6 @@ video,
 }
 #filters {
   flex: none;
-}
-#filters[hidden] {
-  display: none;
 }
 #filters fieldset {
   border: 0;
