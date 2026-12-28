@@ -8,6 +8,7 @@ import { retargeter } from '../scripts/movement/retarget.ts';
 import { body } from '../scripts/movement/rig.ts';
 import { between, shaper } from '../scripts/movement/shape.ts';
 import { checked } from '../scripts/movement/take.ts';
+import { harmonicsAt, harmonicsIn } from '../scripts/movement/variation.ts';
 import { fk } from '../src/arising/body.ts';
 
 const folder = new URL('../scripts/movement/library/', import.meta.url);
@@ -80,6 +81,13 @@ test('a seed draws a way of its own, the same each time, between the same poses'
     assert.ok(far(trip.at(0), from) < 0.01);
     assert.ok(far(trip.at(trip.seconds), usual.at(usual.seconds)) < 1);
   }
+});
+test('a drift at the end of a move is not learned as waves, and a wave is learned as itself', () => {
+  const seen = (stray) => harmonicsIn(Array.from({ length: 21 }, (_, i) => stray(i / 20)));
+  for (const size of seen((x) => x * (1 - x) ** 2)) assert.ok(Math.abs(size) < 1e-6);
+  seen((x) => harmonicsAt(x)[2]).forEach((size, k) => {
+    assert.ok(Math.abs(size - (k === 2 ? 1 : 0)) < 1e-6);
+  });
 });
 test('the points of our own body put it back in the pose they are of', () => {
   const retarget = retargeter(body);
