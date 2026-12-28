@@ -17,6 +17,8 @@ const PRACTICES: readonly [practice: string, words: RegExp][] = [
   ['Dance', /dance/i],
   ['Boxing and kicks', /box|punch|kick|blocks/i],
   ['Acted feelings', /\bacted\b/i],
+  ['Talking', /\btalks\b/i],
+  ['Signing', /sign language/i],
   [
     'Exercise and everyday',
     /walk|run|jog|jump|hop|stretch|squat|lunge|cartwheel|flip|spin|reach|balance|figure ?8|motorcycle|sit|stand|carry|lift|push|pull|climb|turn|step|exercise|burpee|idle/i,
@@ -74,6 +76,8 @@ function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => 
   };
   return {
     passes: (one: T) => passes(one),
+    /** what it is of a group, the first if it is several */
+    isOf: (one: T, group: string): string => of(one)[group]?.[0] ?? 'Not said',
     count: () => [...picked.values()].reduce((sum, some) => sum + some.size, 0),
     /** the buttons, each with how many it would show beside what the other groups let through */
     show(box: HTMLElement): void {

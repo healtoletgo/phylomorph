@@ -1,6 +1,6 @@
 // The 33 landmarks of MediaPipe's pose model, and the 21 of each hand, as the points of a body: for video files and for the webcam alike.
-import { long, plus, times, type V } from '../../src/arising/turns.ts';
-import { fingersOf, type Point, type Points, type Side } from './points.ts';
+import { cross, less, long, plus, type Q, times, turned, type V } from '../../src/arising/turns.ts';
+import { fingersOf, type Point, type Points, SIDES, type Side } from './points.ts';
 
 /** which landmark is which point */
 export const LANDMARKS: Readonly<Partial<Record<Point, number>>> = {
@@ -19,6 +19,27 @@ export interface Landmark {
 /** a landmark the model is less sure of than this was hidden, and its place is a guess */
 export const SEEN = 0.3;
 
+/** The pose model's two points of a hand lie to the side of the thumb: by so much, radians. Over nine videos the middle hand was bent
+ * that way on its wrist by 22 to 36 degrees, whatever the arm was doing, where every measured recording has it within 16 of straight. */
+const LEANS = 0.52;
+/** a hand's two points set straight on its wrist */
+function straightened(points: Points): void {
+  for (const side of SIDES) {
+    const wrist = points[`wrist.${side}`];
+    const names = [`knuckle.index.${side}`, `knuckle.little.${side}`] as const;
+    const [index, little] = names.map((name) => points[name]);
+    if (!wrist || !index || !little) continue;
+    const [a, b] = [less(index, wrist), less(little, wrist)];
+    const over = cross(a, b);
+    // (where the two are in one line with the wrist, they do not say which way the hand lies)
+    if (long(over) < 1e-5) continue;
+    const s = Math.sin(LEANS / 2) / long(over);
+    const by: Q = [over[0] * s, over[1] * s, over[2] * s, Math.cos(LEANS / 2)];
+    names.forEach((name, k) => {
+      points[name] = plus(wrist, turned(by, k ? b : a));
+    });
+  }
+}
 /** The points of one frame: the hips' middle is at no place, the camera is taken to be level, and y is up.
  * @param world the model's places in metres (x to the picture's right, y down, z away from the camera) */
 export function pointsOfLandmarks(world: readonly Landmark[]): Points {
@@ -28,6 +49,7 @@ export function pointsOfLandmarks(world: readonly Landmark[]): Points {
     const { x, y, z, visibility } = world[k] as Landmark;
     if (visibility >= SEEN && [x, y, z].every(Number.isFinite)) out[point as Point] = [x, -y, -z] as V;
   }
+  straightened(out);
   return out;
 }
 /** A hand's points, set on the wrist that the pose model saw: the hand's own model says where they are about the hand. */

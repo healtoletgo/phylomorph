@@ -16,10 +16,13 @@ import {
   undo,
   type V,
 } from '../../src/arising/turns.ts';
-import { hingeOf, lifted, limbsOf, reach, standing } from './contacts.ts';
+import { arming, armTime } from './arms.ts';
+import { lifted } from './contacts.ts';
 import { SIDES, type Side } from './points.ts';
+import { hingeOf, limbsOf, reach, standing } from './reach.ts';
 import { between, facing, type Shape, shaper } from './shape.ts';
 import { turnOf, type Variation, varied, wayOf } from './variation.ts';
+import { goingBy, type Went } from './went.ts';
 
 /** the parts that people move at their own times; the `turn` is of the whole body about the vertical, the `place` where its hips are */
 export const GROUPS = ['turn', 'place', 'hips', 'trunk', 'head', 'thigh', 'shin', 'arm', 'forearm', 'hand'] as const;
@@ -49,6 +52,17 @@ export interface Rules extends Way {
 const DOWN = 160;
 /** a foot this near to where it goes stays where it is, metres */
 const STAYS = 0.05;
+/** A step, by shares of its own time: the heel comes up, then the foot is off the floor before it goes, and it is there before it comes down.
+ * @returns how far it has gone, how much of its height it has, and how far it is pitched, toes down, radians, for a long step */
+function stepping(u: number): { gone: number; up: number; pitch: number } {
+  return {
+    gone: ease(0.12, 0.92, u),
+    up: ease(0.02, 0.3, u) * (1 - ease(0.7, 1, u)),
+    pitch: 0.5 * ease(0, 0.22, u) * (1 - ease(0.25, 0.65, u)) - 0.16 * ease(0.6, 0.85, u) * (1 - ease(0.88, 1, u)),
+  };
+}
+/** a step this far is a long one; a foot that steps goes at least so high, metres */
+const [STRIDE, LIFTS] = [0.5, 0.022];
 /** how high a foot on its way clears the floor, metres */
 const CLEARS = 0.05;
 
@@ -99,6 +113,7 @@ const along = (curve: readonly number[], share: number): number => {
   return b + u * (m + u * (3 * (c - b) - 2 * m - n + u * (2 * (b - c) + m + n)));
 };
 const about = (yaw: number): Q => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+const between1 = (a: number, b: number, share: number): number => a + (b - a) * share;
 const flat = (v: V): V => [v[0], 0, v[2]];
 /** the nearer way round from one heading to another */
 const round = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -151,6 +166,21 @@ export function beside(body: Body, from: Pose, to: Pose): Pose {
   }
   return best;
 }
+/** A pose with each foot that has nowhere to go set down just where that foot stands: over many poses on the way, feet that each went a
+ * few centimetres along the floor would slide far. */
+export function planter(body: Body): (from: Pose, to: Pose) => Pose {
+  const limbs = limbsOf(body, standing(body).wp);
+  return (from, to) => {
+    const [a, b] = [fk(body, from), fk(body, to)];
+    const pose = { p: to.p, q: Float32Array.from(to.q) };
+    for (const side of SIDES) {
+      const [was, is] = [feetOf(a, body, side), feetOf(b, body, side)];
+      if (was.toe[1] >= 0.06 || is.toe[1] >= 0.06 || long(flat(less(is.toe, was.toe))) > STAYS) continue;
+      reach(body, pose, limbs.foot[side], plus(is.ankle, flat(less(was.toe, is.toe))), is.q);
+    }
+    return pose;
+  };
+}
 export interface Route {
   seconds: number;
   /** degrees from one pose to the other */
@@ -166,32 +196,95 @@ interface Stepping {
   when: [number, number] | null;
   far: number;
 }
+/** which feet have somewhere to go, and when each goes */
+function stepsOf(body: Body, rules: Way, a: Skeleton, b: Skeleton, went?: Went): Stepping[] {
+  const feet = SIDES.map((side): Stepping => {
+    const [from, to] = [feetOf(a, body, side), feetOf(b, body, side)];
+    return { side, from, to, when: null, far: long(flat(less(to.toe, from.toe))) };
+  });
+  const down = ({ from, to }: Stepping): boolean => from.toe[1] < 0.06 && to.toe[1] < 0.06;
+  const go = feet.filter((foot) => down(foot) && foot.far > STAYS).sort((x, y) => y.far - x.far);
+  if (went) for (const foot of go) foot.when = went.steps[foot.side === 'L' ? 0 : 1] ?? rules.step.only;
+  else if (go.length === 1) (go[0] as Stepping).when = rules.step.only;
+  else if (go.length === 2) {
+    // (the foot that the body leaves goes first: the one further from where the hips will be)
+    const goal = flat(b.wp[body.h.parents.indexOf(-1)] as V);
+    go.sort((x, y) => long(less(flat(y.from.toe), goal)) - long(less(flat(x.from.toe), goal)));
+    (go[0] as Stepping).when = rules.step.first;
+    (go[1] as Stepping).when = rules.step.second;
+  }
+  return feet;
+}
+/** Before a foot leaves the floor the hips go over the other one, and stay there until it is down: of the way to it by so much, and up
+ * by so much, metres. (The middle of 93 recorded steps of 15 cm or more: 11 to 12 cm from the standing foot, where a way straight from
+ * end to end passes it by 20.) */
+const OVER = { goes: 0.45, rises: 0.012 };
+/** where the hips are for the steps there are at a share of the way */
+function overFeet(steps: readonly Stepping[], share: number, hips: V): V {
+  let to = hips;
+  steps.forEach(({ when, far }, k) => {
+    const other = steps[1 - k] as Stepping;
+    if (!when || other.from.toe[1] >= 0.06 || other.to.toe[1] >= 0.06) return;
+    const [leaves, lands] = when;
+    const over =
+      ease(Math.max(0, leaves - 0.3), leaves + 0.08, share) *
+      (1 - ease(lands - 0.12, Math.min(1, lands + 0.25), share)) *
+      Math.min(1, far / 0.2);
+    // (the other foot stands where it is by then: where it was if it goes after, where it goes if it went before)
+    const stands = other.when && other.when[0] < leaves ? other.to : other.from;
+    const under = mix(stands.ankle, stands.toe, 0.4);
+    to = plus(to, [under[0] - hips[0], 0, under[2] - hips[2]], OVER.goes * over);
+    to = plus(to, [0, OVER.rises * over, 0]);
+  });
+  return to;
+}
+/** Where a foot's ankle goes at a share of the way, and how the foot is turned; null for one that is on the floor at neither end.
+ * @param free where the leg has it of itself, turned as `held` @param later how much later its step is than usual
+ * @param shin how far the leg is on its way @param rises how high a step goes (`Way.step.high`) */
+function footAt(
+  { from: was, to: is, when, far }: Stepping,
+  free: V,
+  held: Q,
+  share: number,
+  later: number,
+  shin: number,
+  [low, least, most]: Way['step']['high'],
+): { goal: V; turn: Q } | null {
+  const [downA, downB] = [was.toe[1] < 0.06, is.toe[1] < 0.06];
+  if (!downA && !downB) return null;
+  const lift = when ? stepping((share + later - when[0]) / (when[1] - when[0])) : null;
+  const s = lift ? lift.gone : shin;
+  const pitch = (lift?.pitch ?? 0) * Math.min(1, far / STRIDE);
+  const q = qmul(slerp(was.q, is.q, s), [Math.sin(pitch / 2), 0, 0, Math.cos(pitch / 2)]);
+  // (a foot turns and rises about its toes, which are what stays)
+  const [heelA, heelB] = [was, is].map((foot) => turned(undo(foot.q), less(foot.ankle, foot.toe))) as [V, V];
+  const place = plus(mix(was.toe, is.toe, s), turned(q, mix(heelA, heelB, s)));
+  const high = lift ? Math.min(most, Math.max(least, LIFTS, low * far)) * lift.up : 0;
+  // (a foot that goes up, or comes down, leaves its place or finds it as the move begins or ends)
+  const holds = downA && downB ? 1 : downA ? 1 - ease(0, 0.3, shin) : ease(0.7, 1, shin);
+  const bound = downA && downB ? place : downA ? was.ankle : is.ankle;
+  const goal = mix(free, plus(bound, [0, high, 0]), holds);
+  // (a foot off its place is off the floor: it lifts before it goes, and comes down when it is there)
+  if (!(downA && downB)) {
+    const clears = bound[1] + Math.min(CLEARS, 0.8 * long(flat(less(goal, bound))));
+    goal[1] += Math.max(0, clears - goal[1]) * ease(0, 0.2, share) * (1 - ease(0.8, 1, share));
+  }
+  return { goal, turn: slerp(held, downA && downB ? q : downA ? was.q : is.q, holds) };
+}
 export function router(body: Body, learned: Rules) {
   const shape = shaper(body);
   const limbs = limbsOf(body, standing(body).wp);
   const parts = body.h.bones.map(partOf);
+  const arms = arming(body);
+  /** whose arm a bone is of, if it is of one */
+  const sides = body.h.bones.map((bone, i): Side | null =>
+    ['arm', 'forearm', 'hand'].includes(parts[i] as Part) ? (bone.endsWith('.L') ? 'L' : 'R') : null,
+  );
   const root = body.h.parents.indexOf(-1);
   const trunk = trunkOf(body);
   const strays = STRAYS.map(([part, bones]) => [part, bones.map((bone) => body.h.bones.indexOf(bone))] as const);
   const wrists = SIDES.map((side) => body.h.bones.indexOf(`wrist.${side}`)) as [number, number];
 
-  function stepsOf(rules: Way, a: Skeleton, b: Skeleton): Stepping[] {
-    const feet = SIDES.map((side): Stepping => {
-      const [from, to] = [feetOf(a, body, side), feetOf(b, body, side)];
-      return { side, from, to, when: null, far: long(flat(less(to.toe, from.toe))) };
-    });
-    const down = ({ from, to }: Stepping): boolean => from.toe[1] < 0.06 && to.toe[1] < 0.06;
-    const go = feet.filter((foot) => down(foot) && foot.far > STAYS).sort((x, y) => y.far - x.far);
-    if (go.length === 1) (go[0] as Stepping).when = rules.step.only;
-    else if (go.length === 2) {
-      // (the foot that the body leaves goes first: the one further from where the hips will be)
-      const goal = flat(b.wp[root] as V);
-      go.sort((x, y) => long(less(flat(y.from.toe), goal)) - long(less(flat(x.from.toe), goal)));
-      (go[0] as Stepping).when = rules.step.first;
-      (go[1] as Stepping).when = rules.step.second;
-    }
-    return feet;
-  }
   /** from one pose to another that stands where it is to stand (`beside`), in the time people take. A pose it only passes is not
    * stopped at: the body is on its way there from the start, or still at the end. A seed picks one of the many ways a person might
    * go; without one it is the usual way. `sources` are those the pose comes from: the body goes as their people do, the first of them
@@ -203,13 +296,23 @@ export function router(body: Body, learned: Rules) {
       passes = {},
       seed,
       sources = [],
-    }: { passes?: { from?: boolean; to?: boolean }; seed?: number | undefined; sources?: readonly string[] } = {},
+      went,
+      toldBy = [],
+    }: {
+      passes?: { from?: boolean; to?: boolean };
+      seed?: number | undefined;
+      sources?: readonly string[];
+      /** the way people were recorded going there, if they were, and the bones that it is told by */
+      went?: Went | undefined;
+      toldBy?: readonly string[];
+    } = {},
   ): Route {
     const rules = sources.map((source) => learned.sources[source]).find(Boolean) ?? learned;
     const [a, b] = [fk(body, from), fk(body, to)];
     const [shapeA, shapeB] = [shape(a), shape(b)] as [Shape, Shape];
     const far = between(shapeA, shapeB);
-    const steps = stepsOf(rules, a, b);
+    const steps = stepsOf(body, rules, a, b, went);
+    const asSeen = went && goingBy(body, went, toldBy, from, to);
     const turn = round(facing(body, a), facing(body, b));
     const gone = Math.max(...steps.map((step) => step.far));
     // (a turn, a stride and going down are ways to go as well as a change of shape)
@@ -274,6 +377,16 @@ export function router(body: Body, learned: Rules) {
           return left > 0 ? y - Math.sqrt(left) : 0;
         }),
       );
+    // (each arm goes in its own time, but on a way that goes on)
+    const leads = passes.from || passes.to || borne || joined ? null : arms.leader(from, to);
+    const seconds = (went?.seconds ?? usual) * (own?.time ?? 1);
+    const steady = leads
+      ? SIDES.map((side) => ({ side, set: arms.steady(from, to, side), straighten: arms.straighter(from, to, side) }))
+      : [];
+    const armShare = (side: Side, share: number): number => {
+      const { begins, takes } = armTime(seconds, side === leads);
+      return Math.max(0, Math.min(1, (share * seconds - begins) / takes));
+    };
     const at = (share: number): Pose => {
       if (share <= 0) return from;
       if (share >= 1) return to;
@@ -282,17 +395,37 @@ export function router(body: Body, learned: Rules) {
           return [part, passing(along(order[part], share), share)];
         }),
       ) as Record<Part, number>;
-      const pose: Pose = { p: from.p, q: new Float32Array(from.q.length) };
-      parts.forEach((part, i) => {
-        pose.q.set(slerped(from.q, to.q, i, way[part]), 4 * i);
-      });
-      pose.q.set(qmul(about(turn * way.turn), slerp(rootA, unturned, way.hips)), 4 * root);
+      // (a body that stops there comes to rest, and one that begins there sets off; what was recorded did neither)
+      const rests = ease(0, 1, share);
+      const through =
+        passes.from && passes.to
+          ? share
+          : passes.from
+            ? between1(share, rests, share)
+            : passes.to
+              ? between1(rests, share, share)
+              : rests;
+      const recorded = asSeen?.(through);
+      const pose: Pose = recorded?.pose ?? { p: from.p, q: new Float32Array(from.q.length) };
+      if (!recorded) {
+        parts.forEach((part, i) => {
+          const side = leads && sides[i];
+          const done = side ? along(order[part], armShare(side, share)) : way[part];
+          pose.q.set(slerped(from.q, to.q, i, done), 4 * i);
+        });
+        pose.q.set(qmul(about(turn * way.turn), slerp(rootA, unturned, way.hips)), 4 * root);
+        for (const { side, set, straighten } of steady) {
+          const done = along(order.arm, armShare(side, share));
+          set?.(pose, done);
+          straighten(pose, done);
+        }
+      }
       const upright = [...pose.q.subarray(4 * root, 4 * root + 4)] as unknown as Q;
       for (const { bones, at: off } of aside) {
         const stray = turnOf(off(share));
         for (const i of bones) pose.q.set(qmul([...pose.q.subarray(4 * i, 4 * i + 4)] as unknown as Q, stray), 4 * i);
       }
-      let hips = mix(hipsA, hipsB, way.place);
+      let hips = recorded?.hips ?? overFeet(steps, share, mix(hipsA, hipsB, way.place));
       if (wanders) {
         const sk = fk(body, pose);
         const by = less(hips, sk.wp[root] as V);
@@ -306,38 +439,20 @@ export function router(body: Body, learned: Rules) {
       pose.p = plus(pose.p, less(hips, fk(body, pose).wp[root] as V));
       const now = fk(body, pose);
       for (const step of steps) {
-        const { side, from: was, to: is, when } = step;
-        const free = now.wp[limbs.foot[side].end] as V;
-        const [downA, downB] = [was.toe[1] < 0.06, is.toe[1] < 0.06];
-        if (!downA && !downB) continue;
-        const s = when
-          ? ease(when[0], when[1], share + along(order.shin, share) - along(usually.shin, share))
-          : way.shin;
-        const q = slerp(was.q, is.q, s);
-        // (a foot turns and rises about its toes, which are what stays)
-        const [heelA, heelB] = [was, is].map((foot) => turned(undo(foot.q), less(foot.ankle, foot.toe))) as [V, V];
-        const place = plus(mix(was.toe, is.toe, s), turned(q, mix(heelA, heelB, s)));
-        const [low, least, most] = rules.step.high;
-        const high = when ? Math.min(most, Math.max(least, low * step.far)) * 4 * s * (1 - s) : 0;
-        // (a foot that goes up, or comes down, leaves its place or finds it as the move begins or ends)
-        const holds = downA && downB ? 1 : downA ? 1 - ease(0, 0.3, way.shin) : ease(0.7, 1, way.shin);
-        const bound = downA && downB ? place : downA ? was.ankle : is.ankle;
-        const goal = mix(free, plus(bound, [0, high, 0]), holds);
-        // (a foot off its place is off the floor: it lifts before it goes, and comes down when it is there)
-        if (!(downA && downB)) {
-          const clears = bound[1] + Math.min(CLEARS, 0.8 * long(flat(less(goal, bound))));
-          goal[1] += Math.max(0, clears - goal[1]) * ease(0, 0.2, share) * (1 - ease(0.8, 1, share));
-        }
-        const held = now.wq[limbs.foot[side].end] as Q;
+        const { side } = step;
+        const end = limbs.foot[side].end;
+        const later = along(order.shin, share) - along(usually.shin, share);
+        const put = footAt(step, now.wp[end] as V, now.wq[end] as Q, share, later, way.shin, rules.step.high);
+        if (!put) continue;
         const [hingeA, hingeB] = hinges[steps.indexOf(step)] as [V, V];
         // (turned from the one to the other: mixed, two that are nearly opposite would change over in one frame)
         const bends = turned(slerp([0, 0, 0, 1], turnTo(hingeA, hingeB), way.thigh), hingeA);
         const hinge = turned(now.wq[limbs.foot[side].upper] as Q, bends);
-        reach(body, pose, limbs.foot[side], goal, slerp(held, downA && downB ? q : downA ? was.q : is.q, holds), hinge);
+        reach(body, pose, limbs.foot[side], put.goal, put.turn, hinge);
       }
       lifted(body, [pose], limbs, [0]);
       return pose;
     };
-    return { seconds: usual * (own?.time ?? 1), far: whole, at };
+    return { seconds, far: whole, at };
   };
 }

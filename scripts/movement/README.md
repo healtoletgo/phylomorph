@@ -6,14 +6,14 @@ Two things are here: the **movement library**, which brings in recordings and te
 
 One command, in this order. Recordings and what one person did stay in `refs/mocap/`, which git ignores. Only what was learned from them is committed, in [library/](library/).
 
-| Command                                                                                                              | What it does                                                                                                                                     | Time                                                 |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin hold style accad korean mpi yoga videos webcam` | fetches sources, going on where it stopped, and checks each file against its published sum                                                       | the downloads: 16 GB in all, 9.9 of them Kyokushin   |
-| `… read cmu stances umons hold style accad korean mpi videos kyokushin`                                              | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name                   | seconds; a video takes about a quarter of its length |
-| `… index`                                                                                                            | puts every take on our body, finds the poses that people hold, and writes `library/poses.json`                                                   | 110 s                                                |
-| `… learn`                                                                                                            | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 150 s                                                |
-| `… link`                                                                                                             | finds which poses go well to which, with the weight borne and no limb whipping, and writes `library/links.json`. Run it after `index` or `learn` | 110 s                                                |
-| `… show`                                                                                                             | the page, at this machine only: poses to go to, takes to play, and the webcam                                                                    |                                                      |
+| Command                                                                                                                               | What it does                                                                                                                                     | Time                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin hold style accad korean mpi beat signs still yoga videos webcam` | fetches sources, going on where it stopped, and checks each file against its published sum                                                       | the downloads: 27 GB in all, 9.9 of them Kyokushin and 8.6 BEAT |
+| `… read cmu stances umons hold style accad korean mpi beat signs still videos kyokushin`                                              | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name                   | seconds; a video takes about a quarter of its length            |
+| `… index`                                                                                                                             | puts every take on our body, finds the poses that people hold, and writes `library/poses.json`                                                   | 4 min                                                           |
+| `… learn`                                                                                                                             | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 5 min                                                           |
+| `… link`                                                                                                                              | finds which poses go well to which, with the weight borne and no limb whipping, and writes `library/links.json`. Run it after `index` or `learn` | 8 min                                                           |
+| `… show`                                                                                                                              | the page, at this machine only: poses to go to, takes to play, and the webcam                                                                    |                                                                 |
 
 It needs Node 22.18 or newer and `uv` (which gets Python and its packages by itself).
 
@@ -30,6 +30,9 @@ It needs Node 22.18 or newer and `uv` (which gets Python and its packages by its
 - **ACCAD**: three people, everyday movement; one of them also does martial arts. BVH.
 - **Korean acted feelings**: 29 people who are no actors, seven feelings. CSV, 19 joints, without hands, toes or face. Taken: the first trial of each of four blocks, 812 of 4,060. In its files the arms have each other's names ([read-csv.ts](read-csv.ts) says how that was seen), and an arm is taken to be of the side it hangs on.
 - **MPI emotional body expressions**: seated people who act feelings and tell stories. BVH. The zip that its site gives breaks off, though its size and sum are those published, so there are 287 takes of two people and not all of it. Its page shows no licence; the record of its DOI says CC BY 4.0.
+- **BEAT**: 30 people who talk: the body, every finger and the face, as ARKit has it. BVH and JSON. Taken: four recordings of each, 120 of 2,508: one plain, one in conversation, and two of its seven acted feelings, in rotation. 113 are read: seven files have no frames, or stop well before they say.
+- **Sign Language Mocap Archive**: one signer, the arms and every finger. JSON. Taken: every letter and number and about 280 of 2,495 words, evenly through them. The signer is a hearing person, and the archive says that it does not stand in for a Deaf-led translation.
+- **Oslo standstill**: 42 people who only stand, for eight minutes twice, with a belt that follows the breath in most. Tables of 20 markers. Taken: one minute from the middle of each.
 - **Open Yoga Poses**: 291 poses, fitted from photographs and refined by hand on the rig our body has. CC BY-SA 4.0. They need no `read`: `index` takes them as they are.
 
 What is made of them all is one library under CC BY-SA 4.0 ([library/LICENSES.md](library/LICENSES.md)). A recording that may not be sold or changed is refused.
@@ -58,13 +61,24 @@ It needs `fetch videos webcam` first, for its models, and `npm install` for Medi
 - **Filter** sorts poses by practice and position, and takes by practice and source.
 - **Under the body** is where it comes from: each source with its page, licence and credit, and for a pose every take it is the middle of, which plays from that moment if it is on this machine.
 
+- **Close-ups** (the magnifying glass) draw the face as in a mirror, and the hands as their own person sees them: from a little ahead of the chest, wherever the head is ([closeups.ts](page/closeups.ts)). The hands' view is in halves, one for each, and as they come together the two cameras become the halves of one, so that hands that meet are seen once.
+- **Copy** puts what the page is doing on the clipboard as text: the pose or take and the moment, the view, every hand and foot joint's angle beside its range, and with the webcam where the body was seen. No picture is in it.
+
+### What joints can do
+
+[ranges.ts](ranges.ts) keeps the hands, forearms, feet and neck of every pose within what a very flexible person can do, by the explorer's clinical table (AAOS norms). What a hand is rolled goes to the forearm, whose two bones do that. Two of the wrongest things it found were ours, in reading: ACCAD's men have a right arm whose joints are turned half round, which had put their right hands on backward, and heads that stand up along x, which had laid them on one shoulder, and 100STYLE's arms are straight out at rest, not hanging. A third is the pose model's, for videos and the webcam: its hands lean 30 degrees to the thumb's side, which is taken out ([landmarks.ts](landmarks.ts)).
+
 ### What is in the library
 
-1,872 poses, each with its other side. 1,594 are what people held, 968 of them two people or more, in tai chi, karate, stretching, everyday movement, put-on ways to stand and acted feelings; 192 were held in more than one of the sources. 278 are yoga poses with their names. A feeling is said to be `acted`, as nobody knows what was felt. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
+2,109 poses, each with its other side. 1,831 are what people held, 1,172 of them two people or more, in tai chi, karate, stretching, everyday movement, talking, signing, put-on ways to stand and acted feelings; 433 were held in more than one of the sources. 278 are yoga poses with their names. A feeling is said to be `acted`, as nobody knows what was felt. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
 
 Each pose says what it was made from. `takes` names every recording that it is the middle of, and the seconds into each at which it was held; a pose made by hand has a `page` instead, that of its own file. `fromOf` in [library.ts](library.ts) gives the page, licence and credit of a take. A file with a pose that cannot say is refused.
 
 To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body is in and gives the way: which poses it goes by, how long it takes and the body at each moment. It uses nothing of Node, so a page can use it.
+
+A way goes by as few poses as will do. Where people were recorded going from one pose to the next, the body goes as they did (`went` in `links.json`): of the steps that could, about two in three do. Everywhere else the way is made: feet with nowhere to go stay planted, the hips go over the standing foot, each arm has its own time ([arms.ts](arms.ts)), and limbs are carried round the body ([clear.ts](clear.ts)).
+
+`node scripts/movement/review/round.ts N out.png` draws the way between two random poses as 20 moments from two sides, and holds it against 774 recorded moves; `round.ts every 60 2000` measures 60 of them. What ten rounds of that brought, and what they did not, is in [the review](../../meta/reviews/transitions.md).
 
 ### How well it moves
 

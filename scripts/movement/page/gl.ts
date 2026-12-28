@@ -4,7 +4,8 @@ import { type Body, type Skeleton, skinned } from '../../../src/arising/body.ts'
 import { ease, mix, type V } from '../../../src/arising/turns.ts';
 import type { Figure } from '../figure.ts';
 import { relaxer, uncovered } from '../shirt.ts';
-import { say } from './messages.ts';
+import { closeupsOf, lookedAt } from './closeups.ts';
+import { element, say } from './messages.ts';
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 at;
@@ -50,6 +51,8 @@ export interface Stage {
   set: (sk: Skeleton) => number;
   /** @param over what it is looked at about, from afar, and @param head from near */
   draw: (lift: number, figure: Figure | null, over: V, head: V) => void;
+  /** where it is looked at from */
+  looked: () => { yaw: number; pitch: number; far: number; mirrored: boolean };
   /** show it as a mirror does; nothing but the view is turned over */
   mirrorView: (on: boolean) => void;
 }
@@ -109,6 +112,20 @@ function partsOf(body: Body, { pos, face }: Body['skin']): Float32Array {
   }
   return parts;
 }
+/** a view of what stands so many metres higher */
+const raised = (view: Float32Array, by: number): Float32Array => {
+  const m = view.slice();
+  for (let r = 0; r < 4; r++) m[12 + r] = (m[12 + r] as number) + (view[4 + r] as number) * by;
+  return m;
+};
+/** how high the close-ups stand, where they fill the stage from side to side: the body is drawn over them there. In corners they
+ * are not in its way. */
+function rowOf(canvas: HTMLCanvasElement): number {
+  const [stage, face, hands] = [canvas, element('near-face'), element('near-hands')].map((one) =>
+    one.getBoundingClientRect(),
+  ) as [DOMRect, DOMRect, DOMRect];
+  return face.width + hands.width > 0.8 * stage.width ? stage.bottom - face.top : 0;
+}
 export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl)
@@ -157,8 +174,7 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
 
   // where it is looked at from: drag turns, scrolling comes nearer
   let [yaw, pitch, far] = [0.45, 0.18, 4];
-  let held: [number, number] | null = null;
-  let mirrored = false;
+  let [held, mirrored]: [[number, number] | null, boolean] = [null, false];
   canvas.addEventListener('pointerdown', (e) => {
     held = [e.clientX, e.clientY];
     canvas.setPointerCapture(e.pointerId);
@@ -204,7 +220,50 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) view[c * 4 + r] = rows[r]?.[c] as number;
     return { view, eye: back };
   }
-  let posed = false;
+  let posed: Skeleton | null = null;
+  const closeup = closeupsOf(body);
+  /** the whole scene from one place: the floor, and the body `lift` metres over where its bones are */
+  function drawScene(view: Float32Array, eye: V, lift: number): void {
+    gl?.uniform3fv(uEye as WebGLUniformLocation, eye);
+    gl?.uniform1i(uLit as WebGLUniformLocation, 0);
+    gl?.uniform3f(uColour as WebGLUniformLocation, 0.27, 0.3, 0.35);
+    gl?.uniformMatrix4fv(uView as WebGLUniformLocation, false, view);
+    gl?.bindVertexArray(grid.vao);
+    gl?.drawArrays(gl.LINES, 0, floor.length / 3);
+    if (!posed) return;
+    gl?.uniformMatrix4fv(uView as WebGLUniformLocation, false, raised(view, lift));
+    gl?.uniform1i(uLit as WebGLUniformLocation, 1);
+    for (const m of meshes) {
+      gl?.uniform3fv(uColour as WebGLUniformLocation, m.colour);
+      gl?.bindVertexArray(m.vao);
+      gl?.drawElements(gl.TRIANGLES, m.tri.length, gl.UNSIGNED_SHORT, 0);
+    }
+  }
+  /** each view from near, in the part of the stage that its own element covers; an element that is not shown covers none */
+  function drawCloseups(on: WebGL2RenderingContext, sk: Skeleton, lift: number): void {
+    const stage = canvas.getBoundingClientRect();
+    on.enable(on.SCISSOR_TEST);
+    const { views, together } = closeup(sk);
+    element('near-hands').style.setProperty('--apart', String(1 - together));
+    for (const { within, from, to, looking } of views) {
+      const { left, bottom, width, height } = element(within).getBoundingClientRect();
+      if (!width || !height) continue;
+      // (both halves are measured from the element's edge, so that they meet with no gap)
+      const [x0, x1, y, h] = [
+        left - stage.left + from * width,
+        left - stage.left + to * width,
+        stage.bottom - bottom,
+        height,
+      ].map((x) => Math.round(x * devicePixelRatio)) as [number, number, number, number];
+      const part = [x0, y, x1 - x0, h];
+      on.viewport(...(part as [number, number, number, number]));
+      on.scissor(...(part as [number, number, number, number]));
+      on.clear(on.COLOR_BUFFER_BIT | on.DEPTH_BUFFER_BIT);
+      const { view, eye } = lookedAt(looking, (x1 - x0) / h);
+      drawScene(raised(view, -lift), eye, lift);
+    }
+    on.disable(on.SCISSOR_TEST);
+  }
   return {
     set(sk) {
       let low = Infinity;
@@ -219,9 +278,10 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
         gl.bindBuffer(gl.ARRAY_BUFFER, m.normal);
         gl.bufferData(gl.ARRAY_BUFFER, m.normals, gl.DYNAMIC_DRAW);
       }
-      posed = true;
+      posed = sk;
       return low;
     },
+    looked: () => ({ yaw, pitch, far, mirrored }),
     mirrorView(on) {
       mirrored = on;
     },
@@ -231,23 +291,16 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
         number,
       ];
       if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-      gl.viewport(0, 0, w, h);
       gl.clearColor(0.12, 0.14, 0.17, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      const { view, eye } = viewing(mix(over, head, 1 - ease(0.8, 2.2, far)), w / Math.max(1, h));
-      gl.uniform3fv(uEye as WebGLUniformLocation, eye);
-      const lifted = (by: number) => {
-        const m = view.slice();
-        for (let r = 0; r < 4; r++) m[12 + r] = (m[12 + r] as number) + (view[4 + r] as number) * by;
-        gl.uniformMatrix4fv(uView as WebGLUniformLocation, false, m);
-      };
-      lifted(0);
-      gl.uniform1i(uLit as WebGLUniformLocation, 0);
-      gl.uniform3f(uColour as WebGLUniformLocation, 0.27, 0.3, 0.35);
-      gl.bindVertexArray(grid.vao);
-      gl.drawArrays(gl.LINES, 0, floor.length / 3);
+      const base = Math.round(rowOf(canvas) * devicePixelRatio);
+      gl.viewport(0, base, w, h - base);
+      const { view, eye } = viewing(mix(over, head, 1 - ease(0.8, 2.2, far)), w / Math.max(1, h - base));
+      drawScene(view, eye, lift);
       if (figure) {
+        gl.uniform1i(uLit as WebGLUniformLocation, 0);
+        gl.uniformMatrix4fv(uView as WebGLUniformLocation, false, view);
         const ends = figure.flatMap(([x, y, z]) => [x + BESIDE, y, z]);
         gl.bindVertexArray(sticks.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, sticks.at);
@@ -255,14 +308,7 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
         gl.uniform3f(uColour as WebGLUniformLocation, 0.95, 0.8, 0.35);
         gl.drawArrays(gl.LINES, 0, ends.length / 3);
       }
-      if (!posed) return;
-      lifted(lift);
-      gl.uniform1i(uLit as WebGLUniformLocation, 1);
-      for (const m of meshes) {
-        gl.uniform3fv(uColour as WebGLUniformLocation, m.colour);
-        gl.bindVertexArray(m.vao);
-        gl.drawElements(gl.TRIANGLES, m.tri.length, gl.UNSIGNED_SHORT, 0);
-      }
+      if (posed) drawCloseups(gl, posed, lift);
     },
   };
 }

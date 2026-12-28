@@ -8,7 +8,7 @@ import { checked, type Source, type Take } from './take.ts';
 
 const KEEPS = 30;
 const METRES: Record<string, number> = { m: 1, mm: 0.001, cm: 0.01 };
-interface Head {
+export interface Head {
   name: string;
   rate: number;
   unit: string;
@@ -23,7 +23,7 @@ export interface About {
   source: Source;
 }
 
-function takeOf(head: Head, data: Float32Array, marks: Marks, about: About): Take {
+export function takeOf(head: Head, data: Float32Array, marks: Marks, about: About): Take {
   const metres = METRES[head.unit.trim().toLowerCase()];
   if (!metres)
     throw new Error(`${head.name} measures in "${head.unit}", and this knows ${Object.keys(METRES).join(', ')}.`);

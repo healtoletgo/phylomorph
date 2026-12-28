@@ -4,14 +4,15 @@ import { plus, type V } from '../../../src/arising/turns.ts';
 import { elbowsOf } from '../elbow.ts';
 import { type Blendshapes, facer } from '../face.ts';
 import { type Figure, figureOfBody, figureOfFace, figureOfPoints } from '../figure.ts';
-import type { Links, Poses } from '../library.ts';
+import type { Entry, Links, Poses } from '../library.ts';
 import type { Points } from '../points.ts';
 import type { Rules } from '../route.ts';
 import type { Take } from '../take.ts';
+import { copying } from './copying.ts';
 import { filtering } from './filter.ts';
 import { type Stage, stageOn } from './gl.ts';
 import { going } from './going.ts';
-import { type Listed, showList, showPoses } from './list.ts';
+import { endLoading, type Listed, pickRandom, showList, showPoses } from './list.ts';
 import { element, get, iconOf, say, words } from './messages.ts';
 import { cameraPanel, type Live, unseen } from './panel.ts';
 import { player } from './player.ts';
@@ -35,9 +36,12 @@ function standing(body: Body, stage: Stage) {
   let lift = 0;
   let over: V = [0, 0.85, 0];
   let head: V = [0, 1.6, 0];
+  let now: Skeleton | null = null;
   return {
+    now: () => now,
     /** set the body; `raised` is how far, or null to put what is lowest on the floor */
     stand(sk: Skeleton, raised: number | null): void {
+      now = sk;
       const low = stage.set(sk);
       lift = raised ?? -low;
       const at = sk.wp[root] as V;
@@ -76,9 +80,15 @@ function controls(of: 'going' | 'player' | null): void {
   element('going').hidden = element('way').hidden = of !== 'going';
   element('player').hidden = of !== 'player';
 }
-function sayTimes({ look, pose }: { look: number; pose: number }, live: boolean): void {
-  element('times').textContent =
-    `${live ? `seeing ${look.toFixed(1)} ms · ` : ''}moving and drawing ${pose.toFixed(1)} ms`;
+/** says how long a frame takes, twice a second */
+function timing(): (spent: { look: number; pose: number }, live: boolean, now: number) => void {
+  let shown = 0;
+  return ({ look, pose }, live, now) => {
+    if (now - shown <= 500) return;
+    shown = now;
+    element('times').textContent =
+      `${live ? `seeing ${look.toFixed(1)} ms · ` : ''}moving and drawing ${pose.toFixed(1)} ms`;
+  };
 }
 /** the body as the camera sees it, what is not seen at ease; and it is said what that is */
 function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now: number) {
@@ -96,10 +106,25 @@ function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now:
     seen: grounded(seen.points, points),
   };
 }
+const takeNow = (of: { take: Listed; seconds: number; going: boolean }): object => ({
+  ...{ take: of.take.name, source: of.take.source, seconds: of.seconds, playing: of.going },
+});
+async function library() {
+  const { poses, from } = (await (await get('poses.json')).json()) as Pick<Poses, 'poses' | 'from'>;
+  const rules = (await (await get('rules.json')).json()) as Rules;
+  const links = (await (await get('links.json')).json()) as Links;
+  return { poses, from, rules, links };
+}
+async function takesNow(): Promise<Listed[]> {
+  const { takes, broken } = (await (await get('takes.json')).json()) as { takes: Listed[]; broken: string[] };
+  for (const one of broken) say(`A take is left out. ${one}`);
+  if (!takes.length) say('There are no takes yet. Run movement.ts fetch cmu, then movement.ts read cmu.', 'note');
+  return takes;
+}
 async function start(): Promise<void> {
   const body = readBody(await (await get('body.bin')).arrayBuffer());
   const stage = stageOn(element<HTMLCanvasElement>('stage'), body);
-  const { stand, draw } = standing(body, stage);
+  const { stand, draw, now: stood } = standing(body, stage);
   const faced = facer(body, (await (await get('blendshapes.json')).json()) as Blendshapes);
   const [list, search, count] = [element('list'), element<HTMLInputElement>('search'), element('count')];
   const [seek, figureBox] = [element<HTMLInputElement>('seek'), element<HTMLInputElement>('figure')];
@@ -109,20 +134,18 @@ async function start(): Promise<void> {
   /** the points beside the body: a take's own, what the camera sees, or for a pose, which has no recording of its own, the body's */
   let figure: Figure | null = null;
   const spent = { pose: 0, look: 0 };
+  let saw: Points | null = null;
 
   const pose = (to: Pose): void => {
     const sk = fk(body, to);
     stand(sk, 0);
     figure = figureOfBody(body, sk);
   };
-
   // the poses
   let kind: Exclude<Kind, 'webcam'> = 'poses';
-  // (whether the body is in a pose of the library, or on its way to one)
-  let posed = true;
-  const { poses, from } = (await (await get('poses.json')).json()) as Pick<Poses, 'poses' | 'from'>;
-  const rules = (await (await get('rules.json')).json()) as Rules;
-  const links = (await (await get('links.json')).json()) as Links;
+  // (whether the body is in a pose of the library, or on its way to one; and how many takes were asked for)
+  let [posed, picked] = [true, 0];
+  const { poses, from, rules, links } = await library();
   const trip = going(body, rules, poses, links, () => {
     playing = null;
     picked++;
@@ -144,18 +167,19 @@ async function start(): Promise<void> {
   });
 
   // the takes
-  let takes: Listed[] = [];
+  let takes: Listed[] | null = null;
   const filters = filtering(
     body,
     () => poses,
-    () => takes,
+    () => takes ?? [],
     () => listTakes(),
   );
+  const position = (one: Entry): string => filters.poses.isOf(one, 'Position');
   const listTakes = () => {
     filters.show(kind);
     if (kind === 'poses') {
       const here = posed ? trip.entry() : null;
-      count.textContent = showPoses(list, poses, search.value, filters.poses.passes, here, trip.go);
+      count.textContent = showPoses(list, poses, search.value, filters.poses.passes, position, here, trip.go);
       return;
     }
     count.textContent = showList(list, takes, search.value, filters.takes.passes, playing?.take ?? null, (t) =>
@@ -163,10 +187,7 @@ async function start(): Promise<void> {
     );
   };
   async function loadList(): Promise<void> {
-    const got = (await (await get('takes.json')).json()) as { takes: Listed[]; broken: string[] };
-    takes = got.takes;
-    for (const broken of got.broken) say(`A take is left out. ${broken}`);
-    if (!takes.length) say('There are no takes yet. Run movement.ts fetch cmu, then movement.ts read cmu.', 'note');
+    takes = await takesNow();
     listTakes();
     if (posed) sayFrom();
   }
@@ -175,7 +196,7 @@ async function start(): Promise<void> {
   };
   /** say where the pose is from; what it was made from can be played, if it is on this computer */
   function sayFrom(): void {
-    const named = (name: string): Listed | undefined => takes.find((t) => t.name === name);
+    const named = (name: string): Listed | undefined => takes?.find((t) => t.name === name);
     poseFrom(
       trip.entry(),
       from,
@@ -186,7 +207,6 @@ async function start(): Promise<void> {
       },
     );
   }
-  let picked = 0;
   async function pick(t: Listed, seconds = 0): Promise<void> {
     const mine = ++picked;
     const url = `take/${encodeURIComponent(t.source)}/${encodeURIComponent(t.file)}`;
@@ -203,6 +223,7 @@ async function start(): Promise<void> {
     listTakes();
   }
   search.oninput = listTakes;
+  element('random').onclick = () => pickRandom(list);
   element('play').onclick = () => {
     if (!playing) return;
     playing.going = !playing.going;
@@ -232,8 +253,14 @@ async function start(): Promise<void> {
   });
 
   mirroring(stage);
+  copying(body, () => {
+    const live = Boolean(cam.live());
+    const doing = live ? { webcam: element('seen').textContent } : playing ? takeNow(playing) : trip.doing();
+    return { sk: stood(), view: stage.looked(), times: spent, seen: live ? saw : null, doing };
+  });
 
-  let [before, shown] = [performance.now(), 0];
+  const sayTimes = timing();
+  let before = performance.now();
   function frame(now: number): void {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, Math.max(0, (now - before) / 1000));
@@ -257,6 +284,7 @@ async function start(): Promise<void> {
         if (seen) {
           looking = seen.taken;
           spent.look += (seen.taken - spent.look) * 0.1;
+          saw = seen.points;
           live.record?.add(seen.points, seen.face);
           const made = followed(live, seen, faced, now);
           const sk = fk(body, made.pose);
@@ -266,11 +294,8 @@ async function start(): Promise<void> {
         }
       }
       if (!playing && !cam.live()) {
-        const next = trip.after(dt);
-        if (next) {
-          pose(next);
-          worked = true;
-        }
+        pose(trip.after(dt));
+        worked = true;
       }
       draw(figureBox.checked ? figure : null);
     } catch (error) {
@@ -279,12 +304,16 @@ async function start(): Promise<void> {
       cam.stop();
     }
     if (worked) spent.pose += (performance.now() - begun - looking - spent.pose) * 0.1;
-    if (now - shown > 500) {
-      shown = now;
-      sayTimes(spent, Boolean(cam.live()));
-    }
+    sayTimes(spent, Boolean(cam.live()), now);
   }
   requestAnimationFrame(frame);
-  await loadList();
+  await loadList().catch((error: unknown) => {
+    say(`The takes could not be listed: ${words(error)}`);
+    takes = [];
+    listTakes();
+  });
 }
-start().catch((error: unknown) => say(`The page could not start: ${words(error)}`));
+start().catch((error: unknown) => {
+  endLoading(element('list'), element('count'));
+  say(`The page could not start: ${words(error)}`);
+});

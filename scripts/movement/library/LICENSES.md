@@ -12,9 +12,10 @@ We changed all of it: recordings were put on our body, and poses, rules of movem
 
 | Their terms                                     | Sources                                                                       |
 | ----------------------------------------------- | ----------------------------------------------------------------------------- |
-| CC BY 3.0 or 4.0                                | ACCAD, HOLD, Korean acted feelings, MPI, 100STYLE, UMONS-TAICHI               |
+| CC BY 3.0 or 4.0                                | ACCAD, HOLD, Korean acted feelings, MPI, 100STYLE, UMONS-TAICHI, Oslo standstill |
+| Apache License 2.0                              | BEAT                                                                          |
 | CC BY-SA 4.0                                    | Open Yoga Poses, © Steve Ryan and contributors                                |
-| CC0 or the public domain                        | Karate stances, Kyokushin, some videos, MakeHuman's pose units                |
+| CC0 or the public domain                        | Karate stances, Kyokushin, Sign Language Mocap Archive, some videos, MakeHuman's pose units                |
 | CC BY 2.0, CC BY-SA 3.0 and 4.0                 | the other videos                                                              |
 | CMU's own: free, but the data may not be resold | CMU                                                                           |
 

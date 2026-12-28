@@ -19,7 +19,7 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
     },
   },
   read: {
-    does: 'read a source’s files into takes: cmu, stances, umons, kyokushin, videos, hold, accad, mpi, korean, style',
+    does: 'read a source’s files into takes: cmu, stances, umons, kyokushin, videos, hold, accad, mpi, korean, style, beat, signs, still',
     run: readAll,
   },
   index: {
