@@ -6,6 +6,7 @@ import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { ground } from './ground.js';
 import { createHits } from './hits.js';
 import { createLight } from './light.js';
+import { message } from './messages.js';
 import { clearance, columns, rings } from './radial.js';
 import { createShadow } from './shadow.js';
 import { createStirs } from './stirs.js';
@@ -33,13 +34,29 @@ function counted(pass, drew) {
 /** the most bands that what stands in the picture is cut into: its corners are worked out again for each */
 const PART_BANDS = 8;
 
+/** ms between one asking for the graphics chip and the next */
+const ASKS = [250, 500, 1000, 2000, 4000];
+/** The graphics chip. Just after one has hung a browser starts its graphics anew and has none to give for a moment, and that is
+ * when a scene that lost it opens again: so it is asked for more than once. @param {GPU} gpu */
+async function adapterOf(gpu) {
+  for (const wait of [...ASKS, 0]) {
+    const adapter = await gpu.requestAdapter();
+    if (adapter) return adapter;
+    if (!wait) break;
+    message(`The browser has no graphics chip to give now (WebGPU adapter). Asking again in ${wait / 1000} s.`);
+    await new Promise((done) => setTimeout(done, wait));
+  }
+  throw new Error(
+    `The browser gave no graphics chip (WebGPU adapter), asked ${ASKS.length + 1} times. If this page has worked here before, quit the browser and open it again.`,
+  );
+}
+
 /** `landSpec`: the land and all that stands on it; without one the code draws the whole picture (design/live.js)
  * @param {{hits: string, values: Float32Array, format: string, gridBytes: number, blades: string,
  * light: {code: string, lengths: Uint32Array}} | null} [landSpec] */
 export async function createDraw(canvas, code, uniforms, fail = (error) => reportError(error), landSpec = null) {
   if (!navigator.gpu) throw new Error('Sky draw requires WebGPU.');
-  const adapter = await navigator.gpu.requestAdapter();
-  if (!adapter) throw new Error('Sky draw could not find a WebGPU adapter.');
+  const adapter = await adapterOf(navigator.gpu);
   const timestamp = adapter.features.has('timestamp-query');
   const device = await adapter.requestDevice({ requiredFeatures: timestamp ? ['timestamp-query'] : [] });
   const turns = buildInTurns(device);
@@ -48,9 +65,9 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
   device.addEventListener('uncapturederror', ({ error }) =>
     fail(new Error(error.message, { cause: error }), 'Rendering the scene'),
   );
-  device.lost.then(({ reason, message }) => {
+  device.lost.then(({ reason, message: why }) => {
     if (reason !== 'destroyed')
-      fail(new Error(`GPU device lost (${reason}). ${message} Reload the scene to reconnect.`), 'Rendering the scene');
+      fail(new Error(`GPU device lost (${reason}). ${why} Reload the scene to reconnect.`), 'Rendering the scene');
   });
   try {
     const renderer = await setup(device, info, canvas, code, uniforms, landSpec, fail);
