@@ -15,6 +15,10 @@ const { GPUBufferUsage, GPUTextureUsage } = /** @type {any} */ (globalThis);
 const ROOM = 7;
 /** what a piece is taken to need at the least, ms, so that never too many are asked for at once */
 const LIGHTEST = 0.5;
+/** what the work of one label is taken to need at the least, ms, without its pass */
+const SLIGHT = 0.1;
+/** how fast what a pass takes by itself is let rise again, after the least that was seen */
+const RISES = 0.02;
 /** the most bands one full picture is cut into */
 const MOST_BANDS = 32;
 /** and into how many while nobody knows what it takes */
@@ -126,7 +130,8 @@ fn beyond(way: vec3f) -> vec4f {
 /** @typedef {{of: Room, view: any, key: string}} Picture */
 /** @typedef {(view: any, width: number, height: number) => {prepare: (encoder: GPUCommandEncoder) => void,
  * paint: (pass: GPURenderPassEncoder) => void, asked: () => boolean, answer: (encoder: GPUCommandEncoder, depth: GPUTextureView) => void}} Over what is live, over a screen that shows `view` */
-/** @typedef {{label: string, each: number | null, bands: number}} Cost ms that one piece takes, once known, and how many bands it is cut into */
+/** @typedef {{label: string, each: number | null, bands: number}} Cost ms that the work of one band takes, without its pass,
+ * once known, and how many bands it is cut into */
 
 const rad = Math.PI / 180;
 /** @param {View} view @param {number} w @param {number} h */
@@ -146,8 +151,9 @@ const whereOf = ({ pan, tilt, fov, lens }) => [pan, tilt, fov, lens].join();
 const stateIn = ({ pan: _, tilt: __, fov: ___, lens: ____, poses: _____, ...state }) => JSON.stringify(state);
 
 /**
- * What each kind of piece takes, and so how many bands it is cut into. A screen's pieces are timed together: a phone may say of
- * many at once that they are done, so that one seems to take all the time and the rest none (the A14, 2026-12-28).
+ * What the work of each label takes, and so how many bands it is cut into and how many of them a piece holds. A screen's pieces
+ * are timed together: a phone may say of many at once that they are done, so that one seems to take all the time and the rest
+ * none (the A14, 2026-12-28).
  * @param {GPUDevice} device
  */
 export function createCosts(device) {
@@ -160,8 +166,10 @@ export function createCosts(device) {
   let doneAt = 0;
   /** screens whose pieces the chip still has */
   let ahead = 0;
-  /** @type {{from: number, labels: string[]}[]} */
+  /** @type {{from: number, labels: string[], passes: number}[]} */
   let ended = [];
+  /** what a pass takes however little is drawn in it, for its whole target is fetched and put back @type {number | null} */
+  let fixed = null;
   /** @param {string} label @returns {Cost} */
   function costOf(label) {
     const cost = costs.get(label) ?? { label, each: null, bands: 1 };
@@ -169,20 +177,22 @@ export function createCosts(device) {
     return cost;
   }
   const expected = (/** @type {string} */ label) => costOf(label).each ?? ROOM;
-  /** What a piece takes however little is in it, for the whole picture is fetched and put back: the least any has taken, but no
-   * more than half the room, or where none is cut fine none ever would be. */
-  const least = () => Math.min(ROOM / 2, ...[...costs.values()].flatMap(({ each }) => (each === null ? [] : [each])));
+  /** (no more than half the room, or where none is cut fine none ever would be) */
+  const base = () => Math.min(ROOM / 2, fixed ?? 0);
+  /** ms a piece is taken to need: its passes, and the work of all it holds. @param {string[]} labels @param {number} passes */
+  const taken = (labels, passes) => labels.reduce((sum, label) => sum + expected(label), passes * base());
+  /** whether a piece has room for more: one whose cost is not known takes a piece to itself.
+   * @param {string[]} labels what it holds @param {number} passes @param {string} next */
+  const fits = (labels, passes, next) => taken(labels, passes) + expected(next) <= ROOM;
   /** @param {string} label @param {number} [most] */
   function cut(label, most = MOST_BANDS) {
     const cost = costOf(label);
     if (cost.each === null) cost.bands = Math.min(FIRST_BANDS, most);
     else {
-      const base = least();
-      const all = (cost.each - base) * cost.bands;
-      const wanted = Math.min(most, Math.max(1, Math.ceil(all / (ROOM - base))));
+      const all = cost.each * cost.bands;
+      const wanted = Math.min(most, Math.max(1, Math.ceil(all / (ROOM - base()))));
       // (fewer only when it is clearly so, or they would change with every picture)
-      if (wanted > cost.bands || wanted < 0.7 * cost.bands)
-        Object.assign(cost, { bands: wanted, each: base + all / wanted });
+      if (wanted > cost.bands || wanted < 0.7 * cost.bands) Object.assign(cost, { bands: wanted, each: all / wanted });
     }
     return cost.bands;
   }
@@ -197,6 +207,7 @@ export function createCosts(device) {
     const took = now - Math.max(groups[0].from, doneAt);
     doneAt = now;
     const labels = groups.flatMap((group) => group.labels);
+    const passes = groups.reduce((sum, group) => sum + group.passes, 0);
     if (!labels.length) {
       const one = took / groups.length;
       if (!idle) {
@@ -209,22 +220,29 @@ export function createCosts(device) {
     // (each of these screens was turned as well, and that is no piece's doing)
     const turned = (idle ? turning : (screen ?? turning)) ?? 0;
     const rest = Math.max(LIGHTEST * labels.length, took - turned - (groups.length - 1) * (screen ?? turned));
-    const off = rest / labels.reduce((sum, label) => sum + expected(label), 0);
+    const work = Math.max(SLIGHT * labels.length, rest - passes * base());
+    const off = work / labels.reduce((sum, label) => sum + expected(label), 0);
     for (const label of new Set(labels)) {
       const cost = costOf(label);
       const seen = expected(label) * off;
-      cost.each = Math.max(LIGHTEST, cost.each === null ? seen : cost.each + 0.4 * (seen - cost.each));
+      cost.each = Math.max(SLIGHT, cost.each === null ? seen : cost.each + 0.4 * (seen - cost.each));
+    }
+    // (a pass can't have taken longer than an even share of all: the least such share is near what a pass takes by itself)
+    if (passes) {
+      const share = rest / passes;
+      fixed = fixed === null || share < fixed ? share : fixed + RISES * (share - fixed);
     }
   }
-  /** One screen's work has been given to the chip. @param {string[]} labels its pieces */
-  function given(labels) {
+  /** One screen's work has been given to the chip. @param {string[]} labels all its pieces hold
+   * @param {number} [passes] the passes they begin */
+  function given(labels, passes = 0) {
     const from = performance.now();
     const pieces = labels.length > 0;
     if (pieces) ahead++;
     device.queue.onSubmittedWorkDone().then(
       () => {
         if (pieces) ahead--;
-        ended.push({ from, labels });
+        ended.push({ from, labels, passes });
         setTimeout(learn);
       },
       (error) => {
@@ -234,7 +252,7 @@ export function createCosts(device) {
     );
   }
   return {
-    ...{ expected, cut, given },
+    ...{ cut, fits, taken, given },
     ahead: () => ahead,
     turning: () => turning,
     screen: () => screen,
@@ -427,8 +445,8 @@ async function createTurned(device, gpu, format, stats, over) {
 /**
  * @param {GPUDevice} device @param {GPUCanvasContext} context @param {GPUTextureFormat} format @param {any} stats
  * @param {Awaited<ReturnType<typeof import('./swayed.js').createSwayed>>} swayed
- * @param {{begin: (view: any, roomFor: (three: boolean) => Room, width: number, height: number, cut: (label: string, most?: number) => number,
- *   open: () => GPUCommandEncoder) => {steps: Generator<string>, of: Room} | null, stale: () => boolean, forget: () => void,
+ * @param {{begin: (view: any, roomFor: (three: boolean) => Room, width: number, height: number, how: import('./piece.js').Cutting,
+ *   open: () => GPUCommandEncoder) => {steps: Generator<import('./piece.js').Piece>, of: Room} | null, stale: () => boolean, forget: () => void,
  *   moves: (view: any, width: number, height: number) => GPUBindGroup,
  *   over: Over}} drawing what makes a picture: nothing, if it
  *   would be as the last one was
@@ -441,8 +459,10 @@ export async function createApart(device, context, format, stats, swayed, { begi
   /** every direction, in two halves: north, and south */
   const halves = /** @type {(Picture | null)[]} */ ([null, null]);
   let making =
-    /** @type {(Picture & {steps: Generator<string>, half: number, began: number, pieces: number}) | null} */ (null);
-  const { expected, cut, given, ahead, turning, screen: turned, dearest } = createCosts(device);
+    /** @type {(Picture & {steps: Generator<import('./piece.js').Piece>, half: number, began: number, pieces: number}) | null} */ (
+      null
+    );
+  const { cut, fits, taken, given, ahead, turning, screen: turned, dearest } = createCosts(device);
   const pace = createPace();
   const way = createWay();
   let screens = 0;
@@ -462,12 +482,16 @@ export async function createApart(device, context, format, stats, swayed, { begi
     /** @type {number} */ h,
     /** @type {number} */ half,
   ) => {
+    const named = (/** @type {string} */ label) => (half < 0 ? label : `${label}${ROUND}`);
     const begun = begin(
       of,
       (three) => room(w, h, three && half < 0),
       w,
       h,
-      (label, most) => cut(half < 0 ? label : `${label}${ROUND}`, most),
+      {
+        cut: (label, most) => cut(named(label), most),
+        fits: (held, passes, after) => fits(held.map(named), passes, named(after)),
+      },
       open,
     );
     // (nothing: it would be as the last one was)
@@ -508,9 +532,9 @@ export async function createApart(device, context, format, stats, swayed, { begi
     } else halves[half] = { of: made, view, key };
     screen.renew();
   }
-  /** As many pieces as there is room for. @returns {string[]} */
+  /** As many pieces as there is room for. @returns {{labels: string[], passes: number}} all that they hold */
   function work() {
-    const pieces = [];
+    const all = { labels: /** @type {string[]} */ ([]), passes: 0 };
     let left = ROOM;
     while (making) {
       const step = making.steps.next();
@@ -521,12 +545,14 @@ export async function createApart(device, context, format, stats, swayed, { begi
       }
       if (!submit()) continue;
       making.pieces++;
-      const name = making.half < 0 ? step.value : `${step.value}${ROUND}`;
-      pieces.push(name);
-      left -= expected(name);
+      const { labels, passes } = step.value;
+      const names = making.half < 0 ? labels : labels.map((label) => `${label}${ROUND}`);
+      all.labels.push(...names);
+      all.passes += passes;
+      left -= Math.max(LIGHTEST, taken(names, passes));
       if (left <= 0) break;
     }
-    return pieces;
+    return all;
   }
   /** @param {any} view @param {number} width @param {number} height @param {() => GPUTextureView} to @param {boolean} [wind]
    * whether the wind of this moment is asked for: else it stays as it was */
@@ -556,7 +582,7 @@ export async function createApart(device, context, format, stats, swayed, { begi
       const at = performance.now();
       const shown = turn(view, width, height, onScreen);
       const alone = shown && (turning() === null || ++screens % ALONE === 0);
-      let pieces = /** @type {string[]} */ ([]);
+      let pieces = { labels: /** @type {string[]} */ ([]), passes: 0 };
       // (what was being made for the place one has just left is let go, for what one is turning to)
       if (way.screen(at, view) && had && making && making.half < 0) {
         drop();
@@ -566,10 +592,10 @@ export async function createApart(device, context, format, stats, swayed, { begi
         if (!making) next(view, width, height);
         pieces = work();
       }
-      if (shown || pieces.length) given(pieces);
+      if (shown || pieces.labels.length) given(pieces.labels, pieces.passes);
       pace.screen(at, whereOf(view));
       // (all that waits is asked for again: the chip is busy, not done)
-      return shown || pieces.length > 0 || making !== null;
+      return shown || pieces.labels.length > 0 || making !== null;
     },
     /** whether there is still something to make for this view @param {any} view */
     due: (view) =>

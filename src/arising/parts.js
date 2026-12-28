@@ -76,13 +76,17 @@ export async function createParts(device, format, stats) {
     for (let at = 0; at < height; at += high)
       parts.push({ top: at, rows: Math.min(high, height - at), depth: deep(), grown: deep(), final: deep() });
     held = { width, height, high, land: colour(), grass: colour(), leaves: colour(), parts };
+    const rows = new Float32Array(PARTS + 1);
+    rows.set(parts.map((part) => part.top));
+    device.queue.writeBuffer(rowsAt, 0, rows);
     return held;
   }
-  /** Says where the part being drawn begins, to the land and its depth, and to the layers. */
-  function begins(rows, light) {
-    device.queue.writeBuffer(top, 0, new Float32Array([0, rows]));
-    light.top(rows);
-  }
+  /** where each part begins, and after the last the top again */
+  const rowsAt = gpu.buffer({
+    label: "Arising parts' rows",
+    size: 4 * (PARTS + 1),
+    usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+  });
   /** Lays one of the parts' depths into the whole picture's. @param {GPUCommandEncoder} encoder @param {Parts} of
    * @param {'depth' | 'grown' | 'final'} which @param {GPUTexture} to */
   function layDepth(encoder, of, which, to) {
@@ -101,34 +105,40 @@ export async function createParts(device, format, stats) {
     }
     pass.end();
   }
-  /** A kept picture, part by part and then put together; each step is a piece. `draw` draws one part, into `of`'s colours.
+  /** A kept picture, part by part and then put together, step by step (piece.js). `draw` draws one part, into `of`'s colours.
    * @param {Parts} of @param {import('./swayed.js').Kept} kept @param {{open: () => GPUCommandEncoder, light: any,
-   *   depthFor: (name: string, width: number, height: number) => GPUTexture}} how
-   * @param {(part: Part) => Generator<string>} draw */
-  function* make(of, kept, { open, light, depthFor }, draw) {
+   *   depthFor: (name: string, width: number, height: number) => GPUTexture, step: import('./piece.js').Step}} how
+   * @param {(part: Part) => Generator<import('./piece.js').Piece>} draw */
+  function* make(of, kept, { open, light, depthFor, step }, draw) {
     const { width, height } = of;
+    /** says it in the commands themselves, in their turn: a piece may end one part and begin the next */
+    const turns = (/** @type {number} */ i) => {
+      const encoder = open();
+      encoder.copyBufferToBuffer(rowsAt, 4 * i, top, 4, 4);
+      light.topFrom(encoder, rowsAt, 4 * i);
+    };
     try {
-      for (const one of of.parts) {
-        begins(one.top, light);
+      for (const [at, one] of of.parts.entries()) {
+        turns(at);
         yield* draw(one);
-        for (const [i, from] of [of.land, of.grass, of.leaves].entries()) {
-          const into = { texture: kept.textures[i], origin: [0, one.top] };
-          open().copyTextureToTexture({ texture: from }, into, [width, one.rows]);
-        }
-        yield 'a part, put in its place';
+        yield* step('a part, put in its place', () => {
+          for (const [i, from] of [of.land, of.grass, of.leaves].entries()) {
+            const into = { texture: kept.textures[i], origin: [0, one.top] };
+            open().copyTextureToTexture({ texture: from }, into, [width, one.rows]);
+          }
+        });
       }
+      turns(of.parts.length);
     } finally {
       // (also of a picture let go half way: all else is drawn from the top)
-      begins(0, light);
+      device.queue.writeBuffer(top, 4, new Float32Array([0]));
+      light.top(0);
     }
     const [depth, grown] = [depthFor('picture', width, height), depthFor('mask', width, height)];
-    layDepth(open(), of, 'depth', depth);
-    yield "the parts' depth";
-    layDepth(open(), of, 'grown', grown);
-    yield "the parts' depth with grass";
-    kept.stands(open(), light.context.group, depth, grown);
-    yield 'what the wind moves';
-    layDepth(open(), of, 'final', kept.depth);
+    yield* step("the parts' depth", () => layDepth(open(), of, 'depth', depth), 1);
+    yield* step("the parts' depth with grass", () => layDepth(open(), of, 'grown', grown), 1);
+    yield* step('what the wind moves', () => kept.stands(open(), light.context.group, depth, grown));
+    yield* step("the parts' depth, whole", () => layDepth(open(), of, 'final', kept.depth), 1);
   }
   return {
     top,
@@ -137,6 +147,7 @@ export async function createParts(device, format, stats) {
     destroy() {
       free();
       gpu.free(top);
+      gpu.free(rowsAt);
     },
   };
 }
