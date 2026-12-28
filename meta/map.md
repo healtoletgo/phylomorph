@@ -11,7 +11,7 @@ own copy, `src/language/`. Line numbers have drifted; search for the name.
 first scenes at `/arising-first/`. Nothing builds them, and the scripts that did are in git there. Their sources are read by nothing
 that is published; take a copy of what is useful.
 
-Bedrock's unfinished grass shader is on the branch `bedrock-grass-wip`; its smoke test is `npm run smoke -- --only bedrock`.
+Bedrock's unfinished grass shader is on the branch `bedrock-grass-wip`.
 Landfall was written again from scratch in December 2026 (`meta/design/landfall-next.md`). The first one is in
 `archive/landfall-v1/`, and `/landfall/next/` redirects.
 

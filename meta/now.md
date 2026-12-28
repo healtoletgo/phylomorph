@@ -51,10 +51,10 @@ None.
 
 - A failed `npm run build` leaves the site without `host.js`: run `npm run arising`, then build, before a picture.
 - **Don't wake Codex** (Shawn, 2026-12-25). `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
-- `npm run smoke` for all pages needs `-- --budget 25000`.
+- No check opens an older demo (Shawn, 28 December); `land.html` can hang the graphics chip.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
 - A change to what all programs share (`light.wgsl`, group 0) makes Safari build every one anew.
-- If a `gpuEvent` report newer than 2026-12-28-075304 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung again.
+- If a `gpuEvent` report newer than 2026-12-28-081824 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung again.
   Tell Shawn.
 - The meadow's `damping` and `lean` in the estuary are dreamed patches; not drawn yet.
 

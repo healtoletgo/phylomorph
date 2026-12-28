@@ -1,8 +1,8 @@
-// The full check: Arising's tests and lints, the language's tests, and the smoke of every page with a longer budget
-// than the quick gate's. It never blocks a publish; it runs every step even after a failure, writes its result to
-// .check-status (gitignored) and prints it, so that .githooks/pre-push can warn loudly when the last full check failed
-// or is old. Exit 1 if any step failed.
-// The older demos are frozen builds: the smoke opens each, and nothing else tests them.
+// The full check: Arising's tests and lints, the language's tests, and the smoke of every built page with a longer
+// budget than the quick gate's. It never blocks a publish; it runs every step even after a failure, writes its result
+// to .check-status (gitignored) and prints it, so that .githooks/pre-push can warn loudly when the last full check
+// failed or is old. Exit 1 if any step failed.
+// The older demos are frozen, and nothing tests them (Shawn, 2026-12-28).
 //   npm run check
 import { writeFileSync } from 'node:fs';
 import { report, runSteps, type Step, secs } from './steps.ts';

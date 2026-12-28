@@ -20,7 +20,6 @@ docs/srv.pid
 spikes/
 .claude/worktrees/
 .check-status
-.smoke-state
 
 # written by npm run build (design/site.ts), never committed: the site gets them from the Pages workflow's build.
 # Every other page under docs/phylomorph is a frozen demo: its last working build, committed. Their source maps stay out.

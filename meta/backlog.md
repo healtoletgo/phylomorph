@@ -268,4 +268,3 @@ meta/design/world-that-answers.md. New words, kinds or actions go to Orin before
 - [ ] **A plain description of the world now:** what is in view, what was touched, the hour, the light, the weather. S.
 - [ ] **Touch what is not a written part:** a stone, the water, the sky. M.
 - [ ] **A near foreground:** flowers and other things within arm's reach. L.
-- **The check, now and then: land.html loses its GPU.** "Metal command buffer execution failed", then a lost WebGL context, in the full check only, three times by 2026-12-24; the next run passes. The cause is not known: it happens while eight pages load beside the heavy worlds.

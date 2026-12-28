@@ -95,8 +95,8 @@ them leads at a time. `npm run lead` says who, and how much of each one's usage 
   goes through Orin before it is built.
 - **Port the original's drawing code, never approximate it.** Judge a look in every style, by day and by night. Never call
   one beautiful.
-- **Every historic demo keeps running.** One whose source no longer builds it is frozen as its last working build, with the
-  commit named at the top of its `index.html`. A new demo is added to `DEMOS` in `design/home.ts`.
+- **The older demos stay on the site, frozen, and no test or check opens them** (Shawn, 2026-12-28). Each is its last
+  working build, with the commit named at the top of its `index.html`. A new demo is added to `DEMOS` in `design/home.ts`.
 - **Carry an improvement to every study that uses the same thing.** All skies share `crates/arising/src/day.rs`.
 - **Never `git reset --hard`,** and never discard uncommitted work. Catch up with
   `git fetch && git rebase --autostash origin/main`.

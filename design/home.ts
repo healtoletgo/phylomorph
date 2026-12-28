@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { essay } from './intro.ts';
 import { searchTheDesign, shell } from './shore.ts';
 
-// newest first; every one of these must open and run
+// newest first; the older ones are frozen, and no check opens them
 type Demo = [href: string, img: string, name: string, line: string];
 type Row = [group: string, when: string, demos: Demo[]];
 const DEMOS: Row[] = [

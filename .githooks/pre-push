@@ -1,5 +1,5 @@
 #!/bin/sh
-# Refuse a push whose quick gate fails (npm run quick: a HARD 10 s: types, lint, shaders, build, tests, the browser smoke of every page).
+# Refuse a push whose quick gate fails (npm run quick: a HARD 10 s: types, lint, shaders, build, tests, the browser smoke of Arising).
 # Then, never blocking, say loudly if the last full check (npm run check) failed or is old: its result is in .check-status.
 log=$(mktemp -t quick) || exit 1
 if ! npm run --silent quick >"$log" 2>&1; then tail -60 "$log"; echo "pre-push: quick failed; log: $log"; exit 1; fi
