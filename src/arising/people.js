@@ -187,7 +187,7 @@ async function pipelinesOf({ device, code, layout, formats, depth, shade, stats 
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  */
 export async function createPeople(context, { things: { people, bodies: bin }, bodies }) {
-  const { device, group, shade, stats, pictureValues } = context;
+  const { device, shade, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, INDEX, UNIFORM, COPY_DST } = GPUBufferUsage;
   const programs = programsIn(people.flatMap(({ skin, clothes }) => [skin, clothes]));
@@ -249,6 +249,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
   };
   return {
     name: 'people',
+    live: true,
     /** @param {GPUCommandEncoder} encoder */
     prepare(encoder) {
       const outside = outsideOf();
@@ -291,7 +292,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       const pipeline = drawn.get(format);
       if (!pipeline) throw new Error(`People: nothing draws them in ${format}. Name it in the formats.`);
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, group);
+      pass.setBindGroup(0, context.group);
       shown.forEach(({ bound }, i) => {
         if (bodies.hidden(i) || outside(...boxOf(i))) return;
         pass.setBindGroup(2, bound);

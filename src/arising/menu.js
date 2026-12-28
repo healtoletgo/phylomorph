@@ -424,7 +424,7 @@ function axesAt(east, north) {
  *   foot is from the Eye, its height, its number among them all and what moves its limbs
  */
 async function createLeaves(context, scene, { x, z, touched, growth, stands }) {
-  const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
+  const { device, code, layout, formats, depth, stats, pictureValues } = context;
   const still = () => scene.still() || scene.wind.held !== null;
   const gpu = allocator(device, stats);
   const [east, north] = [x, -z];
@@ -551,10 +551,11 @@ async function createLeaves(context, scene, { x, z, touched, growth, stands }) {
 
   return {
     name: 'menu',
+    live: true,
     prepare,
     solid(pass, format) {
       if (hidden) return;
-      pass.setBindGroup(0, group);
+      pass.setBindGroup(0, context.group);
       pass.setBindGroup(1, bound);
       pass.setIndexBuffer(indexBuffer, 'uint16');
       drawPart(pass, format, 'stem', stemCount);

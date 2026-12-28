@@ -427,7 +427,7 @@ export async function createBecoming(
   context,
   { things: { people, rocks, words, plants }, layer, bodies, still, picture, fail },
 ) {
-  const { device, group, pictureValues } = context;
+  const { device, pictureValues } = context;
   const { gpu, drops, uniform, bound, pipelines } = await dropPipelines(context);
   const bending = await createBending(context, layer, rocks);
   const thing = thingsOf(people);
@@ -512,6 +512,7 @@ export async function createBecoming(
   }
   return {
     name: 'becoming',
+    live: true,
     /** what one takes when it begins (processes.js) */
     ...{ needs: ['drops'], uses: ['view'] },
     prepare() {
@@ -521,7 +522,7 @@ export async function createBecoming(
     },
     blended(pass, format) {
       if (!now?.drops || now.bends || (share <= 0 && !now.grows)) return;
-      pass.setBindGroup(0, group);
+      pass.setBindGroup(0, context.group);
       pass.setBindGroup(1, bound);
       pass.setPipeline(pipelines.get(format));
       pass.setVertexBuffer(0, drops);

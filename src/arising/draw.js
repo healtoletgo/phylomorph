@@ -86,6 +86,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   /** the stirs and the values of the light once more, as they are this moment: what moves a kept picture while another is made */
   let stirsNow = null;
   let lightNow = null;
+  /** and as the screen has them, where one looks now: for the layers that are live */
+  let lightSeen = null;
   /** What stands on the land (light.js, Layer), in the order it was added. */
   const layers = [];
   /** the picture's depth, and the mask's (depth.js) */
@@ -187,7 +189,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     if (landSpec) {
       const now = { hits: () => retained[0], solids: () => solidDepth };
       light = createLight(device, landSpec.light, hits.grid, shadow, cover, stirs, now, formats, stats);
-      lightNow = light.valued(stirsNow.entries);
+      [lightNow, lightSeen] = [light.valued(stirsNow.entries), light.valued(stirsNow.entries)];
     }
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
@@ -222,7 +224,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
    * The picture, step by step. All at once (`encode`) the steps are one piece of work; apart (turning.js) each is its own, given to
    * the chip by itself, and what covers the whole picture is cut into as many bands as `cut` says for its name.
    * @param {{open: () => GPUCommandEncoder, writes?: any, cut?: ((label: string, most?: number) => number) | null,
-   *   placed?: ((way: number[]) => number[] | null) | null, kept?: import('./swayed.js').Kept | null}} how `kept`: the
+   *   placed?: ((way: number[]) => number[] | null) | null, kept?: import('./swayed.js').Kept | null, all?: boolean}} how `all`: false leaves out what is live. `kept`: the
    *   picture is laid in three, for the wind to move, and not on `view`
    */
   function* drawing(
@@ -231,7 +233,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     targetFormat,
     width,
     height,
-    { open, writes, cut = null, placed = null, kept = null },
+    { open, writes, cut = null, placed = null, kept = null, all = true },
   ) {
     const bands = (label, most) => {
       const many = cut?.(label, most) ?? 1;
@@ -263,7 +265,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
         if (!found) hits.forget();
       }
     }
-    const standing = [...drawn];
+    const standing = all ? [...drawn] : drawn.filter((layer) => !layer.live);
     // the whole picture may be drawn another way: then it is drawn aside first (look.js)
     const look = standing.find((layer) => layer.under);
     const aside = look?.under?.(width, height, targetFormat) ?? null;
@@ -282,7 +284,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     /** what is drawn on now: one picture, or of the three first the land, the sky and what is hard */
     let to = kept ? kept.land : (aside ?? view);
     // (what is blended may read how far what is solid is: then it has a pass of its own, with the depth kept)
-    const reads = !!reach?.wanted() || standing.some((layer) => layer.reads?.());
+    const reads = (all && !!reach?.wanted()) || standing.some((layer) => layer.reads?.());
     /** `on`: a pass that goes on with the last one's picture and depth */
     const begin = (opens, closes, held, on = false) => {
       pass = open().beginRenderPass({
@@ -340,8 +342,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
           yield* part(`${label} of ${many} corners`, held, paint, PART_BANDS);
         }
     }
-    function* solids(held, all) {
-      for (const layer of all)
+    function* solids(held, those) {
+      for (const layer of those)
         if (layer.solid) yield* part(`${layer.name}, solid`, held, () => layer.solid(pass, targetFormat), PART_BANDS);
     }
     let last = depth;
@@ -352,7 +354,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       if (!kept) yield* grass(depth);
       yield* solids(depth, kept ? standing.filter((layer) => !layer.sways) : standing);
       pass.end();
-      last = depthFor('mask', width, height);
+      last = kept?.depth ?? depthFor('mask', width, height);
       const held = depth.createView();
       for (const [from, rows] of bands('the land and the sky')) {
         begin(false, !reads && !kept, last, from > 0);
@@ -399,7 +401,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       pass.end();
       solidDepth = (kept ? last : depth).createView();
       last = solidDepth;
-      reach?.encode(open(), solidDepth, width, height, placed);
+      if (all) reach?.encode(open(), solidDepth, width, height, placed);
       begin(false, true, solidDepth);
       onAll(last, () => {
         for (const layer of standing) layer.onSolids?.(pass, targetFormat);
@@ -450,6 +452,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     for (const layer of layers) layer.setLand?.(made);
     return made;
   }
+  /** whether what is live is drawn at every screen, over what is kept */
+  const lively = () => !drawn.some((layer) => layer.wanted?.());
   let bladesOn = true;
   /** what turns a finished picture while the next is made, once the chip is found too slow (turning.js) */
   let apart = /** @type {Awaited<ReturnType<typeof createApart>> | null} */ (null);
@@ -463,7 +467,12 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   function same(values, width, height) {
     const resized = width !== lastWidth || height !== lastHeight;
     const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
-    return !resized && !hitsChanged && !reach?.wanted() && values.every((value, index) => value === last[index]);
+    return (
+      !resized &&
+      !hitsChanged &&
+      !(reach?.wanted() && !(apart && lively())) &&
+      values.every((value, index) => value === last[index])
+    );
   }
   function drew(values, width, height) {
     last.set(values);
@@ -483,14 +492,23 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
    * what stands with leaves. */
   async function makeApart({ prepare, moveOn, placed, plants }) {
     const swayed = await createSwayed(light.context, format, plants);
+    // (a look is drawn over the whole picture, which then is one)
+    const whole = () => drawn.some((layer) => layer.under && layer.wanted?.());
     apart = await createApart(device, context, format, stats, swayed, {
-      begin(view, into, width, height, cut, open) {
+      begin(view, roomFor, width, height, cut, open) {
         const values = prepare(view, width, height);
         if (same(values, width, height)) return null;
+        // (as this view has it, now that it is prepared)
+        const all = !lively();
+        const into = roomFor(!whole());
+        into.live = !all;
         drew(values, width, height);
         const seen = (way) => placed(view, way, width, height);
         const kept = into.stands ? into : null;
-        return drawing(values, into.land, format, width, height, { open, cut, placed: seen, kept });
+        return {
+          of: into,
+          steps: drawing(values, into.land, format, width, height, { open, cut, placed: seen, kept, all }),
+        };
       },
       /** the wind of this moment, where `view` looks @param {any} view */
       moves(view, width, height) {
@@ -499,9 +517,24 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
         stirsNow.set(all, at, touches);
         return lightNow.group;
       },
-      // (a look is drawn over the whole picture, which then is one)
-      whole: () => drawn.some((layer) => layer.under && layer.wanted?.()),
-      stale: () => lastWidth === 0 || !!reach?.wanted(),
+      /** What is live, over a screen that shows `view` from what is kept. @param {any} view */
+      over(view, width, height) {
+        lightSeen.write(moveOn(view, width, height).light);
+        const live = drawn.filter((layer) => layer.live);
+        const using = (doing) => light.using(lightSeen, () => live.forEach(doing));
+        return {
+          prepare: (encoder) => using((layer) => layer.prepare?.(encoder)),
+          paint(pass) {
+            using((layer) => layer.solid?.(pass, format));
+            using((layer) => layer.blended?.(pass, format));
+          },
+          /** whether it is asked how far something is: of all that shows, what is live with it */
+          asked: () => !!reach?.wanted(),
+          answer: (encoder, depth) =>
+            reach?.encode(encoder, depth, width, height, (way) => placed(view, way, width, height)),
+        };
+      },
+      stale: () => lastWidth === 0 || (!!reach?.wanted() && !lively()),
       // (the picture begun last was never finished)
       forget() {
         lastWidth = 0;

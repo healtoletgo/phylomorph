@@ -245,10 +245,8 @@ function createOne({ device, gpu, own, pictureValues, still }) {
 }
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
-export async function createBreathing(
-  { device, code, layout, group, formats, depth, stats, pictureValues },
-  { still, wind },
-) {
+export async function createBreathing(context, { still, wind }) {
+  const { device, code, layout, formats, depth, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising circle', code + BREATHING);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
@@ -280,6 +278,7 @@ export async function createBreathing(
 
   return {
     name: 'circle',
+    live: true,
     /** what one takes when it begins (processes.js) */
     ...{ needs: ['breath'], uses: ['view'], rings: true },
     moving: () => all.some((one) => one.moves()),
@@ -294,7 +293,7 @@ export async function createBreathing(
     blended(pass, format) {
       if (!all.some((one) => one.going())) return;
       pass.setPipeline(pipelines.get(format));
-      pass.setBindGroup(0, group);
+      pass.setBindGroup(0, context.group);
       for (const one of all) one.draw(pass);
     },
     destroy() {

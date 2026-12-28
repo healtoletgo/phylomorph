@@ -240,7 +240,7 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }, bodi
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
  */
 export async function createWithin(context, { things: { people }, bodies, load, state, still, fail, layer }) {
-  const { device, group, stats, pictureValues } = context;
+  const { device, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const { own, pipelines } = await pipelinesOf(context, bodies);
   const { UNIFORM, VERTEX: CORNERS, INDEX, COPY_DST } = GPUBufferUsage;
@@ -304,7 +304,7 @@ export async function createWithin(context, { things: { people }, bodies, load, 
     const camera = pictureValues();
     const outside = camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
     pass.setPipeline(pipelines[kind].get(format));
-    pass.setBindGroup(0, group);
+    pass.setBindGroup(0, context.group);
     for (const one of shown) {
       if (
         bodies.hidden(one.who) ||
@@ -318,6 +318,7 @@ export async function createWithin(context, { things: { people }, bodies, load, 
   }
   return {
     name: 'within',
+    live: true,
     /** whether any of it is on its way in or out, or still loading */
     moving: () =>
       loading ||

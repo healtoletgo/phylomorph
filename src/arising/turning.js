@@ -3,6 +3,7 @@
 // can be turned exactly to where one looks: that is done at the screen's own rate, while the next is made behind it in pieces
 // (draw.js, drawing). Where a turn outruns the finished picture, a coarse one of every direction shows
 // (meta/history/2026-12-28-android-baseline.md).
+import { FORMAT } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { boundedTilt, focal, lenses, maxField, zoom } from './lens.js';
 import { EVERY } from './swayed.js';
@@ -45,6 +46,9 @@ struct Both { now: Look, had: Look, how: vec4f } // how.x: 1, both are one view;
 @group(0) @binding(5) var grass: texture_2d<f32>;
 @group(0) @binding(6) var leaves: texture_2d<f32>;
 @group(0) @binding(7) var push: texture_2d<f32>;
+@group(0) @binding(8) var far: texture_depth_2d;
+/** with how far what shows is (light.wgsl, clipOf), for what is drawn over it: 1, the farthest, where nobody knows */
+struct Turned { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
 const PI = 3.14159265;
 @vertex fn whole(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
@@ -98,23 +102,29 @@ fn shownAt(at: vec2f) -> vec4f {
   let over = textureSampleLevel(leaves, smoothly, t, 0.0);
   return vec4f((land.rgb * blades.a + blades.rgb) * over.a + over.rgb, 1.0);
 }
-@fragment fn turn_fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
-  if both.how.x == 1.0 { return shownAt(p.xy / both.had.frame.xy); }
-  let way = wayOf(both.now, p.xy);
-  let at = placeOf(both.had, way);
-  if at.z == 1.0 { return shownAt(at.xy / both.had.frame.xy); }
+fn beyond(way: vec3f) -> vec4f {
   if both.how.y == 0.0 { return textureSampleLevel(had, smoothly, vec2f(0.5, clamp(0.5 - way.y, 0.0, 1.0)), 0.0); }
   let round = atan2(way.x, way.z);
   let up = 0.5 - asin(clamp(way.y, -1.0, 1.0)) / PI;
   if abs(round) <= 0.5 * PI { return textureSampleLevel(ahead, smoothly, vec2f(round / PI + 0.5, up), 0.0); }
   let back = round - PI * sign(round);
   return textureSampleLevel(behind, smoothly, vec2f(back / PI + 0.5, up), 0.0);
+}
+@fragment fn turn_fs(@builtin(position) p: vec4f) -> Turned {
+  let way = wayOf(both.now, p.xy);
+  let at = select(placeOf(both.had, way), vec3f(p.xy, 1.0), both.how.x == 1.0);
+  if at.z == 0.0 { return Turned(beyond(way), 1.0); }
+  let depth = textureLoad(far, min(vec2i(at.xy), vec2i(both.had.frame.xy) - 1), 0);
+  return Turned(shownAt(at.xy / both.had.frame.xy), select(1.0, depth, both.how.z == 1.0));
 }`;
 
 /** @typedef {{pan: number, tilt: number, fov: number, lens: string}} View */
 /** One picture, or one kept in three (swayed.js, Kept).
- * @typedef {{land: GPUTextureView, all: GPUTexture[]} | import('./swayed.js').Kept} Room */
+ * `live`: what is live was left out of it, to be drawn over it.
+ * @typedef {({land: GPUTextureView, all: GPUTexture[]} | import('./swayed.js').Kept) & {live?: boolean}} Room */
 /** @typedef {{of: Room, view: any, key: string}} Picture */
+/** @typedef {(view: any, width: number, height: number) => {prepare: (encoder: GPUCommandEncoder) => void,
+ * paint: (pass: GPURenderPassEncoder) => void, asked: () => boolean, answer: (encoder: GPUCommandEncoder, depth: GPUTextureView) => void}} Over what is live, over a screen that shows `view` */
 /** @typedef {{label: string, each: number | null, bands: number}} Cost ms that one piece takes, once known, and how many bands it is cut into */
 
 const rad = Math.PI / 180;
@@ -291,14 +301,14 @@ function createWay() {
 const sizeOf = (/** @type {Room} */ { all: [land] }) => /** @type {GPUTexture} */ (land);
 const inThree = (/** @type {Room} */ one) => ('stands' in one ? one : null);
 /** What the turning pass reads, in the order of its bindings. @param {GPUDevice} device @param {GPUBindGroupLayout} layout
- * @param {GPUBuffer} uniform */
-function binder(device, layout, uniform) {
+ * @param {GPUBuffer} uniform @param {GPUTextureView} none the depth of a picture that has none */
+function binder(device, layout, uniform, none) {
   const smoothly = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
   return (/** @type {Room} */ of, /** @type {(Picture | null)[]} */ halves) => {
     const [{ land }, kept] = [of, inThree(of)];
     const others = halves.map((one) => one?.of.land ?? land);
     const three = kept ? [kept.grass, kept.leaves, kept.push] : [land, land, land];
-    const resources = [{ buffer: uniform }, land, ...others, smoothly, ...three];
+    const resources = [{ buffer: uniform }, land, ...others, smoothly, ...three, kept?.depth.createView() ?? none];
     return device.createBindGroup({ layout, entries: resources.map((resource, binding) => ({ binding, resource })) });
   };
 }
@@ -331,35 +341,92 @@ function createRooms(gpu, format, swayed) {
   };
 }
 
-/**
- * @param {GPUDevice} device @param {GPUCanvasContext} context @param {GPUTextureFormat} format @param {any} stats
- * @param {Awaited<ReturnType<typeof import('./swayed.js').createSwayed>>} swayed
- * @param {{begin: (view: any, to: Room, width: number, height: number, cut: (label: string, most?: number) => number,
- *   open: () => GPUCommandEncoder) => Generator<string> | null, stale: () => boolean, forget: () => void,
- *   moves: (view: any, width: number, height: number) => GPUBindGroup, whole: () => boolean}} drawing what makes a picture: nothing, if it
- *   would be as the last one was
- */
-export async function createApart(device, context, format, stats, swayed, { begin, stale, forget, moves, whole }) {
-  const gpu = allocator(device, stats);
+/** Puts on the screen what is kept, turned to where one looks, and over it what is live. @param {GPUDevice} device
+ * @param {ReturnType<typeof allocator>} gpu @param {GPUTextureFormat} format @param {any} stats @param {Over} over */
+async function createTurned(device, gpu, format, stats, over) {
   const module = await compileWGSL(device, 'Arising turning', TURN);
   const pipeline = await device.createRenderPipelineAsync({
     label: 'Arising turning',
     layout: 'auto',
     vertex: { module, entryPoint: 'whole' },
     fragment: { module, entryPoint: 'turn_fs', targets: [{ format }] },
+    depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
   });
   stats.pipelineBuilds++;
   const values = new Float32Array(44);
   const { UNIFORM, COPY_DST } = GPUBufferUsage;
   const uniform = gpu.buffer({ label: 'Arising turning', size: values.byteLength, usage: UNIFORM | COPY_DST });
-  const boundTo = binder(device, pipeline.getBindGroupLayout(0), uniform);
+  const { RENDER_ATTACHMENT, TEXTURE_BINDING } = GPUTextureUsage;
+  const deep = (/** @type {string} */ what, /** @type {number} */ width, /** @type {number} */ height) =>
+    gpu.texture({
+      ...{ label: `Arising depth, ${what}`, size: [width, height], format: FORMAT },
+      usage: RENDER_ATTACHMENT | TEXTURE_BINDING,
+    });
+  /** how far what the screen shows is */
+  let depth = deep('screen', 1, 1);
+  const boundTo = binder(device, pipeline.getBindGroupLayout(0), uniform, deep('none', 1, 1).createView());
+  let bound = /** @type {GPUBindGroup | null} */ (null);
+  return {
+    /** other pictures are kept now */
+    renew() {
+      bound = null;
+    },
+    /** @param {GPUCommandEncoder} encoder @param {{had: Picture, halves: (Picture | null)[], view: any, width: number, height: number, to: GPUTextureView}} what */
+    draw(encoder, { had, halves, view, width, height, to }) {
+      const { of } = had;
+      const [{ width: wide, height: high }, kept] = [sizeOf(of), inThree(of)];
+      const all = halves.every(Boolean);
+      const same = whereOf(view) === whereOf(had.view) && wide === width && high === height;
+      values.set([...lookOf(view, width, height), ...lookOf(had.view, wide, high)]);
+      values.set([Number(same), Number(all), Number(!!kept), 0], 40);
+      device.queue.writeBuffer(uniform, 0, values);
+      bound ??= boundTo(of, halves);
+      if (depth.width !== width || depth.height !== height) {
+        gpu.free(depth);
+        depth = deep('screen', width, height);
+      }
+      const live = of.live ? over(view, width, height) : null;
+      live?.prepare(encoder);
+      const asked = live?.asked();
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: to, loadOp: 'clear', storeOp: 'store' }],
+        depthStencilAttachment: {
+          ...{ view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear' },
+          depthStoreOp: asked ? 'store' : 'discard',
+        },
+      });
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, bound);
+      pass.draw(3);
+      live?.paint(pass);
+      pass.end();
+      if (asked) live?.answer(encoder, depth.createView());
+    },
+    destroy() {
+      gpu.free(uniform);
+      gpu.free(depth);
+    },
+  };
+}
+
+/**
+ * @param {GPUDevice} device @param {GPUCanvasContext} context @param {GPUTextureFormat} format @param {any} stats
+ * @param {Awaited<ReturnType<typeof import('./swayed.js').createSwayed>>} swayed
+ * @param {{begin: (view: any, roomFor: (three: boolean) => Room, width: number, height: number, cut: (label: string, most?: number) => number,
+ *   open: () => GPUCommandEncoder) => {steps: Generator<string>, of: Room} | null, stale: () => boolean, forget: () => void,
+ *   moves: (view: any, width: number, height: number) => GPUBindGroup,
+ *   over: Over}} drawing what makes a picture: nothing, if it
+ *   would be as the last one was
+ */
+export async function createApart(device, context, format, stats, swayed, { begin, stale, forget, moves, over }) {
+  const gpu = allocator(device, stats);
+  const screen = await createTurned(device, gpu, format, stats, over);
   const { room, spare, free } = createRooms(gpu, format, swayed);
   let had = /** @type {Picture | null} */ (null);
   /** every direction, in two halves: north, and south */
   const halves = /** @type {(Picture | null)[]} */ ([null, null]);
   let making =
     /** @type {(Picture & {steps: Generator<string>, half: number, began: number, pieces: number}) | null} */ (null);
-  let bound = /** @type {GPUBindGroup | null} */ (null);
   const { expected, cut, given, ahead, turning, dearest } = createCosts(device);
   const pace = createPace();
   const way = createWay();
@@ -380,10 +447,16 @@ export async function createApart(device, context, format, stats, swayed, { begi
     /** @type {number} */ h,
     /** @type {number} */ half,
   ) => {
-    const into = room(w, h, half < 0 && !whole());
-    const steps = begin(of, into, w, h, (label, most) => cut(half < 0 ? label : `${label}${ROUND}`, most), open);
-    if (steps) making = { of: into, view: of, key: stateIn(of), steps, half, began: performance.now(), pieces: 0 };
-    else spare.push(into);
+    const begun = begin(
+      of,
+      (three) => room(w, h, three && half < 0),
+      w,
+      h,
+      (label, most) => cut(half < 0 ? label : `${label}${ROUND}`, most),
+      open,
+    );
+    // (nothing: it would be as the last one was)
+    if (begun) making = { ...begun, view: of, key: stateIn(of), half, began: performance.now(), pieces: 0 };
   };
   /** @param {any} view @param {number} width @param {number} height */
   function next(view, width, height) {
@@ -418,7 +491,7 @@ export async function createApart(device, context, format, stats, swayed, { begi
       last = { ms: performance.now() - began, pieces };
       stats.picturesApart = (stats.picturesApart ?? 0) + 1;
     } else halves[half] = { of: made, view, key };
-    bound = null;
+    screen.renew();
   }
   /** As many pieces as there is room for. @returns {string[]} */
   function work() {
@@ -443,25 +516,13 @@ export async function createApart(device, context, format, stats, swayed, { begi
   /** @param {any} view @param {number} width @param {number} height @param {() => GPUTextureView} to */
   function turn(view, width, height, to) {
     if (!had) return false;
-    const { of } = had;
-    const [{ width: wide, height: high }, kept] = [sizeOf(of), inThree(of)];
-    const all = halves.every(Boolean);
-    const same = whereOf(view) === whereOf(had.view) && wide === width && high === height;
-    values.set([...lookOf(view, width, height), ...lookOf(had.view, wide, high)]);
-    values.set([Number(same), Number(all), Number(!!kept), 0], 40);
-    device.queue.writeBuffer(uniform, 0, values);
+    const kept = inThree(had.of);
     if (kept) {
       const { pan, tilt, fov, lens } = had.view;
+      const { width: wide, height: high } = sizeOf(had.of);
       swayed.push(open(), kept, moves({ ...view, pan, tilt, fov, lens }, wide, high));
     }
-    bound ??= boundTo(of, halves);
-    const pass = open().beginRenderPass({
-      colorAttachments: [{ view: to(), loadOp: 'clear', storeOp: 'store' }],
-    });
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(0, bound);
-    pass.draw(3);
-    pass.end();
+    screen.draw(open(), { had, halves, view, width, height, to: to() });
     return submit();
   }
   /** lets all go that is kept */
@@ -470,7 +531,7 @@ export async function createApart(device, context, format, stats, swayed, { begi
     for (const one of [...spare.splice(0), had?.of, ...halves.map((half) => half?.of)]) if (one) free(one);
     had = null;
     halves.fill(null);
-    bound = null;
+    screen.renew();
   }
   const onScreen = () => context.getCurrentTexture().createView();
   return {
@@ -524,7 +585,7 @@ export async function createApart(device, context, format, stats, swayed, { begi
     destroy() {
       empty();
       swayed.destroy();
-      gpu.free(uniform);
+      screen.destroy();
     },
   };
 }

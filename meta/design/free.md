@@ -31,7 +31,8 @@ that is painted there, or else its coarser parent. This takes the place of the f
 | Wind in grass and trees | the push of each place (built) |
 | Water, standing waves, whirlpools, a touch | small painted animations of its tilt, laid at a place and added; a touch plays once. Never simulated |
 | Clouds and their shade, stars, moon, aurora | live, behind and on the land |
-| People, their shade and reflection | live, only near them |
+| People, what is within them, the breathing circle, menus, what falls or hangs in the air | live, by the kept depth (built) |
+| A person's shade and reflection | live, only near them |
 | A selection, a stone's breath, halos, mist | live light over the patches, by their depth |
 | A tree's shade | stands still, as now |
 | Forms that open or become others | live; only the patches they leave are painted again |
@@ -43,13 +44,15 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
 ## Order
 
 1. **Wind on the turned picture** (built, 28 December): 0.26 ms a screen on the Mac, turned.
-2. **One combined test in the benchmark:** turning over patches with depth, sway, one person, water and light. Pass: under 8 ms on the A14, and beside today's picture nobody finds it softer.
-3. **Patches,** with levels and depth.
-4. **What moves by itself,** in the table's order.
-5. **Relighting,** and then patches are the only way.
-6. **Compile more,** beside the rest. The programs are what the opening waits for: on the A14 the plants were laid after 15.9 s and their programs built after 17.3 (measured). First those the
+2. **People and all else that moves by itself and costs little, live** over the kept world, at every screen (built, 28 December): 0.38 ms a screen on the Mac with the wind.
+   Not while mist lies over them: then they come with the picture, as before.
+3. **One combined test in the benchmark:** turning over patches with depth, sway, one person, water and light. Pass: under 8 ms on the A14, and beside today's picture nobody finds it softer.
+4. **Patches,** with levels and depth.
+5. **What else moves by itself:** water and touches, clouds, a person's shade, mist.
+6. **Relighting,** and then patches are the only way.
+7. **Compile more,** beside the rest. The programs are what the opening waits for: on the A14 the plants were laid after 15.9 s and their programs built after 17.3 (measured). First those the
    opening needs, then the others. Ready-made plants are no gain: hidden ones are left out already, and those that show are 55 MB.
-7. **Saving patches on the phone** for the next visit (Shawn agreed), once painting them is what one waits for.
+8. **Saving patches on the phone** for the next visit (Shawn agreed), once painting them is what one waits for.
 
 The aim is 90 a second, since the A14's screen has 90 and 60 doesn't fit evenly in it. Both are reported.
 

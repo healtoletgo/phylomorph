@@ -112,7 +112,8 @@ struct Speck {
 
 /** What drifts over the meadow, as a layer of the picture.
  * @param {import('./light.js').LayerContext} context @returns {Promise<import('./light.js').Layer>} */
-export async function createAirborne({ device, code, layout, group, formats, depth, stats, pictureValues }) {
+export async function createAirborne(context) {
+  const { device, code, layout, formats, depth, stats, pictureValues } = context;
   const { seed } = estuary.meadow;
   const module = await compileWGSL(device, 'Arising seeds and fireflies', code + NOISE + DRAW);
   const own = device.createBindGroupLayout({
@@ -141,11 +142,12 @@ export async function createAirborne({ device, code, layout, group, formats, dep
   const numbered = device.createBindGroup({ layout: own, entries: [{ binding: 0, resource: { buffer: number } }] });
   return {
     name: 'airborne',
+    live: true,
     blended(pass, format) {
       const [east, up] = pictureValues().subarray(20, 22); // the sun's way (light.wgsl sunWay)
       if (seedsAt(up) <= 0 && firefliesAt(east, up) <= 0) return;
       pass.setPipeline(pipelines.get(format));
-      pass.setBindGroup(0, group);
+      pass.setBindGroup(0, context.group);
       pass.setBindGroup(1, numbered);
       pass.draw(4, COUNT);
     },

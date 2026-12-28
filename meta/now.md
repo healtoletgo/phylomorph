@@ -6,7 +6,7 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Its step 1 is live, untried there: the wind on the turned picture (`swayed.js`, `turning.js`). **Next:** steps 2 and 3, patches. A cut found: every layer that draws nothing still makes a pass of its own when drawn in pieces (`draw.js`, `part`). He wants **just the benchmark**, no other steps.
+**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Its steps 1 and 2 are live, untried there: the wind on the turned picture, and people, menus and the breathing circle drawn over it at every screen (`live` in `light.js`; `swayed.js`, `turning.js`). **Next:** steps 3 and 4, patches. Known: a live person would show through soft leaves nearer than they are (none in this scene); their shade follows once a picture. A cut found: every layer that draws nothing still makes a pass of its own when drawn in pieces (`draw.js`, `part`). He wants **just the benchmark**, no other steps.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 

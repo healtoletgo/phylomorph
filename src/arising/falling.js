@@ -130,7 +130,7 @@ fn about() -> vec3f {
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createFalling(context, { things: { plants, looks }, state, still }) {
   const { seed } = estuary.meadow;
-  const { device, code, layout, group, formats, depth, stats, pictureValues } = context;
+  const { device, code, layout, formats, depth, stats, pictureValues } = context;
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising falling', code + NOISE + FALLING);
   // (Landfall's z is to the south)
@@ -180,6 +180,7 @@ export async function createFalling(context, { things: { plants, looks }, state,
   let [snow, leaves] = [0, 0];
   return {
     name: 'falling',
+    live: true,
     /** whether anything falls now */
     moving: () => !still() && (snow > 0 || leaves > 0),
     prepare() {
@@ -216,7 +217,7 @@ export async function createFalling(context, { things: { plants, looks }, state,
     },
     blended(pass, format) {
       if (snow <= 0 && leaves <= 0) return;
-      pass.setBindGroup(0, group);
+      pass.setBindGroup(0, context.group);
       pass.setBindGroup(1, bound);
       if (leaves > 0) {
         pass.setPipeline(pipelines.leaf.get(format));

@@ -14,13 +14,16 @@ import { RING_NUMBERS } from './ring.js';
  * `reads` says whether it reads the depth of what is solid in this picture, which costs a pass of its own; `onSolids` is
  * then drawn over what is solid, before anything is blended.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
+ * `wanted` says that it now lies over all that stands there: while it does nothing is live, for that would not be under it.
+ * `live` says that it moves by itself and costs little: where the world is kept (turning.js) it is drawn over it at every screen.
+ * Such a layer asks its context for `group` whenever it draws: it is the screen's own then.
  * `sways` says that what is solid of it goes with the wind, apart from the land.
  * `lights` says that what it blends is light on whatever is there, and so on each picture of a world kept in several.
  * `moving` says whether it changes by itself now, so that a view without any land needs pictures; none: it does not.
  * `setLand` is given the land (ground.js), the same one for every layer, each time it changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
- *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void, everywhere?: boolean, lights?: boolean, sways?: boolean,
+ *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void, everywhere?: boolean, lights?: boolean, sways?: boolean, live?: boolean,
  *   reads?: () => boolean, onSolids?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   wanted?: () => boolean, under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
@@ -101,36 +104,36 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, stir
         ...stirring,
       ],
     });
+    let held = new Float32Array(lengths[0]);
     const write = (/** @type {Float32Array} */ values) => {
+      held = values.slice(0, lengths[0]);
       let at = 0;
       for (const [i, n] of lengths.entries()) {
         device.queue.writeBuffer(buffers[i], 0, values, at, n);
         at += n;
       }
     };
-    return { group, write, buffers };
+    return { group, write, buffers, held: () => held };
   };
-  const { group, write, buffers } = valued(stirs.entries);
+  const own = valued(stirs.entries);
+  /** whose values what is drawn now reads */
+  let force = own;
   const lattice = createLattice(gpu, device);
   const { UNIFORM, COPY_DST } = GPUBufferUsage;
   const ring = gpu.buffer({ label: 'Arising ring', size: 4 * RING_NUMBERS, usage: UNIFORM | COPY_DST });
-  let held = new Float32Array(lengths[0]);
-
-  function set(values) {
-    write(values);
-    held = values.slice(0, lengths[0]);
-  }
   /** @type {LayerContext} */
   const context = {
     device,
     code,
     layout,
-    group,
+    get group() {
+      return force.group;
+    },
     formats,
     depth: DEPTH,
     shade: shadow.context,
     stats,
-    pictureValues: () => held,
+    pictureValues: () => force.held(),
     hits,
     solids,
     ring,
@@ -138,10 +141,20 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, stir
   };
   return {
     context,
-    set,
+    set: own.write,
     valued,
+    /** Does something with other values in force than the picture's own. @param {ReturnType<typeof valued>} one @param {() => void} doing */
+    using(one, doing) {
+      const before = force;
+      force = one;
+      try {
+        doing();
+      } finally {
+        force = before;
+      }
+    },
     destroy() {
-      for (const made of [...buffers, ring, lattice.texture]) gpu.free(made);
+      for (const made of [...own.buffers, ring, lattice.texture]) gpu.free(made);
     },
   };
 }

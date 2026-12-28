@@ -175,7 +175,7 @@ fn along(p: vec2i, way: vec2i) -> vec4f {
 @fragment fn across_fs(@builtin(position) p: vec4f) -> @location(0) vec4f { return along(vec2i(p.xy), vec2i(1, 0)); }
 @fragment fn down_fs(@builtin(position) p: vec4f) -> @location(0) vec4f { return along(vec2i(p.xy), vec2i(0, 1)); }`;
 
-/** @typedef {{land: GPUTextureView, grass: GPUTextureView, leaves: GPUTextureView, push: GPUTextureView, all: GPUTexture[],
+/** @typedef {{land: GPUTextureView, grass: GPUTextureView, leaves: GPUTextureView, push: GPUTextureView, depth: GPUTexture, all: GPUTexture[],
  *   pushed: GPUBindGroup | null, stands: (encoder: GPUCommandEncoder, group: GPUBindGroup, without: GPUTexture, grown: GPUTexture) => void,
  *   maps: Record<'grasses' | 'trees' | 'drawn' | 'first' | 'half', GPUTextureView>, smoothed: GPUBindGroup[], table: GPUBuffer | null}} Kept */
 /**
@@ -270,11 +270,14 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
         return one.createView();
       };
       const [land, grass, leaves] = [0, 1, 2].map(() => made(format, [width, height], 'Arising kept'));
+      // (how far all that is solid in it is, for what is drawn over it at every screen)
+      const depth = gpu.texture({ label: 'Arising kept depth', size: [width, height], format: FORMAT, usage });
+      all.push(depth);
       const [grasses, trees] = [made('rgba32float', size), made('rgba32float', size)];
       const nearest = made(FORMAT, size);
       const [drawn, first, half, push] = [0, 1, 2, 3].map(() => made('rgba16float', size));
       return {
-        ...{ land, grass, leaves, push, all, pushed: null, table: null },
+        ...{ land, grass, leaves, push, depth, all, pushed: null, table: null },
         maps: { grasses, trees, drawn, first, half },
         smoothed: [first, half].map((one) => bind(smoothLayout, [one, grasses, trees])),
         /** What stands where, and how the wind holds it as it is drawn: once the grass is drawn and before the trees are.
