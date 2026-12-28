@@ -8,13 +8,25 @@ const LATE = 120;
 const BEAT = 50;
 /** one by one they would take twice as long, and a phone has a core for the page beside two */
 const FEWEST = 2;
+/** how many of the slowest the report names */
+const NAMED = 12;
 
 /** Makes a device build its programs so. @param {GPUDevice} device @param {number} [cores] */
 export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4) {
   let room = Math.max(FEWEST, Math.floor(cores / 2));
   let most = Math.max(FEWEST, cores - 2);
-  /** for the report: the most at once, how often the page's turn came late, and the longest wait with what was being built */
-  const turns = { most, late: 0, longest: 0, during: '' };
+  /** each program built: ms from the page's start to its turn, and ms it then took @type {{label: string, at: number, ms: number}[]} */
+  const all = [];
+  /** for the report: the most at once, how often the page's turn came late, the longest wait with what was being built, and the
+   * programs that took longest */
+  const turns = {
+    ...{ most, late: 0, longest: 0, during: '' },
+    slowest() {
+      const slow = all.toSorted((a, b) => b.ms - a.ms).slice(0, NAMED);
+      const told = slow.map(({ label, at, ms }) => `${label} ${Math.round(ms)} (from ${(at / 1000).toFixed(1)} s)`);
+      return `${all.length} programs. The slowest, in ms: ${told.join(' · ')}`;
+    },
+  };
   let building = 0;
   /** what has been built since the page's last beat, or still is: after a long wait most of it has ended @type {Set<string>} */
   const lately = new Set();
@@ -85,9 +97,11 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
     const label = String(/** @type {any} */ (descriptor)?.label || 'a program with no name');
     now.push(label);
     lately.add(label);
+    const at = performance.now();
     try {
       return await build.call(device, descriptor);
     } finally {
+      all.push({ label, at, ms: performance.now() - at });
       now.splice(now.indexOf(label), 1);
       ended();
     }
