@@ -62,3 +62,13 @@ or with `?eye&apart`; the page's messages say so. The benchmark still draws whol
 - **Checked on the Mac, 1000 × 800, the clock held:** at rest the same, pixel for pixel, as a whole picture, in bands too (a chip slowed by a timer). Turned by 3° it differs
   by 7.4 of 255 on average, from the fine grain of grass; tried a pixel to each side it differs more, so it isn't displaced. Selecting finds the same forms.
 - **Not checked:** the A14 itself. On the Mac the slowness was only a late signal, never slow drawing.
+
+### The first report from the A14 with it (build `7454decb`)
+
+It switched on after five pictures of 278 ms or more. A picture then took 0.35 s in 49 pieces, and the screen got 23 a second at rest. The land went in 2 pieces of
+79 ms, where 7 was the aim. The phone says of several pieces at once that they are done, so the first seemed to take all the time and the rest none; the least of
+the last few was taken as the cost, and the bands were joined again. Now a screen's pieces are timed together and averaged, a piece nobody has
+timed starts in 16 bands, and the chip gets two screens' worth ahead at the most. On a made-up chip that answers so, the land goes in 32 and stays there.
+
+The view was not turned after the switch, so that report says nothing of how turning feels. The next will: “while turning, … screens”.
+Whole pictures, blades on: 474 to 507 ms. Listing the blades took 14 to 37 ms on the processor; that is one piece, and will be felt.

@@ -7,8 +7,8 @@
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
 Step 1 of [the plan](history/2026-12-28-android-baseline.md) is live, agreed by Shawn: where five pictures in a row take over 60 ms, `turning.js` turns the finished
-one at the screen's rate and makes the next in pieces behind it. `?eye&apart` forces it. **Not known:** whether the pieces are small enough on the A14. **Waiting
-for Shawn:** try it there, and send Copy report (“TURNED APART FROM DRAWING”). **Next, step 2:** faster drawing: ground kept, mist in one go, blades listed with less work.
+one at the screen's rate and makes the next in pieces behind it. `?eye&apart` forces it. His first report (`7454decb`): it switched on, but the land went in 2 pieces of 79 ms (timing fixed since). **Waiting
+for Shawn:** turn about there, then Copy report: “while turning” says how smooth. **Next, step 2:** faster drawing: ground kept, mist in one go, blades listed with less work.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
@@ -41,8 +41,7 @@ The person: stop there unless asked. **Paused:** new features, the standing loop
 
 ## Not checked
 
-The sliders with a real trackpad or finger; the view slider at a phone's width, and coming to rest on the Sun or the Moon. Nothing of the 27th has
-been on an iPhone.
+The sliders with a real trackpad or finger; the view slider at a phone's width, and coming to rest on the Sun or the Moon. The 27th on an iPhone.
 
 ## Settled
 
@@ -61,7 +60,7 @@ None.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
 - A change to what all programs share (`light.wgsl`, group 0) makes Safari build every one anew.
 - If a `gpuEvent` report newer than 2026-12-24-084343 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung again.
-  Stop browser work and tell Shawn.
+  Stop and tell Shawn.
 - The meadow's `damping` and `lean` in the estuary are Shawn's dreamed patches. Arising doesn't draw them yet.
 
 ## Lessons to file

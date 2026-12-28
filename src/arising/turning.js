@@ -15,6 +15,12 @@ const ROOM = 7;
 const LIGHTEST = 0.5;
 /** the most bands one full picture is cut into */
 const MOST_BANDS = 32;
+/** and into how many while nobody knows what it takes */
+const FIRST_BANDS = 16;
+/** screens' worth of pieces the chip is given ahead: with more, turning would wait for them */
+const AHEAD = 2;
+/** every so many screens one only turns, to time that */
+const ALONE = 90;
 /** pixels across a half of every direction: 180° of it */
 const HALF = 1024;
 const HALVES = [0, 180];
@@ -82,7 +88,7 @@ fn placeOf(look: Look, way: vec3f) -> vec3f {
 
 /** @typedef {{pan: number, tilt: number, fov: number, lens: string}} View */
 /** @typedef {{texture: GPUTexture, view: any, key: string}} Picture */
-/** @typedef {{label: string, ms: number[], bands: number}} Cost what a piece takes: the last few times, and how many bands it is cut into */
+/** @typedef {{label: string, each: number | null, bands: number}} Cost ms that one piece takes, once known, and how many bands it is cut into */
 
 const rad = Math.PI / 180;
 /** @param {View} view @param {number} w @param {number} h */
@@ -101,54 +107,120 @@ const whereOf = ({ pan, tilt, fov, lens }) => [pan, tilt, fov, lens].join();
 /** @param {any} view the rest, less what goes on by itself */
 const stateIn = ({ pan: _, tilt: __, fov: ___, lens: ____, poses: _____, ...state }) => JSON.stringify(state);
 
-/** What each kind of piece takes, and so how many bands it is cut into. @param {GPUDevice} device */
+/**
+ * What each kind of piece takes, and so how many bands it is cut into. A screen's pieces are timed together: a phone may say of
+ * many at once that they are done, so that one seems to take all the time and the rest none (the A14, 2026-12-28).
+ * @param {GPUDevice} device
+ */
 function createCosts(device) {
   /** @type {Map<string, Cost>} */
   const costs = new Map();
+  /** what turning the finished picture takes, with the time the word needs to come @type {number | null} */
+  let turning = null;
   let doneAt = 0;
+  /** screens whose pieces the chip still has */
+  let ahead = 0;
+  /** @type {{from: number, labels: string[]}[]} */
+  let ended = [];
   /** @param {string} label @returns {Cost} */
   function costOf(label) {
-    const cost = costs.get(label) ?? { label, ms: [], bands: 1 };
+    const cost = costs.get(label) ?? { label, each: null, bands: 1 };
     costs.set(label, cost);
     return cost;
   }
-  // (the least of the last few: the word that work is done comes late, and never early)
-  const told = (/** @type {Cost} */ { ms }) => Math.min(...ms);
-  /** how late that word is at the least: what the lightest piece of all seems to take */
-  const late = () => Math.min(...[...costs.values()].filter(({ ms }) => ms.length).map(told));
-  const least = (/** @type {Cost} */ cost) => (cost.ms.length ? Math.max(LIGHTEST, told(cost) - late()) : ROOM);
+  const expected = (/** @type {string} */ label) => costOf(label).each ?? ROOM;
   /** @param {string} label */
   function cut(label) {
     const cost = costOf(label);
-    const wanted = Math.min(MOST_BANDS, Math.max(1, Math.ceil((least(cost) * cost.bands) / ROOM)));
-    if (wanted !== cost.bands) Object.assign(cost, { ms: [], bands: wanted });
+    if (cost.each === null) cost.bands = FIRST_BANDS;
+    else {
+      const all = cost.each * cost.bands;
+      const wanted = Math.min(MOST_BANDS, Math.max(1, Math.ceil(all / ROOM)));
+      // (fewer only when it is clearly so, or they would change with every picture)
+      if (wanted > cost.bands || wanted < 0.7 * cost.bands) Object.assign(cost, { bands: wanted, each: all / wanted });
+    }
     return cost.bands;
   }
-  /** @param {string} label */
-  function timed(label) {
+  /** Learns from all that is said to be done at once. */
+  function learn() {
+    if (!ended.length) return;
+    const groups = ended;
+    ended = [];
+    const now = performance.now();
+    // (while the chip was still busy with what came before, the word's own delay is not in this)
+    const idle = groups[0].from >= doneAt;
+    const took = now - Math.max(groups[0].from, doneAt);
+    doneAt = now;
+    const labels = groups.flatMap((group) => group.labels);
+    if (!labels.length) {
+      if (!idle) return;
+      const one = took / groups.length;
+      turning = turning === null ? one : turning + 0.3 * (one - turning);
+      return;
+    }
+    const rest = Math.max(LIGHTEST * labels.length, took - (idle ? (turning ?? 0) : 0));
+    const off = rest / labels.reduce((sum, label) => sum + expected(label), 0);
+    for (const label of new Set(labels)) {
+      const cost = costOf(label);
+      const seen = expected(label) * off;
+      cost.each = Math.max(LIGHTEST, cost.each === null ? seen : cost.each + 0.4 * (seen - cost.each));
+    }
+  }
+  /** One screen's work has been given to the chip. @param {string[]} labels its pieces */
+  function given(labels) {
     const from = performance.now();
+    const pieces = labels.length > 0;
+    if (pieces) ahead++;
     device.queue.onSubmittedWorkDone().then(
       () => {
-        const now = performance.now();
-        const cost = costOf(label);
-        cost.ms.push(now - Math.max(from, doneAt));
-        if (cost.ms.length > 4) cost.ms.shift();
-        doneAt = now;
+        if (pieces) ahead--;
+        ended.push({ from, labels });
+        setTimeout(learn);
       },
-      (error) => reportError(new Error(`Timing a piece of the picture (${label}) failed.`, { cause: error })),
+      (error) => {
+        if (pieces) ahead--;
+        reportError(new Error(`Timing pieces of the picture (${labels.join(', ')}) failed.`, { cause: error }));
+      },
     );
   }
   return {
-    least: (/** @type {string} */ label) => least(costOf(label)),
-    ...{ late, cut, timed },
+    ...{ expected, cut, given },
+    ahead: () => ahead,
+    turning: () => turning,
     /** for the report: those that take the longest in all */
     dearest: () =>
       [...costs.values()]
-        .filter(({ ms }) => ms.length)
-        .toSorted((a, b) => least(b) * b.bands - least(a) * a.bands)
-        .slice(0, 14)
-        .map((one) => `${one.label} ${least(one).toFixed(1)} ms${one.bands > 1 ? ` × ${one.bands}` : ''}`)
+        .flatMap(({ label, each, bands }) => (each === null ? [] : [{ label, each, bands }]))
+        .toSorted((a, b) => b.each * b.bands - a.each * a.bands)
+        .slice(0, 20)
+        .map(({ label, each, bands }) => `${label} ${each.toFixed(1)} ms${bands > 1 ? ` × ${bands}` : ''}`)
         .join(' · '),
+  };
+}
+
+/** How the screen keeps up while one turns or zooms: for the report. */
+function createPace() {
+  /** ms between two screens, and what the page itself did in them, of the last few hundred @type {{gap: number, busy: number}[]} */
+  const turns = [];
+  let before = { at: 0, where: '' };
+  return {
+    /** @param {number} at when this screen was begun @param {string} where */
+    screen(at, where) {
+      // (the first of a turn has waited for the finger)
+      const gap = at - before.at;
+      const turned = where !== before.where;
+      before = { at, where };
+      if (!turned || gap > 1500) return;
+      turns.push({ gap, busy: performance.now() - at });
+      if (turns.length > 400) turns.shift();
+    },
+    told() {
+      if (turns.length < 10) return 'not turned enough to say how smoothly';
+      const gaps = turns.map(({ gap }) => gap).toSorted((a, b) => a - b);
+      const at = (/** @type {number} */ part) => gaps[Math.floor(part * (gaps.length - 1))].toFixed(0);
+      const busiest = Math.max(...turns.map(({ busy }) => busy)).toFixed(0);
+      return `while turning, ${gaps.length} screens: median ${at(0.5)} ms apart, one in ten over ${at(0.9)}, the longest ${at(1)}; the page's own work at most ${busiest} ms`;
+    },
   };
 }
 
@@ -185,7 +257,9 @@ export async function createApart(device, context, format, stats, { begin, stale
   let making =
     /** @type {(Picture & {steps: Generator<string>, half: number, began: number, pieces: number}) | null} */ (null);
   let bound = /** @type {GPUBindGroup | null} */ (null);
-  const { least, late, cut, timed, dearest } = createCosts(device);
+  const { expected, cut, given, ahead, turning, dearest } = createCosts(device);
+  const pace = createPace();
+  let screens = 0;
   let last = { ms: 0, pieces: 0 };
   let steady = '';
 
@@ -248,22 +322,25 @@ export async function createApart(device, context, format, stats, { begin, stale
     } else halves[half] = { texture: made, view, key };
     bound = null;
   }
-  /** as many pieces as there is room for */
+  /** As many pieces as there is room for. @returns {string[]} */
   function work() {
+    const pieces = [];
     let left = ROOM;
     while (making) {
       const step = making.steps.next();
       if (step.done) {
         submit();
-        return finish();
+        finish();
+        break;
       }
       if (!submit()) continue;
       making.pieces++;
       const name = making.half < 0 ? step.value : `${step.value}${ROUND}`;
-      timed(name);
-      left -= least(name);
-      if (left <= 0) return;
+      pieces.push(name);
+      left -= expected(name);
+      if (left <= 0) break;
     }
+    return pieces;
   }
   /** @param {any} view @param {number} width @param {number} height */
   function turn(view, width, height) {
@@ -295,11 +372,18 @@ export async function createApart(device, context, format, stats, { begin, stale
   return {
     /** One picture for the screen, and some of the next. @param {any} view @param {number} width @param {number} height */
     draw(view, width, height) {
+      const at = performance.now();
       const shown = turn(view, width, height);
-      if (!making) next(view, width, height);
-      const works = making !== null;
-      work();
-      return shown || works;
+      const alone = shown && (turning() === null || ++screens % ALONE === 0);
+      let pieces = /** @type {string[]} */ ([]);
+      if (!alone && ahead() < AHEAD) {
+        if (!making) next(view, width, height);
+        pieces = work();
+      }
+      if (shown || pieces.length) given(pieces);
+      pace.screen(at, whereOf(view));
+      // (all that waits is asked for again: the chip is busy, not done)
+      return shown || pieces.length > 0 || making !== null;
     },
     /** whether there is still something to make for this view @param {any} view */
     due: (view) =>
@@ -312,7 +396,7 @@ export async function createApart(device, context, format, stats, { begin, stale
     /** the picture being made, where one looks in it, and its size; for what is asked of a pixel */
     seen: () => making && { view: making.view, width: making.texture.width, height: making.texture.height },
     report() {
-      return `${stats.picturesApart ?? 0} pictures, the last in ${(last.ms / 1000).toFixed(2)} s and ${last.pieces} pieces · word comes ${late().toFixed(1)} ms late · ${dearest()}`;
+      return `${stats.picturesApart ?? 0} pictures, the last in ${(last.ms / 1000).toFixed(2)} s and ${last.pieces} pieces · ${pace.told()} · turning ${turning()?.toFixed(1) ?? '?'} ms · ${dearest()}`;
     },
     destroy() {
       drop();
