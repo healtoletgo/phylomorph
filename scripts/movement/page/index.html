@@ -14,13 +14,21 @@
         <button id="poses" type="button" aria-pressed="true">Poses</button>
         <button id="takes" type="button" aria-pressed="false">Takes</button>
       </div>
-      <input id="search" type="search" placeholder="Search" aria-label="Search the poses or takes">
+      <div id="seeking">
+        <input id="search" type="search" placeholder="Search" aria-label="Search the poses or takes">
+        <button id="filter" type="button" aria-expanded="false" aria-controls="filters">Filter</button>
+      </div>
+      <div id="filters" hidden></div>
       <div id="count"></div>
       <ul id="list"></ul>
     </aside>
     <main>
       <canvas id="stage" aria-label="The body. Drag to look around it, scroll to come nearer."></canvas>
       <div id="times"></div>
+      <div id="viewing">
+        <label><input id="figure" type="checkbox"> Show the figure</label>
+        <label><input id="mirror" type="checkbox"> Mirror view</label>
+      </div>
       <ul id="messages" role="status"></ul>
       <div id="going" hidden>
         <button id="other" type="button">Other side</button>
@@ -32,18 +40,17 @@
         <button id="play" type="button">Pause</button>
         <input id="seek" type="range" min="0" step="any" aria-label="Time">
         <span id="clock"></span>
-        <label><input id="figure" type="checkbox"> Show the source’s figure</label>
-        <div id="about"></div>
       </div>
+      <section id="about" aria-label="Where this comes from"></section>
     </main>
     <section>
       <button id="webcam" type="button">Webcam</button>
       <p>
         Your camera is read on this computer. The video is never saved or sent anywhere. A recording keeps only where
-        the points of your body were.
+        the points of your body and fingers were, and what your face did.
       </p>
       <div id="camera" hidden>
-        <div class="picture">
+        <div id="picture">
           <video id="video" muted playsinline></video>
           <canvas id="marks"></canvas>
         </div>

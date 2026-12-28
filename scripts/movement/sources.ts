@@ -300,4 +300,29 @@ export const DATABASES = {
       ].map((one) => archive(...(one as Parameters<typeof archive>))),
     ],
   },
+  webcam: {
+    title: 'What the webcam needs besides: the models that see hands and faces, and how our rig’s face moves',
+    page: 'https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker, https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker and https://github.com/makehumancommunity/makehuman',
+    licence: 'The models: Apache License 2.0. The face’s pose units: CC0.',
+    credit:
+      'MediaPipe Hand Landmarker and Face Landmarker, Google. Face pose units: Data Collection AB, Joel Palmius, Jonas Hauquier.',
+    shares: 'freely',
+    holds: 'No movement: two models, and 59 things a face does, as turns of the bones that our body has.',
+    files: [
+      {
+        name: 'hand_landmarker.task',
+        url: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+        bytes: 7819105,
+      },
+      {
+        name: 'face_landmarker.task',
+        url: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+        bytes: 3758596,
+      },
+      ...['bvh', 'json'].map((kind) => ({
+        name: `face-poseunits.${kind}`,
+        url: `https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/poseunits/face-poseunits.${kind}`,
+      })),
+    ],
+  },
 } satisfies Record<string, Database>;

@@ -61,7 +61,10 @@ them all and picks none.
 ## Commands
 
 `node scripts/movement/movement.ts fetch | read | retarget | index | show`. `show` opens the page: the library, the body going
-to any pose in it, and the webcam.
+to any pose in it, and the webcam: the body, its fingers and its face, with what is not seen at ease.
+
+Every pose and take says where it is from, in the page and in its file: the recordings, their pages, licences and credits. A
+recording of the webcam has its time instead, and is private.
 
 ## What says it works
 

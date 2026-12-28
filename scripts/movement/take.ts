@@ -1,5 +1,6 @@
 // A take: one recording of a body, whatever it came from (meta/design/movement-library.md).
 import { dot, frameTo, less, type Q, turned, turnTo, undo, unit, type V } from '../../src/arising/turns.ts';
+import { BLENDSHAPES } from './face.ts';
 import { POINTS, type Point, type Points, SIDES } from './points.ts';
 
 export interface Source {
@@ -10,6 +11,8 @@ export interface Source {
   credit: string;
   /** of the file that was read */
   sha256: string;
+  /** when it was recorded, where that is known: ISO 8601, in universal time */
+  recorded?: string;
 }
 export interface Take {
   format: 'take 1';
@@ -28,8 +31,12 @@ export interface Take {
   times: number[];
   /** for each time, each point's x, y, z in metres, y up, or null where it was not seen */
   frames: (readonly [number, number, number] | null)[][];
+  /** the face, where it was read: ARKit's names for what a face does, and for each time how far each is done, 0 to 1, or null
+   * where no face was seen */
+  face?: { blendshapes: string[]; frames: (number[] | null)[] };
 }
 
+const UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 /** Refuse a take that is not whole: every reader's result goes through here before anything uses it. */
 export function checked(take: Take): Take {
   const wrong = (what: string): never => {
@@ -38,6 +45,9 @@ export function checked(take: Take): Take {
   if (take.format !== 'take 1') wrong(`its format is ${JSON.stringify(take.format)}, and this reads "take 1"`);
   for (const key of ['url', 'licence', 'credit', 'sha256'] as const)
     if (!take.source[key]) wrong(`its source has no ${key}`);
+  const { recorded } = take.source;
+  if (recorded !== undefined && !(UTC.test(recorded) && Number.isFinite(Date.parse(recorded))))
+    wrong(`it was recorded at ${JSON.stringify(recorded)}, and a time is written like 2026-12-28T07:20:00Z`);
   if (take.sizes !== 'measured' && take.sizes !== 'estimated')
     wrong('its sizes are neither "measured" nor "estimated"');
   for (const point of take.points) if (!POINTS.includes(point)) wrong(`"${point}" is no point of a body`);
@@ -55,6 +65,21 @@ export function checked(take: Take): Take {
       if (at && !(at.length === 3 && at.every(Number.isFinite)))
         wrong(`frame ${i} has no true place for ${take.points[k]}`);
   });
+  if (take.face) {
+    const { blendshapes, frames } = take.face;
+    if (!Array.isArray(blendshapes) || !Array.isArray(frames)) wrong('its face has no blendshapes or no frames');
+    for (const name of blendshapes) if (!BLENDSHAPES.includes(name)) wrong(`"${name}" is no blendshape`);
+    if (new Set(blendshapes).size !== blendshapes.length) wrong('its face names a blendshape twice');
+    if (frames.length !== take.times.length)
+      wrong(`its face has ${frames.length} frames for ${take.times.length} times`);
+    frames.forEach((frame, i) => {
+      if (frame === null) return;
+      if (!Array.isArray(frame) || frame.length !== blendshapes.length)
+        wrong(`its face's frame ${i} is not ${blendshapes.length} numbers`);
+      if (!frame.every((x) => Number.isFinite(x) && x >= 0 && x <= 1))
+        wrong(`its face's frame ${i} has a number that is not from 0 to 1`);
+    });
+  }
   return take;
 }
 export function pointsAt(take: Take, frame: number): Points {

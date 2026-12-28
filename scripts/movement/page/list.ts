@@ -14,11 +14,12 @@ export function showList(
   list: HTMLElement,
   takes: readonly Listed[],
   search: string,
+  passes: (take: Listed) => boolean,
   chosen: Listed | null,
   pick: (take: Listed) => void,
 ): string {
   const sought = search.trim().toLowerCase().split(/\s+/);
-  const found = takes.filter((t) => sought.every((w) => `${t.name} ${t.says}`.toLowerCase().includes(w)));
+  const found = takes.filter((t) => passes(t) && sought.every((w) => `${t.name} ${t.says}`.toLowerCase().includes(w)));
   let source = '';
   list.replaceChildren(
     ...found.flatMap((t) => {
@@ -44,13 +45,14 @@ export function showPoses(
   list: HTMLElement,
   poses: readonly Entry[],
   search: string,
+  passes: (pose: Entry) => boolean,
   chosen: Entry | null,
   pick: (pose: Entry) => void,
 ): string {
   const sought = search.trim().toLowerCase().split(/\s+/);
   const found = poses.filter((pose) => {
     const words = `${pose.name} ${pose.seen.join(' ')} ${pose.sources.join(' ')}`.toLowerCase();
-    return sought.every((word) => words.includes(word));
+    return passes(pose) && sought.every((word) => words.includes(word));
   });
   list.replaceChildren(
     ...found.map((pose) => {

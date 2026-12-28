@@ -1,13 +1,29 @@
 // A take played on our body, with what touched touching (contacts.ts), and its source's points on the same floor.
-import { type Body, fk, type Skeleton } from '../../../src/arising/body.ts';
+import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
 import type { V } from '../../../src/arising/turns.ts';
 import { moving } from '../contacts.ts';
-import type { Points } from '../points.ts';
+import type { Face } from '../face.ts';
+import { POINTS, type Points } from '../points.ts';
+import { relaxing } from '../relax.ts';
 import { believable, checked, pointsAt, type Take } from '../take.ts';
 
-export function player(body: Body, given: Take) {
+/** a take with what was not seen at ease, as the page showed it while it was recorded */
+function atEase(body: Body, take: Take, stands: Pose): Take {
+  const relax = relaxing(body, stands);
+  const frames = take.times.map((t, i) => {
+    const { points } = relax(pointsAt(take, i), t);
+    return POINTS.map((name) => points[name] ?? null);
+  });
+  return { ...take, points: [...POINTS], frames };
+}
+/** @param stands how the body stands at ease, for what the webcam did not see
+ * @param faced the pose with a face */
+export function player(body: Body, given: Take, stands: Pose, faced: (pose: Pose, face: Face) => Pose) {
   const { take } = believable(checked(given));
-  const { poses } = moving(body, take);
+  const { poses } = moving(body, take.source.url === 'webcam' ? atEase(body, take, stands) : take);
+  const faces = take.face;
+  const faceAt = (i: number): Face =>
+    Object.fromEntries(faces?.blendshapes.map((name, k) => [name, faces.frames[i]?.[k] ?? 0]) ?? []);
   // (the take's floor: the height that all but one frame in fifty stay over)
   const lows = take.frames
     .map((frame) => Math.min(...frame.map((at) => at?.[1] ?? Infinity)))
@@ -28,7 +44,7 @@ export function player(body: Body, given: Take) {
         else to = mid - 1;
       }
       const changed = from !== done || !sk;
-      if (changed) sk = fk(body, poses[from] as (typeof poses)[number]);
+      if (changed) sk = fk(body, faced(poses[from] as Pose, faceAt(from)));
       done = from;
       const figure: Points = {};
       for (const [name, p] of Object.entries(pointsAt(take, from)))

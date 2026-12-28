@@ -27,6 +27,12 @@ const POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 const here = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
+/** the models the page asks for: the source each is fetched with, and its file */
+const MODELS: Record<string, [source: string, file: string]> = {
+  '/pose.task': ['videos', 'pose_landmarker_heavy.task'],
+  '/hand.task': ['webcam', 'hand_landmarker.task'],
+  '/face.task': ['webcam', 'face_landmarker.task'],
+};
 const WASM = here('../../node_modules/@mediapipe/tasks-vision/wasm');
 
 interface Listed {
@@ -83,7 +89,7 @@ function recorded(text: string): Take {
   } catch (error) {
     throw new Refused(400, `The recording is not JSON: ${(error as Error).message}`);
   }
-  const { name, points, times, frames } = (sent ?? {}) as Record<string, unknown>;
+  const { name, points, times, frames, face } = (sent ?? {}) as Record<string, unknown>;
   if (typeof name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/.test(name))
     throw new Refused(400, 'A name is 1 to 60 letters, digits, spaces, "-" or "_", and begins with a letter or digit.');
   if (!Array.isArray(points) || !points.every((p) => POINTS.includes(p as Point)))
@@ -102,9 +108,12 @@ function recorded(text: string): Take {
       credit: 'recorded on this machine',
       // (there is no file that was read: this is of the frames themselves)
       sha256: createHash('sha256').update(JSON.stringify(frames)).digest('hex'),
+      // (it is sent as it ends)
+      recorded: new Date(Date.now() - 1000 * Number(times.at(-1) ?? 0)).toISOString(),
     },
     ...{ worked: points as Point[], points: points as Point[], times: times as number[] },
     frames: frames as Take['frames'],
+    ...(face ? { face: face as NonNullable<Take['face']> } : {}),
   };
   try {
     return checked(take);
@@ -142,6 +151,7 @@ export async function show(words: string[]): Promise<void> {
     '/body.bin': ['application/octet-stream', () => fs.readFileSync(here('../phylomorph-body/body.bin'))],
     '/links.json': ['application/json', () => fs.readFileSync(here('library/links.json'))],
     '/rules.json': ['application/json', () => fs.readFileSync(here('library/rules.json'))],
+    '/blendshapes.json': ['application/json', () => fs.readFileSync(here('library/blendshapes.json'))],
     '/poses.json': ['application/json', () => JSON.stringify({ poses: everyPose() })],
     '/takes.json': ['application/json', () => JSON.stringify(takes())],
   };
@@ -188,10 +198,11 @@ export async function show(words: string[]): Promise<void> {
       const found = takes().takes.find((t) => t.source === first && t.file === second);
       if (found) return send(res, 200, 'application/json', fs.readFileSync(kept('takes', found.source, found.file)));
     }
-    if (url === '/model.task') {
-      const model = kept('videos', 'pose_landmarker_heavy.task');
+    const task = MODELS[url];
+    if (task) {
+      const model = kept(...task);
       if (!fs.existsSync(model))
-        throw new Refused(404, 'The pose model is not here. Run: node scripts/movement/movement.ts fetch videos');
+        throw new Refused(404, `${task[1]} is not here. Run: node scripts/movement/movement.ts fetch ${task[0]}`);
       return send(res, 200, 'application/octet-stream', fs.readFileSync(model));
     }
     throw new Refused(404, `Nothing is at ${url}.`);
