@@ -54,7 +54,10 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
      the pixels), 45 of 256 take 524. Without the grass: 14, 97 and 242. So the grass would have to be listed once for all directions first, and then what else is repeated.
    - *A part of the whole view, through a window that is moved,* into a small picture. What is prepared for the view is prepared once, as now, and only fetching and putting back gets
      smaller. The shaders that read their pixel's place then need the window's corner. This is the smaller step, so it comes first; the store of patches after it.
-     **Built, 28 December** (`parts.js`): eight parts, 169 pieces where there were 143, and on the Mac no faster (between 6 ms less and 2 more). To be measured on the A14.
+     **Built, 28 December** (`parts.js`): eight parts, 169 pieces where there were 143, and on the Mac no faster (between 6 ms less and 2 more). 
+     **On the A14 (7ac611c2) no faster either:** made in one go 693 ms, where it was 673, and the whole picture drawn at once 287. So fetching and putting back is not what makes
+     pieces dear, as was thought here. The likely cause, not yet measured: every band and part works out all corners of the grass, the flowers and the plants again. **Next: each part is
+     given only what stands in it;** if that does not pay either, the parts go.
 5. **What else moves by itself:** water and touches, clouds, a person's shade, mist.
 6. **Relighting,** and then patches are the only way.
 7. **Compile more,** beside the rest. The programs are what the opening waits for: on the A14 the plants were laid after 15.9 s and their programs built after 17.3 (measured). First those the
