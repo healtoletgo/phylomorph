@@ -8,57 +8,137 @@
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
+    <svg hidden aria-hidden="true">
+      <symbol id="icon-poses" viewBox="0 0 24 24">
+        <circle cx="12" cy="4.5" r="2" />
+        <path d="M12 7v7M5 9.5l7-1 7 1M12 14l-3.5 7M12 14l3.5 7" />
+      </symbol>
+      <symbol id="icon-takes" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="1.5" />
+        <path d="M7.5 5v14M16.5 5v14M3 9.7h4.5M3 14.3h4.5M16.5 9.7h4.5M16.5 14.3h4.5" />
+      </symbol>
+      <symbol id="icon-webcam" viewBox="0 0 24 24">
+        <circle cx="12" cy="10" r="7" />
+        <circle cx="12" cy="10" r="2.5" />
+        <path d="M8 21h8M12 17v4" />
+      </symbol>
+      <symbol id="icon-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z" /></symbol>
+      <symbol id="icon-figure" viewBox="0 0 24 24">
+        <circle cx="12" cy="4" r="1.5" />
+        <circle cx="5" cy="10" r="1.5" />
+        <circle cx="19" cy="10" r="1.5" />
+        <circle cx="12" cy="13" r="1.5" />
+        <circle cx="8" cy="20.5" r="1.5" />
+        <circle cx="16" cy="20.5" r="1.5" />
+        <path d="M12 5.5v6M10.7 12.4L6.4 10.6M13.3 12.4l4.3-1.8M11.3 14.3L8.7 19.1M12.7 14.3l2.6 4.8" />
+      </symbol>
+      <symbol id="icon-mirror" viewBox="0 0 24 24">
+        <path d="M12 3v18" stroke-dasharray="2.5 2" />
+        <path d="M9 7L3 17h6zM15 7l6 10h-6z" />
+      </symbol>
+      <symbol id="icon-other" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" /></symbol>
+      <symbol id="icon-wander" viewBox="0 0 24 24">
+        <path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c5 0 6-10 11-10H21M18 4l3 3-3 3M18 14l3 3-3 3" />
+      </symbol>
+      <symbol id="icon-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" /></symbol>
+      <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4" /></symbol>
+      <symbol id="icon-record" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="7" fill="#e05252" stroke="none" />
+      </symbol>
+      <symbol id="icon-stop" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="1" fill="#e05252" stroke="none" />
+      </symbol>
+    </svg>
     <aside>
-      <h1>Movement library</h1>
       <div id="kinds">
-        <button id="poses" type="button" aria-pressed="true">Poses</button>
-        <button id="takes" type="button" aria-pressed="false">Takes</button>
+        <button id="poses" type="button" aria-pressed="true">
+          <svg class="icon" aria-hidden="true"><use href="#icon-poses" /></svg> Poses
+        </button>
+        <button id="takes" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-takes" /></svg> Takes
+        </button>
+        <button id="webcam" type="button" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#icon-webcam" /></svg> Webcam
+        </button>
       </div>
-      <div id="seeking">
-        <input id="search" type="search" placeholder="Search" aria-label="Search the poses or takes">
-        <button id="filter" type="button" aria-expanded="false" aria-controls="filters">Filter</button>
+      <div id="listing">
+        <div id="seeking">
+          <input id="search" type="search" placeholder="Search" aria-label="Search the poses or takes">
+          <button
+            id="filter"
+            type="button"
+            title="Filter"
+            aria-label="Filter"
+            aria-expanded="false"
+            aria-controls="filters"
+          >
+            <svg class="icon" aria-hidden="true"><use href="#icon-filter" /></svg><span id="filtered"></span>
+          </button>
+        </div>
+        <div id="filters" hidden></div>
+        <div id="count"></div>
+        <ul id="list"></ul>
       </div>
-      <div id="filters" hidden></div>
-      <div id="count"></div>
-      <ul id="list"></ul>
+      <div id="camera" hidden>
+        <div id="picture" hidden>
+          <video id="video" muted playsinline></video>
+          <canvas id="marks"></canvas>
+        </div>
+        <div id="recording" hidden>
+          <input id="name" type="text" maxlength="60" placeholder="Name" aria-label="Name of the recording">
+          <button id="record" type="button" title="Record" aria-label="Record">
+            <svg class="icon" aria-hidden="true"><use href="#icon-record" /></svg>
+          </button>
+        </div>
+        <div id="seen" role="status"></div>
+        <p>
+          Your camera is read on this computer. The video is never saved or sent anywhere. A recording keeps only where
+          the points of your body and fingers were, and what your face did.
+        </p>
+      </div>
     </aside>
     <main>
       <canvas id="stage" aria-label="The body. Drag to look around it, scroll to come nearer."></canvas>
       <div id="times"></div>
       <div id="viewing">
-        <label><input id="figure" type="checkbox"> Show the figure</label>
-        <label><input id="mirror" type="checkbox"> Mirror view</label>
+        <label class="toggle" title="Show the figure"
+          ><input id="figure" type="checkbox" aria-label="Show the figure"><svg class="icon" aria-hidden="true">
+            <use href="#icon-figure" />
+          </svg></label
+        >
+        <label class="toggle" title="Mirror view"
+          ><input id="mirror" type="checkbox" aria-label="Mirror view"><svg class="icon" aria-hidden="true">
+            <use href="#icon-mirror" />
+          </svg></label
+        >
       </div>
       <ul id="messages" role="status"></ul>
       <div id="going">
-        <button id="other" type="button">Other side</button>
+        <button id="other" type="button" title="Other side" aria-label="Other side">
+          <svg class="icon" aria-hidden="true"><use href="#icon-other" /></svg>
+        </button>
+        <label class="toggle" title="Go on to another by itself"
+          ><input id="wander" type="checkbox" aria-label="Go on to another by itself"><svg
+            class="icon"
+            aria-hidden="true"
+          >
+            <use href="#icon-wander" />
+          </svg></label
+        >
         <label>Pace <input id="pace" type="range" min="-1.5" max="1.5" step="any" value="0" aria-label="Pace"></label>
-        <label><input id="wander" type="checkbox"> Go on to another by itself</label>
-        <div id="way"></div>
       </div>
       <div id="player" hidden>
-        <button id="play" type="button">Pause</button>
+        <button id="play" type="button" title="Pause" aria-label="Pause">
+          <svg class="icon" aria-hidden="true"><use href="#icon-pause" /></svg>
+        </button>
         <input id="seek" type="range" min="0" step="any" aria-label="Time">
         <span id="clock"></span>
       </div>
-      <section id="about" aria-label="Where this comes from"></section>
+      <section id="caption" aria-label="Where this comes from">
+        <div id="about"></div>
+        <div id="way"></div>
+      </section>
     </main>
-    <section>
-      <button id="webcam" type="button">Webcam</button>
-      <p>
-        Your camera is read on this computer. The video is never saved or sent anywhere. A recording keeps only where
-        the points of your body and fingers were, and what your face did.
-      </p>
-      <div id="camera" hidden>
-        <div id="picture">
-          <video id="video" muted playsinline></video>
-          <canvas id="marks"></canvas>
-        </div>
-        <div id="seen"></div>
-        <label>Name <input id="name" type="text" maxlength="60"></label>
-        <button id="record" type="button">Record</button>
-      </div>
-    </section>
     <script type="module" src="main.js"></script>
   </body>
 </html>

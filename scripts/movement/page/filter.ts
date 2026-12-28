@@ -124,7 +124,8 @@ export function filtering(
     show(kind: keyof typeof filters): void {
       filters[kind].show(box);
       const on = filters[kind].count();
-      button.textContent = on ? `Filter (${on})` : 'Filter';
+      element('filtered').textContent = on ? ` ${on}` : '';
+      button.setAttribute('aria-label', on ? `Filter, ${on} on` : 'Filter');
     },
   };
 }
