@@ -1,9 +1,11 @@
 // The movement library's page: our body, the takes there are, and the webcam (meta/design/movement-library.md).
 import { type Body, fk, type Pose, readBody, type Skeleton } from '../../../src/arising/body.ts';
 import { plus, type V } from '../../../src/arising/turns.ts';
+import { elbowsOf } from '../elbow.ts';
 import { type Blendshapes, facer } from '../face.ts';
+import { type Figure, figureOfBody, figureOfFace, figureOfPoints } from '../figure.ts';
 import type { Links, Poses } from '../library.ts';
-import { fingerPointsOf, type Points, pointsOf } from '../points.ts';
+import type { Points } from '../points.ts';
 import type { Rules } from '../route.ts';
 import type { Take } from '../take.ts';
 import { filtering } from './filter.ts';
@@ -22,7 +24,6 @@ addEventListener('securitypolicyviolation', (e) =>
   say(`Stopped, as this page asks nothing of other hosts: ${e.blockedURI}`, 'note'),
 );
 
-const ownPoints = (body: Body, sk: Skeleton): Points => ({ ...pointsOf(body, sk), ...fingerPointsOf(body, sk) });
 /** what a camera sees, as high as it is when the whole body, with what is not seen of it, stands on the floor */
 function grounded(points: Points, whole: Points): Points {
   const low = Math.min(...Object.values(whole).map((p) => p[1]));
@@ -43,7 +44,7 @@ function standing(body: Body, stage: Stage) {
       over = [at[0], 0.85, at[2]];
       head = plus(sk.wp[top] as V, [0, lift + 0.05, 0]);
     },
-    draw: (figure: Points | null): void => stage.draw(lift, figure, over, head),
+    draw: (figure: Figure | null): void => stage.draw(lift, figure, over, head),
   };
 }
 /** the view, of the body and of the camera's picture alike: what is seen, and so kept, is never turned over */
@@ -92,7 +93,7 @@ function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now:
   element('seen').textContent = said + kept;
   return {
     pose: faced(live.retarget(points).pose, live.follow(seen.face, now)),
-    figure: grounded(seen.points, points),
+    seen: grounded(seen.points, points),
   };
 }
 async function start(): Promise<void> {
@@ -106,13 +107,13 @@ async function start(): Promise<void> {
   // What the body is doing: going to a pose of the library, unless a take plays or the camera is open.
   let playing: { take: Listed; play: ReturnType<typeof player>; seconds: number; going: boolean } | null = null;
   /** the points beside the body: a take's own, what the camera sees, or for a pose, which has no recording of its own, the body's */
-  let figure: Points | null = null;
+  let figure: Figure | null = null;
   const spent = { pose: 0, look: 0 };
 
   const pose = (to: Pose): void => {
     const sk = fk(body, to);
     stand(sk, 0);
-    figure = ownPoints(body, sk);
+    figure = figureOfBody(body, sk);
   };
 
   // the poses
@@ -133,6 +134,7 @@ async function start(): Promise<void> {
   });
   // (it begins standing with its arms down, which is how it stands at ease)
   const stands = trip.now();
+  const elbows = elbowsOf(body, poses);
   pose(stands);
   choosing((one) => {
     if (one === 'webcam') return cam.open();
@@ -191,7 +193,7 @@ async function start(): Promise<void> {
     const take = (await (await get(url)).json()) as Take;
     if (mine !== picked) return;
     cam.stop();
-    playing = { take: t, play: player(body, take, stands, faced), seconds: 0, going: true };
+    playing = { take: t, play: player(body, take, stands, elbows, faced), seconds: 0, going: true };
     seek.max = String(playing.play.seconds);
     controls('player');
     posed = false;
@@ -211,7 +213,7 @@ async function start(): Promise<void> {
   };
 
   // the camera
-  const cam = cameraPanel(body, stands, {
+  const cam = cameraPanel(body, stands, elbows, {
     opened() {
       playing = null;
       picked++;
@@ -257,8 +259,9 @@ async function start(): Promise<void> {
           spent.look += (seen.taken - spent.look) * 0.1;
           live.record?.add(seen.points, seen.face);
           const made = followed(live, seen, faced, now);
-          stand(fk(body, made.pose), null);
-          figure = made.figure;
+          const sk = fk(body, made.pose);
+          stand(sk, null);
+          figure = [...figureOfPoints(made.seen), ...(seen.face ? figureOfFace(body, sk, made.seen) : [])];
           worked = true;
         }
       }

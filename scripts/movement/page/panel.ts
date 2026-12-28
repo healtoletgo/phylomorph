@@ -1,5 +1,6 @@
 // The webcam's part of the page: the camera is open while it is shown, and what is seen can be recorded.
 import type { Body, Pose } from '../../../src/arising/body.ts';
+import type { Elbows } from '../elbow.ts';
 import type { Face } from '../face.ts';
 import type { Point } from '../points.ts';
 import { relaxing } from '../relax.ts';
@@ -49,10 +50,12 @@ export function unseen(relaxed: readonly Point[]): string {
     }
   return out.join(', ');
 }
-/** @param stands how the body stands at ease, for what is not seen */
+/** @param stands how the body stands at ease, for what is not seen
+ * @param elbows where an elbow is by its hand */
 export function cameraPanel(
   body: Body,
   stands: Pose,
+  elbows: Elbows,
   on: { opened: () => void; closed: () => void; recording: (now: boolean) => void; kept: () => Promise<void> },
 ) {
   const [recordButton, nameField] = [element<HTMLButtonElement>('record'), element<HTMLInputElement>('name')];
@@ -90,7 +93,7 @@ export function cameraPanel(
         on.opened();
         live = {
           camera: opened,
-          relax: relaxing(body, stands),
+          relax: relaxing(body, stands, elbows),
           retarget: retargeter(body),
           follow: following(),
           record: null,

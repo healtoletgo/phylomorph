@@ -2,7 +2,8 @@
 // points of what it follows.
 import { type Body, type Skeleton, skinned } from '../../../src/arising/body.ts';
 import { ease, mix, type V } from '../../../src/arising/turns.ts';
-import { fingersOf, type Points, SIDES } from '../points.ts';
+import type { Figure } from '../figure.ts';
+import { relaxer, uncovered } from '../shirt.ts';
 import { say } from './messages.ts';
 
 const VERTEX = `#version 300 es
@@ -36,31 +37,6 @@ void main() {
   out_colour = vec4(own * (0.25 + 0.3 * sky + 0.6 * sun), 1.0);
 }`;
 
-/** the points that are joined to draw a figure */
-const LINES: [string, string][] = [
-  ['shoulder.L', 'shoulder.R'],
-  ['hip.L', 'hip.R'],
-  ['head', 'neck'],
-  ['neck', 'shoulder.L'],
-  ['neck', 'shoulder.R'],
-  ['nose', 'ear.L'],
-  ['nose', 'ear.R'],
-  ...SIDES.flatMap((s): [string, string][] => [
-    [`shoulder.${s}`, `elbow.${s}`],
-    [`elbow.${s}`, `wrist.${s}`],
-    [`wrist.${s}`, `knuckle.index.${s}`],
-    [`wrist.${s}`, `knuckle.little.${s}`],
-    [`shoulder.${s}`, `hip.${s}`],
-    [`hip.${s}`, `knee.${s}`],
-    [`knee.${s}`, `ankle.${s}`],
-    [`ankle.${s}`, `toe.${s}`],
-    [`ankle.${s}`, `heel.${s}`],
-    ...fingersOf(s).flatMap((joints) =>
-      joints.map((joint, k): [string, string] => [k ? (joints[k - 1] as string) : `wrist.${s}`, joint]),
-    ),
-  ]),
-];
-
 /** how far to the body's left its figure stands, metres */
 const BESIDE = 1.1;
 
@@ -73,7 +49,7 @@ export interface Stage {
   /** set the body as its bones stand, `lift` metres higher; skins it, and returns the lowest the skin goes before the lift */
   set: (sk: Skeleton) => number;
   /** @param over what it is looked at about, from afar, and @param head from near */
-  draw: (lift: number, figure: Points | null, over: V, head: V) => void;
+  draw: (lift: number, figure: Figure | null, over: V, head: V) => void;
   /** show it as a mirror does; nothing but the view is turned over */
   mirrorView: (on: boolean) => void;
 }
@@ -155,7 +131,7 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     return { vao, at, normal };
   };
   const meshes = [
-    { mesh: body.skin, tri: body.triangles, colour: [0.82, 0.62, 0.5] },
+    { mesh: body.skin, tri: body.clothTriangles.length ? uncovered(body) : body.triangles, colour: [0.82, 0.62, 0.5] },
     { mesh: body.clothes, tri: body.clothTriangles, colour: [0.28, 0.4, 0.56] },
   ].map((m) => {
     const drawn = made(true);
@@ -169,6 +145,8 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     return { ...m, ...drawn, out: new Float32Array(n), normals: new Float32Array(n) };
   });
   if (!body.clothTriangles.length) say('This body file has no clothes, so the body is drawn without them.');
+
+  const relax = relaxer(body);
 
   const grid = made(false);
   const floor: number[] = [];
@@ -230,8 +208,10 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   return {
     set(sk) {
       let low = Infinity;
+      for (const m of meshes) skinned(m.mesh, sk, m.out);
+      const [skin, shirt] = meshes.map((m) => m.out) as [Float32Array, Float32Array];
+      relax(shirt, skin);
       for (const m of meshes) {
-        skinned(m.mesh, sk, m.out);
         facing(m.out, m.tri, m.normals);
         for (let i = 1; i < m.out.length; i += 3) low = Math.min(low, m.out[i] as number);
         gl.bindBuffer(gl.ARRAY_BUFFER, m.at);
@@ -268,11 +248,7 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
       gl.bindVertexArray(grid.vao);
       gl.drawArrays(gl.LINES, 0, floor.length / 3);
       if (figure) {
-        const ends: number[] = [];
-        for (const [a, b] of LINES) {
-          const [p, q] = [figure[a as keyof Points], figure[b as keyof Points]];
-          if (p && q) ends.push(p[0] + BESIDE, p[1], p[2], q[0] + BESIDE, q[1], q[2]);
-        }
+        const ends = figure.flatMap(([x, y, z]) => [x + BESIDE, y, z]);
         gl.bindVertexArray(sticks.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, sticks.at);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ends), gl.DYNAMIC_DRAW);

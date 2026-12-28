@@ -20,6 +20,7 @@ import {
   unit,
   type V,
 } from '../../src/arising/turns.ts';
+import { chestOf, type Elbows } from './elbow.ts';
 import { fingerPointsOf, fingersOf, middle, type Point, type Points, pointsOf, SIDES, type Side } from './points.ts';
 
 /** seconds that a point is waited for where it was, and that it then takes to be at ease */
@@ -110,8 +111,9 @@ function atEase(body: Body, stands: Pose): Required<Points> {
 }
 
 /** For one person as one camera sees them, given in order: every point, those that are not seen on their way to being at ease.
- * `relaxed` are those that were not seen. */
-export function relaxing(body: Body, stands: Pose) {
+ * `relaxed` are those that were not seen.
+ * @param elbows where an elbow is by its hand, for one that is not seen while its hand is */
+export function relaxing(body: Body, stands: Pose, elbows: Elbows) {
   const ease0 = atEase(body, stands);
   const chest = middle(ease0, 'shoulder') as V;
   const had = new Map<Point, { seen: boolean; since: number; from: V; lasts: number }>();
@@ -125,7 +127,8 @@ export function relaxing(body: Body, stands: Pose) {
     const round = 3 * share * (1 - share) * Math.max(0, -dot(a, b));
     return times(unit(plus(mix(a, b, share), wide, round)), long(from) * (1 - share) + long(to) * share);
   }
-  return function relax(points: Points, t: number): { points: Points; relaxed: Point[] } {
+  return function relax(given: Points, t: number): { points: Points; relaxed: Point[] } {
+    const points = { ...given };
     const out: Points = {};
     const relaxed: Point[] = [];
     const pair = (['shoulder', 'hip'] as const).find((name) => points[`${name}.L`] && points[`${name}.R`]);
@@ -181,6 +184,18 @@ export function relaxing(body: Body, stands: Pose) {
         continue;
       }
       place(one, mid, wasMid, less(ease0[one.point], chest), heading, false);
+    }
+
+    // (an arm is so long for shoulders so wide)
+    const wide =
+      long(less(out['shoulder.L'] as V, out['shoulder.R'] as V)) / long(less(ease0['shoulder.L'], ease0['shoulder.R']));
+    const stood = chestOf(out);
+    for (const side of SIDES) {
+      const [shoulder, wrist] = [out[`shoulder.${side}`], points[`wrist.${side}`]];
+      if (points[`elbow.${side}`] || !wrist || !shoulder || !stood) continue;
+      const of = (a: 'shoulder' | 'elbow', b: 'elbow' | 'wrist'): number =>
+        wide * long(less(ease0[`${b}.${side}`], ease0[`${a}.${side}`]));
+      points[`elbow.${side}`] = elbows(side, shoulder, wrist, stood, [of('shoulder', 'elbow'), of('elbow', 'wrist')]);
     }
 
     for (const one of LIMBS) {
