@@ -11,7 +11,7 @@ import { kept } from './kept.ts';
 import { movesIn } from './moves.ts';
 import { pointsOf, SIDES } from './points.ts';
 import { body } from './rig.ts';
-import { GROUPS, type Part, type Rules, router, STRAYS, type Way } from './route.ts';
+import { GROUPS, type Part, type Rules, router, STRAYS, trunkOf, type Way } from './route.ts';
 import { LOOKS, mean, rulesFrom, type Seen, share } from './rules-from.ts';
 import { between, facing, PARTS, type Shape, shaper } from './shape.ts';
 import { believable, checked, type Take } from './take.ts';
@@ -273,6 +273,7 @@ function plain(from: Pose, to: Pose, at: number): Pose {
 if (!isMainThread) {
   const { files, rules } = workerData as Job;
   const shape = shaper(body);
+  const trunk = trunkOf(body);
   const root = body.h.parents.indexOf(-1);
   const smooth = (x: number): number => x * x * x * (10 - 15 * x + 6 * x * x);
   const even = Array.from({ length: LOOKS }, (_, i) => smooth(i / (LOOKS - 1)));
@@ -301,7 +302,7 @@ if (!isMainThread) {
       ...about,
       order: orderOf(at.map(shape), turns, places),
       steps: stepsOf(at),
-      aside: asideOf(looks, places),
+      aside: asideOf(looks, at.map(trunk)),
       feet: feetIn(at),
     };
   };

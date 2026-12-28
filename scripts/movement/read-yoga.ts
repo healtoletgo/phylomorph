@@ -9,6 +9,7 @@ import type { Entry } from './library.ts';
 import { pointsOf } from './points.ts';
 import { moved } from './route.ts';
 import { facing } from './shape.ts';
+import { YOGA_PAGE } from './sources.ts';
 
 interface Drawn {
   format: string;
@@ -80,6 +81,7 @@ export function yogaEntries(body: Body): Entry[] {
         ...{ name, on: onWhat(pointsOf(body, fk(body, pose)), false), people: 0, holds: 0, long: 0 },
         seen: ['yoga', category, ...(sanskrit ? [sanskrit] : [])],
         sources: ['yoga'],
+        page: `${YOGA_PAGE}/${id}.json`,
         root: pose.p.map((x) => Math.round(x * 1e4) / 1e4) as Entry['root'],
         turns,
       };

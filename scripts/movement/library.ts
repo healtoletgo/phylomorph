@@ -20,14 +20,56 @@ export interface Entry {
   /** what the recordings it comes from say of themselves, the commonest first */
   seen: string[];
   sources: string[];
+  /** the takes it is the middle of, by name, and the seconds into each at which it was held: where the body was stillest, or first
+   * still if it stayed so. A pose has these, or a `page` */
+  takes?: Record<string, number[]>;
+  /** the page of the file it was made from, for one that no recording is behind */
+  page?: string;
   /** how high the root is, metres, and each turned bone's own turn, ten-thousandths */
   root: [number, number, number];
   turns: Record<string, [number, number, number, number]>;
 }
+/** where poses come from: all that a source holds, or the one take of it that has a page and terms of its own */
+export interface From {
+  source: string;
+  take?: string;
+  url: string;
+  licence: string;
+  credit: string;
+}
 export interface Poses {
-  format: 'poses 1';
-  from: { url: string; licence: string; credit: string }[];
+  format: 'poses 2';
+  from: From[];
   poses: Entry[];
+}
+/** what a take is from: its own page, or its source's, whose name its own begins with */
+export function fromOf({ from }: Pick<Poses, 'from'>, take: string): From {
+  const found =
+    from.find((one) => one.take === take) ?? from.find((one) => !one.take && one.source === take.split(' ')[0]);
+  if (!found) throw new Error(`Nothing says where the take "${take}" is from, or on what terms.`);
+  return found;
+}
+/** Refuse poses that do not say what each was made from. @param name what to call them in an error */
+export function checkedPoses(poses: Poses, name: string): Poses {
+  const wrong = (what: string): never => {
+    throw new Error(`${name} is not whole: ${what}. Run movement.ts index.`);
+  };
+  if (poses.format !== 'poses 2') wrong(`its format is ${JSON.stringify(poses.format)}, and this reads "poses 2"`);
+  for (const one of poses.from)
+    for (const key of ['source', 'url', 'licence', 'credit'] as const)
+      if (!one[key]) wrong(`something it is from has no ${key}`);
+  for (const { name: pose, takes, page, holds, sources } of poses.poses) {
+    if (Boolean(takes) === Boolean(page)) wrong(`"${pose}" needs either its takes or its page`);
+    if (page && !poses.from.some(({ source }) => sources.includes(source)))
+      wrong(`"${pose}" is from no source it names`);
+    const times = Object.entries(takes ?? {});
+    for (const [take] of times)
+      if (!sources.includes(fromOf(poses, take).source)) wrong(`"${pose}" has the take "${take}", not of its sources`);
+    const all = times.flatMap(([, at]) => at);
+    if (!all.every((at) => Number.isFinite(at) && at >= 0)) wrong(`"${pose}" has a time that is no number of seconds`);
+    if (takes && all.length !== holds) wrong(`"${pose}" has ${holds} holds and the times of ${all.length}`);
+  }
+  return poses;
 }
 /** an entry's pose on our body, or its other side: left for right */
 export function poseOf(body: Body, entry: Entry, mirrored = false): Pose {

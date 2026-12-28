@@ -2,13 +2,17 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { poseOf, traveller } from '../scripts/movement/library.ts';
-import { pointsOf } from '../scripts/movement/points.ts';
+import { BLENDSHAPES, facer } from '../scripts/movement/face.ts';
+import { checkedPoses, poseOf, traveller } from '../scripts/movement/library.ts';
+import { fingerPointsOf, pointsOf } from '../scripts/movement/points.ts';
+import { relaxing } from '../scripts/movement/relax.ts';
 import { retargeter } from '../scripts/movement/retarget.ts';
 import { body } from '../scripts/movement/rig.ts';
 import { between, shaper } from '../scripts/movement/shape.ts';
 import { checked } from '../scripts/movement/take.ts';
+import { harmonicsAt, harmonicsIn } from '../scripts/movement/variation.ts';
 import { fk } from '../src/arising/body.ts';
+import { plus as add } from '../src/arising/turns.ts';
 
 const folder = new URL('../scripts/movement/library/', import.meta.url);
 const read = (name) => JSON.parse(fs.readFileSync(new URL(name, folder), 'utf8'));
@@ -18,10 +22,10 @@ const files = fs
   .sort();
 const poses = files.flatMap((name) => read(name).poses);
 const shape = shaper(body);
+const blendshapes = read('blendshapes.json');
 
 test('every pose of the library stands on the floor, and says where it comes from', () => {
-  for (const name of files)
-    for (const from of read(name).from) assert.ok(from.url && from.licence && from.credit, name);
+  for (const name of files) checkedPoses(read(name), name);
   assert.equal(
     new Set(files.flatMap((name) => read(name).poses.map((pose) => `${name} ${pose.name}`))).size,
     poses.length,
@@ -30,6 +34,16 @@ test('every pose of the library stands on the floor, and says where it comes fro
     const low = Math.min(...fk(body, poseOf(body, pose)).wp.map((at) => at[1]));
     assert.ok(low > 0.005 && low < 0.1, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
   }
+});
+test('poses that do not say what they were made from are refused', () => {
+  const whole = read('poses.json');
+  const one = whole.poses[0];
+  const of = (pose, from = whole.from) => ({ ...whole, from, poses: [pose] });
+  assert.ok(checkedPoses(of(one), 'one'));
+  assert.throws(() => checkedPoses({ ...whole, format: 'poses 1' }, 'one'), /poses 1/);
+  assert.throws(() => checkedPoses(of(one, []), 'one'), /Nothing says where/);
+  assert.throws(() => checkedPoses(of({ ...one, takes: undefined }), 'one'), /its takes or its page/);
+  assert.throws(() => checkedPoses(of({ ...one, holds: one.holds + 1 }), 'one'), /holds/);
 });
 test('the other side of a pose has each hand and foot as high as the other one was', () => {
   for (const pose of poses) {
@@ -81,6 +95,13 @@ test('a seed draws a way of its own, the same each time, between the same poses'
     assert.ok(far(trip.at(trip.seconds), usual.at(usual.seconds)) < 1);
   }
 });
+test('a drift at the end of a move is not learned as waves, and a wave is learned as itself', () => {
+  const seen = (stray) => harmonicsIn(Array.from({ length: 21 }, (_, i) => stray(i / 20)));
+  for (const size of seen((x) => x * (1 - x) ** 2)) assert.ok(Math.abs(size) < 1e-6);
+  seen((x) => harmonicsAt(x)[2]).forEach((size, k) => {
+    assert.ok(Math.abs(size - (k === 2 ? 1 : 0)) < 1e-6);
+  });
+});
 test('the points of our own body put it back in the pose they are of', () => {
   const retarget = retargeter(body);
   const sk = fk(body, poseOf(body, poses[0]));
@@ -97,4 +118,47 @@ test('a take that is not whole is refused, and says what is wrong', () => {
   assert.throws(() => checked({ ...take, source: { ...take.source, licence: '' } }), /licence/);
   assert.throws(() => checked({ ...take, times: [1, 0] }), /time/);
   assert.throws(() => checked({ ...take, frames: [[[0, 1, 0]]] }), /frame/);
+});
+test('an arm that the camera does not see comes to hang, and one seen again is where it is seen', () => {
+  const standing = pointsOf(body, fk(body, poseOf(body, poses[0])));
+  const raised = { ...standing, 'elbow.L': add(standing['shoulder.L'], [0.1, 0.27, 0]) };
+  raised['wrist.L'] = add(raised['elbow.L'], [0, 0.25, 0]);
+  const hidden = { ...raised };
+  for (const name of ['elbow.L', 'wrist.L', 'knuckle.index.L', 'knuckle.little.L']) delete hidden[name];
+  const relax = relaxing(body, poseOf(body, poses[0]));
+  const down = ({ points }) => points['wrist.L'][1] < points['shoulder.L'][1] - 0.4;
+  assert.deepEqual(relax(raised, 0).points['wrist.L'], raised['wrist.L']);
+  assert.deepEqual(relax(hidden, 0.1).points['wrist.L'], raised['wrist.L']);
+  let last = null;
+  for (let t = 0.2; t < 2; t += 0.033) {
+    const now = relax(hidden, t);
+    const step = last ? Math.hypot(...now.points['wrist.L'].map((x, k) => x - last.points['wrist.L'][k])) : 0;
+    assert.ok(step < 0.15, `the wrist went ${step} m in one frame`);
+    last = now;
+  }
+  assert.ok(down(last));
+  assert.ok(last.relaxed.includes('wrist.L') && !last.relaxed.includes('wrist.R'));
+  relax(raised, 2);
+  const back = relax(raised, 2.5).points['wrist.L'];
+  for (const [k, x] of back.entries()) assert.ok(Math.abs(x - raised['wrist.L'][k]) < 1e-6);
+  // (nobody at all in the picture: the whole body is at ease, and every point is somewhere)
+  for (const at of Object.values(relax({}, 5).points)) assert.ok(at.every(Number.isFinite));
+});
+test('fingers go where their points are', () => {
+  const pose = poseOf(body, poses[0]);
+  const at = body.h.bones.indexOf('finger2-2.L');
+  pose.q.set([Math.sin(0.4), 0, 0, Math.cos(0.4)], 4 * at);
+  const sk = fk(body, pose);
+  const points = { ...pointsOf(body, sk), ...fingerPointsOf(body, sk) };
+  const made = fingerPointsOf(body, fk(body, retargeter(body)(points).pose));
+  const way = (all, a, b) => all[b].map((x, k) => x - all[a][k]);
+  const [is, was] = [made, points].map((all) => way(all, 'pip.index.L', 'dip.index.L'));
+  assert.ok(Math.hypot(...is.map((x, k) => x - was[k])) < 0.003);
+});
+test('every blendshape turns bones that the body has, and a face at ease changes nothing', () => {
+  const faced = facer(body, blendshapes);
+  const pose = poseOf(body, poses[0]);
+  assert.deepEqual(faced(pose, {}).q, pose.q);
+  assert.notDeepEqual(faced(pose, { jawOpen: 1 }).q, pose.q);
+  for (const name of Object.keys(blendshapes.turns)) assert.ok(BLENDSHAPES.includes(name), name);
 });

@@ -72,6 +72,47 @@ const archive = (id: string, file: string, bytes: number, md5: string, author: s
   },
 });
 
+/** the recordings of HOLD that are taken, with their bytes: everything done with boxes and chairs, the reaching, and one or two
+ * of each way of walking and running. (It has many more of those, and each a second time in a mirror and at four fifths the size.) */
+const HOLD = `
+  A1_3_blade 1486702, A2_2_blade 1848867, A3_2_blade 1992184, A4_2_blade 1621250, B1_2_blade 1471003,
+  B2_2_blade 1699260, B3_2_blade 1505090, B4_2_blade 1684999, B5_2_blade 2107048, B6_2_blade 1885054,
+  B6_4_blade 2174015, Backward_Walk_Align_Take_001 972152, Backward_Walk_Align_Take_002 839918,
+  Backward_Walk_Align_Take_003 835112, Backward_Walk_Align_Take_004 789535, Backward_Walk_Strafe_Take_001 757986,
+  Backward_Walk_Strafe_Take_002 783499, Backward_Walk_Strafe_Take_003 653440, Backward_Walk_Strafe_Take_004 685407,
+  BiNarrowAR_000 15731806, BimanualARStepAndReach_004 10237915, C1_Fast 567051, C1_Medium 564118, C1_Slow 296736,
+  C2_Fast 566479, C2_Medium 678675, C2_Slow 412309, C3_Fast 507615, C3_Medium 590665, C3_Slow 367377,
+  C4_Fast 481656, C4_Medium 493149, C4_Slow 286373, D1_Fast 529181, D1_Medium 529311, D1_Slow 590998,
+  D2_Fast 522412, D2_Medium 585226, D2_Slow 675462, D3_Fast 530000, D3_Medium 566014, D3_Slow 658969,
+  D4_Fast 500648, D4_Medium 539264, D4_Slow 554032, D5_Fast 422012, D5_Fast_2 468606, D5_Medium 458601,
+  D5_Slow 623371, D6_Fast 610757, D6_Medium 662747, D6_Slow 726903, E1 1822859, E2 2506371, E3 2137098, E4 1994360,
+  E5 2136931, F1 649280, F2 504648, F3 429053, F4 533399, G1 559359, G2 534734, G3 502555, G4 528586, G4_2 519369,
+  H1 610663, H10 727487, H11 721240, H2 504124, H3 647849, H4 592403, H5 609087, H6 631624, H7 708279, H8 716861,
+  H9 694802, I1 1415679, I10 1700510, I11 1619310, I12 1693366, I13 1498160, I14 1467031, I15 1509833, I16 891212,
+  I2 1407134, I3 1582155, I4 1475248, I5 1228157, I6 1469829, I7 1323326, I8 1547826, I9 1619264, J1 1226434,
+  J1_Shoulder_Push 1370671, J2 1397482, J2_Shoulder_Push 1714230, J3 1208854, J3_Shoulder_Push 1511880, J4 1268834,
+  J4_Shoulder_Push 1457492, K1 2271647, K2 2315480, K3 1935065, K4 2343984, K5 3632038, L1 1547225, L2 1726244,
+  L3 1865772, L4 1843756, L5 2194003, L6 2468774, M1 3092707, M4 3141276, M5 2890614, M6 3539745, M7 2690267,
+  N1 1062614, N2 1031751, N3 1115552, N4 1023671, S0_fast_walk_0 6232246, S0_normal_walk_0 8354756,
+  S0_slow_walk_0 12367709, S0_sprint_0 5571614, SingleHandAR_003 15073437, Walk_Jog_Random_Take_001 11385792,
+  Walk_Random_Speed_Transitions_Take_001 11560647, Walk_Random_Take_002 3113381, Walk_Random_Take_005 3145042,
+  fast_sidestep 2522402, natural_reach_1st_depth_left_side_10 12264354,
+  natural_reach_1st_depth_right_side_07 10659057, natural_reach_2nd_depth_left_side_11 14152802,
+  natural_reach_2nd_depth_right_side_08 12278330, natural_reach_3rd_depth_left_side_12 16471943,
+  natural_reach_3rd_depth_right_side_09 16963381, normal_sidestep 5022234, push_recover_from_stand 14561184,
+  s0_jog_000 2113170, s3_jog_000 9209406, shuffle_turn_in_place 18685545, slow_sidestep 10654403,
+  squating_000 6556551, squatting_001 2935287, stand_and_reach_1st_depth_left_side_04 11450919,
+  stand_and_reach_1st_depth_right_side_01 10623835, stand_and_reach_2nd_depth_left_side_05 11613015,
+  stand_and_reach_2nd_depth_right_side_02 10691013, stand_and_reach_3rd_depth_left_side_06 11996219,
+  stand_and_reach_3rd_depth_right_side_03 11803933, u4_mixed_sharp_000 5820257, u4_mixed_smooth_000 12041244,
+  unstructured_step_14 32574168
+`;
+const HOLD_AT =
+  'https://media.githubusercontent.com/media/rai-opensource/hold/f80b04d384d4ec8922c88deada878c88597a3cf9/data/bvh/100_percent_scale';
+const accad = (who: string, bytes: number): File => ({
+  ...{ name: `${who}_bvh.zip`, bytes, url: `https://accad.osu.edu/sites/accad.osu.edu/files/${who}_bvh.zip` },
+});
+
 /** the yoga poses of Open Yoga Poses, by their names there */
 const YOGA = `
 anahata-chakra-natarajasana anantasana aranyasana archers ardha-chandrachapasana-prep ardha-chandrasana-namaskar
@@ -119,6 +160,9 @@ vishama-ashtavakrasana vishama-setu-bandha-sarvangasana vrikshasana-namaskar war
 waterfall wheel wide-legged-forward-bend-arms-wrapped wide-legged-forward-bend-i wide-legged-forward-bend-ii
 wide-legged-forward-bend-iii wide-legged-forward-bend-iv wide-seated-fold wide-splits wild-thing wind-removing
 `;
+/** where a person can look at one of their files, by its name */
+export const YOGA_PAGE =
+  'https://github.com/syntithenai/open-yoga-poses/blob/36b699fb4c7b05d707094539077a7270bc07f11e/poses';
 const YOGA_AT =
   'https://raw.githubusercontent.com/syntithenai/open-yoga-poses/36b699fb4c7b05d707094539077a7270bc07f11e';
 
@@ -193,6 +237,69 @@ export const DATABASES = {
         url: 'https://github.com/google/aistplusplus_dataset/releases/download/v1.0/motions.zip',
       },
     ],
+  },
+  hold: {
+    title: 'HOLD: Humanoid Omniskill Loco-manipulation Dataset',
+    page: 'https://github.com/rai-opensource/hold',
+    licence: 'Creative Commons Attribution 4.0 International',
+    credit: 'RAI Institute and Boston Dynamics (2026). HOLD. Performed by Jonathan Foster.',
+    shares: 'freely',
+    holds:
+      'One person walking, running, turning, sidestepping, reaching, squatting, and at work with boxes and a chair.',
+    files: HOLD.trim()
+      .split(/,\s*/)
+      .map((one) => one.split(' ') as [string, string])
+      .map(([name, bytes]) => ({ name: `${name}.bvh`, bytes: Number(bytes), url: `${HOLD_AT}/${name}.bvh` })),
+  },
+  style: {
+    title: '100STYLE',
+    page: 'https://www.ianxmason.com/100style/',
+    licence: 'Creative Commons Attribution 4.0 International',
+    credit:
+      'Mason, I., Starke, S., & Komura, T. (2022). Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases.',
+    shares: 'freely',
+    holds: 'One person standing, walking and running in 100 put-on ways: angry, old, proud, on tiptoe, as a robot.',
+    files: [
+      {
+        ...{ name: '100STYLE.zip', bytes: 1468515354, md5: '3cf627852fd8192024c04a8d0ef49583' },
+        url: 'https://zenodo.org/api/records/8127870/files/100STYLE.zip/content',
+      },
+    ],
+  },
+  accad: {
+    title: 'ACCAD Open Motion Project',
+    page: 'https://accad.ohio-state.edu/research/motion-lab/mocap-system-and-data',
+    licence: 'Creative Commons Attribution 3.0 Unported License',
+    credit: 'Open Motion Project by ACCAD/The Ohio State University',
+    shares: 'freely',
+    holds:
+      'Three people: standing, walking, running, lifting a box, crouching, lying down, crawling; and one, martial arts.',
+    files: [accad('Female1', 5171377), accad('Male1', 3283636), accad('Male2', 7242625)],
+  },
+  korean: {
+    title: 'Emotional body motion data',
+    page: 'https://zenodo.org/records/10052504',
+    licence: 'Creative Commons Attribution 4.0 International',
+    credit: 'Jung, M., Cho, Y., Kim, J., Kim, H., & Kim, K. (2023). Emotional body motion data.',
+    shares: 'freely',
+    holds: '29 people, none of them actors, who act seven feelings with their whole body, 5 seconds at a time.',
+    files: [
+      {
+        ...{ name: 'motion.zip', bytes: 304786747, md5: '03965a5bb33369c5ba22338fd4ca783a' },
+        url: 'https://zenodo.org/api/records/10052504/files/Emotional%20Body%20Motion%20Data.zip/content',
+      },
+    ],
+  },
+  mpi: {
+    title: 'MPI Emotional Body Expressions Database for Narrative Scenarios',
+    page: 'https://doi.org/10.6084/m9.figshare.1220428.v1',
+    licence: 'Creative Commons Attribution 4.0 International',
+    credit:
+      'Volkova, E., de la Rosa, S., Bülthoff, H. H., & Mohler, B. (2014). The MPI Emotional Body Expressions Database for Narrative Scenarios.',
+    shares: 'freely',
+    // (the file is as its site has it, by its size and MD5, and it breaks off: the other people are not in it)
+    holds: 'Two people who tell stories and act ten feelings.',
+    files: [figshare('bvh.zip', 1763862, 50099276, 'fceb078bafc1a0002fb7b0a3a81e3079')],
   },
   yoga: {
     title: 'Open Yoga Poses',
@@ -298,6 +405,31 @@ export const DATABASES = {
           'tai chi demonstration',
         ],
       ].map((one) => archive(...(one as Parameters<typeof archive>))),
+    ],
+  },
+  webcam: {
+    title: 'What the webcam needs besides: the models that see hands and faces, and how our rig’s face moves',
+    page: 'https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker, https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker and https://github.com/makehumancommunity/makehuman',
+    licence: 'The models: Apache License 2.0. The face’s pose units: CC0.',
+    credit:
+      'MediaPipe Hand Landmarker and Face Landmarker, Google. Face pose units: Data Collection AB, Joel Palmius, Jonas Hauquier.',
+    shares: 'freely',
+    holds: 'No movement: two models, and 59 things a face does, as turns of the bones that our body has.',
+    files: [
+      {
+        name: 'hand_landmarker.task',
+        url: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+        bytes: 7819105,
+      },
+      {
+        name: 'face_landmarker.task',
+        url: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+        bytes: 3758596,
+      },
+      ...['bvh', 'json'].map((kind) => ({
+        name: `face-poseunits.${kind}`,
+        url: `https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/poseunits/face-poseunits.${kind}`,
+      })),
     ],
   },
 } satisfies Record<string, Database>;

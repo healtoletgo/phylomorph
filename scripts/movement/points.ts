@@ -1,7 +1,7 @@
 // The named points of a body that every source is read into, and where our own body has them
 // (meta/design/movement-library.md).
 import type { Body, Skeleton } from '../../src/arising/body.ts';
-import { mix, type V } from '../../src/arising/turns.ts';
+import { mix, plus, type Q, turned, type V } from '../../src/arising/turns.ts';
 
 const SIDED = [
   'ear',
@@ -18,12 +18,27 @@ const SIDED = [
 ] as const;
 export type Side = 'L' | 'R';
 export const SIDES: readonly Side[] = ['L', 'R'];
-export type Point = 'head' | 'nose' | 'neck' | `${(typeof SIDED)[number]}.${Side}`;
+/** each finger's joints from the hand outward, by the names anatomy has for them (`knuckle` is the MCP), and its tip */
+export const FINGERS = {
+  thumb: ['cmc', 'knuckle', 'ip', 'tip'],
+  index: ['knuckle', 'pip', 'dip', 'tip'],
+  middle: ['knuckle', 'pip', 'dip', 'tip'],
+  ring: ['knuckle', 'pip', 'dip', 'tip'],
+  little: ['knuckle', 'pip', 'dip', 'tip'],
+} as const;
+export type Finger = keyof typeof FINGERS;
+type Jointed = { [F in Finger]: `${(typeof FINGERS)[F][number]}.${F}` }[Finger];
+export type Point = 'head' | 'nose' | 'neck' | `${(typeof SIDED)[number] | Jointed}.${Side}`;
+/** a side's fingers, thumb first: the four points of each */
+export const fingersOf = (side: Side): Point[][] =>
+  Object.entries(FINGERS).map(([finger, joints]) => joints.map((joint) => `${joint}.${finger}.${side}` as Point));
 export const POINTS: readonly Point[] = [
   'head',
   'nose',
   'neck',
   ...SIDED.flatMap((name) => SIDES.map((side): Point => `${name}.${side}`)),
+  // (two of the knuckles are among those above)
+  ...SIDES.flatMap((side) => fingersOf(side).flat()).filter((name) => !/^knuckle\.(index|little)/.test(name)),
 ];
 /** where a body's points are at one time, metres, y up; a point that was not seen is not there */
 export type Points = Partial<Record<Point, V>>;
@@ -41,7 +56,7 @@ for (const side of SIDES) {
   AT[`ankle.${side}`] = `foot.${side}`;
   AT[`toe.${side}`] = `toe2-1.${side}`;
 }
-/** our own body's points as its bones stand (it has no bone at the nose, the ears or the heels) */
+/** our own body's points as its bones stand, but for its fingers (it has no bone at the nose, the ears or the heels) */
 export function pointsOf(body: Pick<Body, 'h'>, sk: Pick<Skeleton, 'wp'>): Points {
   const out: Points = {};
   for (const [point, bone] of Object.entries(AT)) {
@@ -55,3 +70,19 @@ export const middle = (points: Points, name: 'hip' | 'shoulder' | 'ear'): V | nu
   const [a, b] = [points[`${name}.L`], points[`${name}.R`]];
   return a && b ? mix(a, b, 0.5) : null;
 };
+/** and its fingers' */
+export function fingerPointsOf(body: Pick<Body, 'h' | 'rest' | 'tail'>, sk: Pick<Skeleton, 'wp' | 'wq'>): Points {
+  const out: Points = {};
+  for (const side of SIDES)
+    fingersOf(side).forEach((points, finger) => {
+      points.forEach((point, k) => {
+        const i = body.h.bones.indexOf(`finger${finger + 1}-${Math.min(k + 1, 3)}.${side}`);
+        const at = sk.wp[i];
+        if (!at) throw new Error(`The body has no bone for the point "${point}".`);
+        // (a tip is where the last bone ends)
+        const ends = [0, 1, 2].map((x) => (body.tail[3 * i + x] as number) - (body.rest[3 * i + x] as number)) as V;
+        out[point] = k < 3 ? [...at] : plus(at, turned(sk.wq[i] as Q, ends));
+      });
+    });
+  return out;
+}

@@ -61,7 +61,10 @@ them all and picks none.
 ## Commands
 
 `node scripts/movement/movement.ts fetch | read | retarget | index | show`. `show` opens the page: the library, the body going
-to any pose in it, and the webcam.
+to any pose in it, and the webcam: the body, its fingers and its face, with what is not seen at ease.
+
+Every pose and take says where it is from, in the page and in its file: the recordings, their pages, licences and credits. A
+recording of the webcam has its time instead, and is private.
 
 ## What says it works
 
@@ -109,7 +112,10 @@ From 7,941 moves by 76 people. The numbers are in `rules.json`, and `scripts/mov
 - **It is uneven.** Some moves go nearly straight and others wander, so one middling amount for all looks made.
 - **People linger on the way and do not go back.**
 - **The arts differ in all of it:** pace, order, steps and strays. So each has rules of its own.
-- **Hips and lean hardly make up for each other** (they agree by about 0.2 of 1), so there is no rule for that.
+- **Hips and chest go to opposite sides** (by 0.2 to 0.6 of 1), so that what strays least is halfway up the trunk, in all four
+  sources. The day before, this was thought too weak for a rule. A move now strays about there, and the head swings less.
+- **A person drifts as a move begins and ends.** Learned as waves, that made ours tremble all through. Both were mended on
+  28 December. In tai chi the jerk of the hands, chest and head was 1.6 to 1.8 above people's, as a logarithm, and is 0.6 to 0.8.
 
 ## Orin's review, 27 December
 

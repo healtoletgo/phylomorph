@@ -68,6 +68,13 @@ export const STRAYS: readonly (readonly [part: Part, bones: readonly string[]])[
   ]),
 ];
 
+/** The middle of the trunk, which is what strays from its place: people's hips and chest go to opposite sides of it when they lean,
+ * so that it goes least. (Were it the hips, each lean would swing the head.) */
+export const trunkOf = (body: Body): ((sk: Skeleton) => V) => {
+  const [low, high] = ['root', 'neck01'].map((name) => body.h.bones.indexOf(name)) as [number, number];
+  return (sk) => mix(sk.wp[low] as V, sk.wp[high] as V, 0.5);
+};
+
 /** how much of its speed a body keeps through a pose it passes */
 const PASSES = 0.7;
 
@@ -164,6 +171,7 @@ export function router(body: Body, learned: Rules) {
   const limbs = limbsOf(body, standing(body).wp);
   const parts = body.h.bones.map(partOf);
   const root = body.h.parents.indexOf(-1);
+  const trunk = trunkOf(body);
   const strays = STRAYS.map(([part, bones]) => [part, bones.map((bone) => body.h.bones.indexOf(bone))] as const);
   const wrists = SIDES.map((side) => body.h.bones.indexOf(`wrist.${side}`)) as [number, number];
 
@@ -248,7 +256,7 @@ export function router(body: Body, learned: Rules) {
             return [{ bones, at: own.aside(part, k + 1, wayOf(qmul(undo(q), r))) }];
           })
         : [];
-    const wanders = own && !borne ? own.aside('place', 0, less(hipsB, hipsA)) : null;
+    const wanders = own && !borne ? own.aside('place', 0, less(trunk(b), trunk(a))) : null;
     /** How far down hips that stray have to come, metres, for the legs that are planted: they keep their knees a little bent, or as
      * straight as they usually are by then. (A knee that comes to be straight all at once would snap.) */
     const above = (sk: Skeleton, share: number, by: V, strayed: V): number =>
@@ -279,6 +287,7 @@ export function router(body: Body, learned: Rules) {
         pose.q.set(slerped(from.q, to.q, i, way[part]), 4 * i);
       });
       pose.q.set(qmul(about(turn * way.turn), slerp(rootA, unturned, way.hips)), 4 * root);
+      const upright = [...pose.q.subarray(4 * root, 4 * root + 4)] as unknown as Q;
       for (const { bones, at: off } of aside) {
         const stray = turnOf(off(share));
         for (const i of bones) pose.q.set(qmul([...pose.q.subarray(4 * i, 4 * i + 4)] as unknown as Q, stray), 4 * i);
@@ -287,7 +296,10 @@ export function router(body: Body, learned: Rules) {
       if (wanders) {
         const sk = fk(body, pose);
         const by = less(hips, sk.wp[root] as V);
-        const off = wanders(share);
+        // (the hips go to the other side of the trunk's middle as it leans)
+        const up = less(trunk(sk), sk.wp[root] as V);
+        const leant = less(up, turned(qmul(upright, undo(sk.wq[root] as Q)), up));
+        const off = less(wanders(share), leant);
         // (nobody rises off a leg)
         hips = plus(plus(hips, off), [0, -above(sk, share, by, plus(by, off)), 0]);
       }

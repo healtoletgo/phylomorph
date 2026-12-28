@@ -1,16 +1,60 @@
 // The webcam's buttons: open and close the camera, and record what is seen.
-import type { Body } from '../../../src/arising/body.ts';
+import type { Body, Pose } from '../../../src/arising/body.ts';
+import type { Face } from '../face.ts';
+import type { Point } from '../points.ts';
+import { relaxing } from '../relax.ts';
 import { retargeter } from '../retarget.ts';
 import { element, say, words } from './messages.ts';
 import { type Camera, camera, recording } from './webcam.ts';
 
 export interface Live {
   camera: Camera;
+  relax: ReturnType<typeof relaxing>;
   retarget: ReturnType<typeof retargeter>;
+  follow: ReturnType<typeof following>;
   record: ReturnType<typeof recording> | null;
 }
 
-export function cameraPanel(body: Body, on: { opened: () => void; closed: () => void; kept: () => Promise<void> }) {
+/** over how long a face follows what is seen, and goes back to being at ease when it is not, ms */
+const [FOLLOWS, EASES] = [35, 400];
+/** the face as it is shown: on its way to what is seen, or to being at ease */
+function following() {
+  const face: Face = {};
+  let looked = 0;
+  return (seen: Face | null, now: number): Face => {
+    const by = 1 - Math.exp(-(now - looked) / (seen ? FOLLOWS : EASES));
+    looked = now;
+    for (const name of new Set([...Object.keys(face), ...Object.keys(seen ?? {})]))
+      face[name] = (face[name] ?? 0) + ((seen?.[name] ?? 0) - (face[name] ?? 0)) * by;
+    return face;
+  };
+}
+/** what is not seen, in words, by its nearest part to the trunk */
+export function unseen(relaxed: readonly Point[]): string {
+  const out: string[] = [];
+  const all = new Set<string>(relaxed);
+  if (all.has('nose')) out.push('head');
+  if (all.has('hip.L') && all.has('hip.R')) out.push('hips');
+  for (const [side, own] of [
+    ['L', 'left'],
+    ['R', 'right'],
+  ] as const)
+    for (const limb of [
+      [`elbow.${side} ${own} arm`, `wrist.${side} ${own} forearm`, `knuckle.index.${side} ${own} hand`],
+      [`knee.${side} ${own} leg`, `ankle.${side} ${own} shin`, `toe.${side} ${own} foot`],
+    ]) {
+      const first = limb.find((one) => all.has(one.slice(0, one.indexOf(' '))));
+      if (first) out.push(first.slice(first.indexOf(' ') + 1));
+      else if (limb[0]?.startsWith('elbow') && all.has(`tip.index.${side}`)) out.push(`${own} fingers`);
+    }
+  return out.join(', ');
+}
+/** @param stands how the body stands at ease, for what is not seen */
+export function cameraPanel(
+  body: Body,
+  stands: Pose,
+  on: { opened: () => void; closed: () => void; kept: () => Promise<void> },
+) {
   const [camButton, recordButton, nameField] = [
     element<HTMLButtonElement>('webcam'),
     element<HTMLButtonElement>('record'),
@@ -47,7 +91,13 @@ export function cameraPanel(body: Body, on: { opened: () => void; closed: () => 
           return;
         }
         on.opened();
-        live = { camera: opened, retarget: retargeter(body), record: null };
+        live = {
+          camera: opened,
+          relax: relaxing(body, stands),
+          retarget: retargeter(body),
+          follow: following(),
+          record: null,
+        };
         camButton.textContent = 'Close the webcam';
       })
       .catch((error: unknown) => {

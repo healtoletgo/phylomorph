@@ -1,3 +1,7 @@
+/* (over whatever an element's own rule says) */
+[hidden] {
+  display: none !important;
+}
 html,
 body {
   height: 100%;
@@ -109,18 +113,45 @@ main {
   gap: 8px;
   padding: 8px 10px;
 }
-#player[hidden],
-[hidden] {
-  display: none;
-}
 #about {
-  grid-column: 1 / -1;
-  color: #9aa2ad;
-  max-height: 7em;
+  flex: none;
+  padding: 0 10px 10px;
+  color: #a9afb8;
+  max-height: 11em;
   overflow: auto;
 }
-.picture {
+#about p {
+  margin: 0 0 6px;
+}
+#about strong {
+  color: #d8dce2;
+}
+#about a {
+  color: #8fb8ea;
+}
+#about ul {
+  margin: 4px 0 8px;
+  padding-left: 16px;
+}
+#about li button {
+  padding: 0 4px;
+}
+#about small {
+  overflow-wrap: anywhere;
+}
+#picture {
   position: relative;
+}
+#picture.mirrored {
+  transform: scaleX(-1);
+}
+#viewing {
+  display: flex;
+  gap: 14px;
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  z-index: 1;
 }
 video,
 #marks {
@@ -160,4 +191,38 @@ video,
 }
 #list small {
   color: #a9afb8;
+}
+#seeking {
+  display: flex;
+  gap: 6px;
+}
+#search {
+  flex: 1;
+  min-width: 0;
+}
+#filters {
+  flex: none;
+}
+#filters fieldset {
+  border: 0;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#filters legend {
+  color: #9aa2ad;
+  padding: 0 0 3px;
+}
+#filters button {
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+#filters button[aria-pressed="true"] {
+  background: #33465f;
+  border-color: #6d8bb3;
+}
+#filters button:disabled {
+  opacity: 0.4;
 }

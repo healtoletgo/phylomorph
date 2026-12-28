@@ -20,7 +20,7 @@ import {
   unit,
   type V,
 } from '../../src/arising/turns.ts';
-import { middle, type Points, pointsOf, SIDES, type Side } from './points.ts';
+import { fingerPointsOf, fingersOf, middle, type Point, type Points, pointsOf, SIDES, type Side } from './points.ts';
 
 const NONE: Q = [0, 0, 0, 1];
 const X: V = [1, 0, 0];
@@ -102,8 +102,21 @@ function resting(body: Body) {
   const still = new Float32Array(bones.length * 4);
   for (let i = 0; i < bones.length; i++) still[4 * i + 3] = 1;
   const atRest = fk(body, { p: [0, 0, 0], q: still });
-  const rest = pointsOf(body, atRest) as Required<Points>;
+  const rest = { ...pointsOf(body, atRest), ...fingerPointsOf(body, atRest) } as Required<Points>;
   return { bone, rest };
+}
+/** each finger's bones the way its joints go, carried by the bone before; those that are not seen are as the hand has them */
+function* fingers(points: Points, rest: Required<Points>, side: Side, hand: Q): Generator<[string, Q]> {
+  for (const [finger, joints] of fingersOf(side).entries()) {
+    let turn = hand;
+    for (let k = 0; k < 3; k++) {
+      const [from, to] = [joints[k] as Point, joints[k + 1] as Point];
+      const [a, b] = [points[from], points[to]];
+      if (!a || !b) break;
+      turn = qmul(turnTo(turned(turn, unit(less(rest[to], rest[from]))), unit(less(b, a))), turn);
+      yield [`finger${finger + 1}-${k + 1}.${side}`, turn];
+    }
+  }
 }
 /** A retargeter for one performer in one take: what is not seen stays as it was in the frame before, so frames are given in order. */
 export function retargeter(body: Body) {
@@ -251,6 +264,7 @@ export function retargeter(body: Body) {
       const roll = had === undefined ? to : had + Math.max(-ROLLS, Math.min(ROLLS, to - had));
       rolls.set(side, roll);
       end(`lowerarm02.${side}`, turn, qmul(turnAbout(fore, roll / 2), turn));
+      for (const [name, bent] of fingers(points, rest, side, of(bone(`wrist.${side}`)))) give(name, bent);
     }
     function leg(side: Side): void {
       const [hip, knee, ankle] = [points[`hip.${side}`], points[`knee.${side}`], points[`ankle.${side}`]];
@@ -294,8 +308,7 @@ export function retargeter(body: Body) {
     // (the middle of the hips goes where it was seen: how big the performer was, and the ground, are for what comes after)
     const placed = fk(body, { p: [0, 0, 0], q });
     const at = hips ? less(hips, middle(pointsOf(body, placed), 'hip') as V) : ([0, body.rest[1] ?? 0, 0] as V);
-    const pose: Pose = { p: plus(at, [0, 0, 0]), q };
-    return { pose, sk: fk(body, pose), unseen };
+    return { pose: { p: at, q }, sk: fk(body, { p: at, q }), unseen };
   };
 }
 
