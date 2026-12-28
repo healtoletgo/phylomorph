@@ -10,7 +10,7 @@ import { filtering } from './filter.ts';
 import { type Stage, stageOn } from './gl.ts';
 import { going } from './going.ts';
 import { type Listed, showList, showPoses } from './list.ts';
-import { element, get, say, words } from './messages.ts';
+import { element, get, iconOf, say, words } from './messages.ts';
 import { cameraPanel, type Live, unseen } from './panel.ts';
 import { player } from './player.ts';
 import { poseFrom, takeFrom } from './provenance.ts';
@@ -54,12 +54,26 @@ function mirroring(stage: Stage): void {
     element('picture').classList.toggle('mirrored', mirror.checked);
   };
 }
-function choosing(chosen: (kind: 'poses' | 'takes') => void): void {
-  for (const one of ['poses', 'takes'] as const)
+const KINDS = ['poses', 'takes', 'webcam'] as const;
+type Kind = (typeof KINDS)[number];
+function choosing(chosen: (kind: Kind) => void): void {
+  for (const one of KINDS)
     element(one).onclick = () => {
-      for (const each of ['poses', 'takes']) element(each).setAttribute('aria-pressed', String(each === one));
+      for (const each of KINDS) element(each).setAttribute('aria-pressed', String(each === one));
+      element('listing').hidden = one === 'webcam';
+      element('camera').hidden = one !== 'webcam';
       chosen(one);
     };
+}
+/** while something is recorded the other tabs wait: to leave would lose it */
+function staying(now: boolean): void {
+  for (const one of ['poses', 'takes']) element<HTMLButtonElement>(one).disabled = now;
+}
+const playIs = (on: boolean): void => iconOf(element('play'), on ? 'pause' : 'play', on ? 'Pause' : 'Play');
+/** the controls under the stage, and for a pose the way to it: those of what the body is doing */
+function controls(of: 'going' | 'player' | null): void {
+  element('going').hidden = element('way').hidden = of !== 'going';
+  element('player').hidden = of !== 'player';
 }
 function sayTimes({ look, pose }: { look: number; pose: number }, live: boolean): void {
   element('times').textContent =
@@ -87,11 +101,7 @@ async function start(): Promise<void> {
   const { stand, draw } = standing(body, stage);
   const faced = facer(body, (await (await get('blendshapes.json')).json()) as Blendshapes);
   const [list, search, count] = [element('list'), element<HTMLInputElement>('search'), element('count')];
-  const [playButton, seek, figureBox] = [
-    element<HTMLButtonElement>('play'),
-    element<HTMLInputElement>('seek'),
-    element<HTMLInputElement>('figure'),
-  ];
+  const [seek, figureBox] = [element<HTMLInputElement>('seek'), element<HTMLInputElement>('figure')];
 
   // What the body is doing: going to a pose of the library, unless a take plays or the camera is open.
   let playing: { take: Listed; play: ReturnType<typeof player>; seconds: number; going: boolean } | null = null;
@@ -106,7 +116,7 @@ async function start(): Promise<void> {
   };
 
   // the poses
-  let kind: 'poses' | 'takes' = 'poses';
+  let kind: Exclude<Kind, 'webcam'> = 'poses';
   // (whether the body is in a pose of the library, or on its way to one)
   let posed = true;
   const { poses, from } = (await (await get('poses.json')).json()) as Pick<Poses, 'poses' | 'from'>;
@@ -117,8 +127,7 @@ async function start(): Promise<void> {
     picked++;
     cam.stop();
     posed = true;
-    element('player').hidden = true;
-    element('going').hidden = false;
+    controls('going');
     sayFrom();
     listTakes();
   });
@@ -126,6 +135,8 @@ async function start(): Promise<void> {
   const stands = trip.now();
   pose(stands);
   choosing((one) => {
+    if (one === 'webcam') return cam.open();
+    cam.stop();
     kind = one;
     listTakes();
   });
@@ -141,7 +152,7 @@ async function start(): Promise<void> {
   const listTakes = () => {
     filters.show(kind);
     if (kind === 'poses') {
-      const here = playing || cam.live() ? null : trip.entry();
+      const here = posed ? trip.entry() : null;
       count.textContent = showPoses(list, poses, search.value, filters.poses.passes, here, trip.go);
       return;
     }
@@ -182,19 +193,18 @@ async function start(): Promise<void> {
     cam.stop();
     playing = { take: t, play: player(body, take, stands, faced), seconds: 0, going: true };
     seek.max = String(playing.play.seconds);
-    element('player').hidden = false;
-    element('going').hidden = true;
+    controls('player');
     posed = false;
     playing.seconds = seconds;
     takeFrom(take);
-    playButton.textContent = 'Pause';
+    playIs(true);
     listTakes();
   }
   search.oninput = listTakes;
-  playButton.onclick = () => {
+  element('play').onclick = () => {
     if (!playing) return;
     playing.going = !playing.going;
-    playButton.textContent = playing.going ? 'Pause' : 'Play';
+    playIs(playing.going);
   };
   seek.oninput = () => {
     if (playing) playing.seconds = Number(seek.value);
@@ -206,8 +216,7 @@ async function start(): Promise<void> {
       playing = null;
       picked++;
       posed = false;
-      element('player').hidden = true;
-      element('going').hidden = true;
+      controls(null);
       element('about').textContent = 'Your webcam, now. Nothing of it is kept unless you record.';
       element('messages').replaceChildren();
       listTakes();
@@ -216,6 +225,7 @@ async function start(): Promise<void> {
     closed() {
       element('about').textContent = 'Your webcam, as it last saw you. It is closed.';
     },
+    recording: staying,
     kept: loadList,
   });
 

@@ -9,7 +9,7 @@ body {
 }
 body {
   display: grid;
-  grid-template-columns: 17rem 1fr 20rem;
+  grid-template-columns: 18rem 1fr;
   grid-template-rows: 100%;
   background: #15181d;
   color: #d8dce2;
@@ -17,18 +17,52 @@ body {
     13px / 1.4 system-ui,
     sans-serif;
 }
-aside,
-section {
+aside {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 10px;
   min-height: 0;
-  overflow: auto;
 }
-h1 {
-  font-size: 15px;
+#listing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.icon {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* (a box to tick, shown as its icon) */
+.toggle {
+  position: relative;
+  background: #262b33;
+  border: 1px solid #3a414c;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.toggle input {
+  position: absolute;
+  inset: 0;
   margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.toggle:has(:checked) {
+  background: #33465f;
+  border-color: #6d8bb3;
+}
+.toggle:has(:focus-visible) {
+  outline: 2px solid #8fb8ea;
 }
 p {
   margin: 0;
@@ -88,7 +122,7 @@ main {
 }
 #messages {
   position: absolute;
-  top: 28px;
+  top: 42px;
   left: 10px;
   right: 10px;
   margin: 0;
@@ -108,17 +142,18 @@ main {
 }
 #player {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 6px 10px;
 }
-#about {
+/* (a few lines, and the rest is scrolled to, so that the stage has the room) */
+#caption {
   flex: none;
-  padding: 0 10px 10px;
-  color: #a9afb8;
-  max-height: 11em;
+  height: 4.2em;
   overflow: auto;
+  padding: 0 10px 6px;
+  color: #a9afb8;
 }
 #about p {
   margin: 0 0 6px;
@@ -147,7 +182,7 @@ main {
 }
 #viewing {
   display: flex;
-  gap: 14px;
+  gap: 6px;
   position: absolute;
   top: 6px;
   right: 10px;
@@ -167,6 +202,8 @@ video,
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
+  overflow: auto;
 }
 
 #kinds {
@@ -174,20 +211,32 @@ video,
   gap: 6px;
 }
 #kinds button {
-  flex: 1;
+  flex: auto;
+  padding: 4px 6px;
+  white-space: nowrap;
 }
 #kinds button[aria-pressed="true"] {
   background: #33465f;
 }
+#kinds button:disabled {
+  opacity: 0.4;
+}
 #going {
-  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
 }
-#going label {
-  margin-left: 12px;
+#pace {
+  vertical-align: middle;
 }
-#way {
-  margin-top: 6px;
-  color: #a9afb8;
+#recording {
+  display: flex;
+  gap: 6px;
+}
+#name {
+  flex: 1;
+  min-width: 0;
 }
 #list small {
   color: #a9afb8;
@@ -202,6 +251,8 @@ video,
 }
 #filters {
   flex: none;
+  max-height: 45%;
+  overflow: auto;
 }
 #filters fieldset {
   border: 0;
