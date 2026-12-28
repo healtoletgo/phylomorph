@@ -442,10 +442,11 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   return vec4f(xy[i], 0, 1);
 }
 @fragment fn water_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let hit = textureLoad(hits, vec2i(pixel.xy), 0).x;   // under 0 the land's distance, over 0 the sea's, 0 the sky
+  let onIt = pictureAt(pixel.xy);
+  let hit = textureLoad(hits, vec2i(onIt), 0).x;   // under 0 the land's distance, over 0 the sea's, 0 the sky
   // (a discard alone does not end the work: the pixel goes on to its return and is thrown away there)
   if (hit == 0.0) { discard; return vec4f(0.0); }
-  let ray = north(rayOf(pixel.xy));
+  let ray = north(rayOf(onIt));
   let met = ray * abs(hit);
   let ocean = water.clear.z;
   var level = ocean;

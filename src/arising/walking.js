@@ -36,9 +36,9 @@ fn oval(p: vec2f, middle: vec2f, size: vec2f) -> f32 {
   return exp(-1.4 * pow(dot(q, q), 2.0));
 }
 @fragment fn print_fs(s: Print) -> @location(0) vec4f {
-  let far = abs(textureLoad(ground, vec2i(s.clip.xy), 0).x);
+  let far = abs(textureLoad(ground, vec2i(pictureAt(s.clip.xy)), 0).x);
   if far == 0.0 { return vec4f(0.0); }
-  let off = rayOf(s.clip.xy) * far - s.at.xyz;
+  let off = rayOf(pictureAt(s.clip.xy)) * far - s.at.xyz;
   // along the foot and across it, on the ground
   // (a little over life size)
   let p = vec2f(dot(off.xz, s.how.xy), dot(off.xz, vec2f(s.how.y, -s.how.x)) * s.how.z) / 1.5;

@@ -119,12 +119,13 @@ fn streak(m: Meteor, rd: vec3f) -> vec3f {
   return mix(m.colour.rgb, vec3f(1.0), (1.0 - smoothstep(0.0, 0.3, w)) * 0.7) * core * shape * m.colour.w;
 }
 @fragment fn night_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let way = rayOf(pixel.xy);
+  let onIt = pictureAt(pixel.xy);
+  let way = rayOf(onIt);
   // (a discard alone does not end the work)
-  if (textureLoad(hits, vec2i(pixel.xy), 0).x != 0.0 || way.y <= 0.02) { discard; return vec4f(0.0); }
+  if (textureLoad(hits, vec2i(onIt), 0).x != 0.0 || way.y <= 0.02) { discard; return vec4f(0.0); }
   // (four samples round the pixel take out the grain of the march)
   let texel = 1.0 / vec2f(textureDimensions(soft));
-  let uv = pixel.xy / ${EVERY}.0 * texel;
+  let uv = onIt / ${EVERY}.0 * texel;
   var light = vec3f(0.0);
   for (var i = 0; i < 4; i++) {
     let to = vec2f(f32(i & 1), f32(i >> 1)) * 2.0 - 1.0;

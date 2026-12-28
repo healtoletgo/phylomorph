@@ -647,3 +647,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-28 | orin (Opus) | The words for fingers, faces and where things come from, and the page's new controls | 179,447 | movement |
 | 2026-12-28 | fork (Opus) | Tai chi made smoother: a drift is no longer learned as a tremble | 185,479 | movement |
 | 2026-12-28 | orin (Opus) | Naming review of where poses come from: takes, page, source | 60,016 | movement |
+| 2026-12-28 | builder | a kept picture made in eight parts, each in small textures of its own, through a moved window | 179,002 | 46 calls |

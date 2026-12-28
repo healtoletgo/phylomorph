@@ -81,13 +81,14 @@ struct Shell { @builtin(position) clip: vec4f, @location(0) @interpolate(flat) f
   return Shell(vec4f(xy[i], from_ / (from_ + 50.0), 1.0), from_, mistMoved());
 }
 @fragment fn mist_fs(s: Shell) -> @location(0) vec4f {
-  let way = rayOf(s.clip.xy);
-  let hit = abs(textureLoad(ground, vec2i(s.clip.xy), 0).x);
+  let onIt = pictureAt(s.clip.xy);
+  let way = rayOf(onIt);
+  let hit = abs(textureLoad(ground, vec2i(onIt), 0).x);
   let long = min(s.from_ * ${GROWS}, select(hit, 1e9, hit == 0.0)) - s.from_;
   // (nothing so high up holds any)
   if long <= 0.0 || min(way.y * s.from_, way.y * (s.from_ + long)) > 60.0 { return vec4f(0.0); }
   // each pixel looks at its own share of a step, so that no step is seen as an edge
-  let start = fract(52.9829189 * fract(0.06711056 * s.clip.x + 0.00583715 * s.clip.y));
+  let start = fract(52.9829189 * fract(0.06711056 * onIt.x + 0.00583715 * onIt.y));
   let under = underRay(way);
   // (its least swirl is 9 m wide)
   let looks = clamp(i32(ceil(long / 5.0)), 1, 3);

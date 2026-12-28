@@ -739,11 +739,12 @@ impl Mountains {
     }
     fn code_with(&self, image: &Plan) -> String {
         let fs = "@fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f {
-            let h=textureLoad(saved,vec2i(p.xy),0);
-            return vec4f(display(evaluate(vec3f(p.xy,h.x),h.yzw)),1.);
+            let at=p.xy+part.xy;
+            let h=textureLoad(saved,vec2i(at),0);
+            return vec4f(display(evaluate(vec3f(at,h.x),h.yzw)),1.);
         }";
         format!(
-            "{VERTEX}{}{}{}@group(0) @binding(1) var saved:texture_2d<f32>;{fs}",
+            "{VERTEX}{}{}{}@group(0) @binding(1) var saved:texture_2d<f32>;@group(0) @binding(6) var<uniform> part:vec4f;{fs}",
             day::DISPLAY,
             image.function(),
             shadow_code(2)

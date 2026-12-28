@@ -30,8 +30,9 @@ struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32 }
   return vec4f(here.xy + corner * wide * here.w, front.z / front.w * here.w, here.w);
 }
 @fragment fn resting_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let way = rayOf(pixel.xy);
-  let far = abs(textureLoad(ground, vec2i(pixel.xy), 0).x);
+  let onIt = pictureAt(pixel.xy);
+  let way = rayOf(onIt);
+  let far = abs(textureLoad(ground, vec2i(onIt), 0).x);
   let middle = resting.place.xyz / resting.away;
   // on the land it is as round as the land lets it be; in the sky, and on a person, it is round
   let across = length(way - middle) * resting.away;
@@ -55,7 +56,7 @@ const WAVES = /* wgsl */ `${RING}
   // what shows there, whatever it is: a trunk, a leaf, someone's back or the land (clipOf's depth, the other way about)
   let depth = textureLoad(solids, vec2i(pixel.xy), 0);
   if depth >= 1.0 { discard; return vec4f(0.0); }
-  let much = ringAt(rayOf(pixel.xy) * 50.0 * depth / (1.0 - depth), ring);
+  let much = ringAt(rayOf(pictureAt(pixel.xy)) * 50.0 * depth / (1.0 - depth), ring);
   if much < 0.002 { discard; return vec4f(0.0); }
   return vec4f(ringLight(much, ring), 0.0);
 }`;

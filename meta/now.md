@@ -6,7 +6,7 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 996b9454:** a kept screen 15 ms (turning 6, wind 3.8, people 3.3; all three cut since, not yet measured there), a turn 69 screens/s, a picture in pieces 1.8 s. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`, 60 ms) until water moves by itself. A first load freezes up to 1.7 s; the report now says in which call. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** **Next:** patches painted whole, one pass each (every piece now fetches and puts back the whole picture, about 5 ms); water; the four bark programs, 2 to 5 s each there, could be made at compile. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**.
+**A14, build 996b9454:** a kept screen 15 ms (cut since, not measured there), a turn 69 screens/s, a picture in pieces 1.8 s. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`, 60 ms) until water moves by itself. A first load freezes up to 1.7 s; the report now says in which call. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** **Just live:** a kept picture is made in eight parts, each in small textures (`parts.js`); only his A14 can say whether it helps. **Next:** water; the four bark programs, 2 to 5 s each there, could be made at compile. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
