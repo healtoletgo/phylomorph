@@ -103,6 +103,17 @@ for judging alone. Recorded moves go through the same retargeting first, or it w
 
 Numbers find what is wrong and where. Shawn still says whether it is beautiful.
 
+## The open collections, 28 December
+
+Shawn brought a list of open movement data to mine. Each licence is read at the data's own record, not taken from the list. Five are in:
+HOLD, 100STYLE, ACCAD, Korean acted feelings and what is whole of the MPI's. `scripts/movement/README.md` says what was taken of each and
+what is wrong with them. They bring what was missing, everyday movement and feelings: 355 poses that are not tai chi or yoga became 954.
+
+- **A feeling is acted,** and a take says so.
+- **One performer is not an art.** HOLD and 100STYLE are a person each, and count for one of six.
+- **What was not recorded did not keep still.** The Korean recordings have no hands, and taught at first that hands never stray.
+- **Seated people** without the seat they sat on give hardly a pose: 1 from the MPI's 287 takes. Their moves are learned from.
+
 ## How people vary, measured on 27 December
 
 From 7,941 moves by 76 people. The numbers are in `rules.json`, and `scripts/movement/README.md` says how they are used.

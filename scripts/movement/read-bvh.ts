@@ -35,7 +35,8 @@ export function takeOfBvh(
         const at = off
           ? plus(p[joint] as V, turned(q[joint] as [number, number, number, number], [...off]))
           : (p[joint] as V);
-        return at.map((x) => x * layout.unit) as V;
+        const [x, y, z] = at.map((one) => one * layout.unit) as V;
+        return layout.up === 'y' ? [x, y, z] : [x, z, -y];
       }),
     );
   }

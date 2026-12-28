@@ -4,15 +4,19 @@ import { execFileSync, fork } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AT_ONCE } from './at-once.ts';
 import { kept } from './kept.ts';
-import { LAYOUTS, MARKS } from './layouts.ts';
+import { LAYOUTS, type Layout, MARKS } from './layouts.ts';
 import { takeOfBvh } from './read-bvh.ts';
 import { takesOfC3d } from './read-c3d.ts';
+import { takeOfCsv } from './read-csv.ts';
+import { middleOf, styleSays } from './read-style.ts';
 import { takeOfVideo } from './read-video.ts';
+import { accadSays, acted, holdSays } from './says.ts';
 import { DATABASES } from './sources.ts';
-import { believable, type Take } from './take.ts';
+import { believable, type Source, type Take } from './take.ts';
+import { wholeIn } from './zip.ts';
 
-const AT_ONCE = 4;
 const SELF = fileURLToPath(import.meta.url);
 
 type Read = { name: string; take?: Take; error?: Error };
@@ -55,6 +59,149 @@ function cmu(): Reader {
         }
       }
     },
+  };
+}
+/** takes of BVH files, one at a time */
+function* bvhTakes(
+  names: readonly string[],
+  layout: Layout | ((text: string) => Layout),
+  bytes: (name: string) => Buffer,
+  about: (name: string) => { name: string; person: string; says: string; source: Omit<Source, 'sha256'> },
+): Generator<Read> {
+  for (const name of names)
+    try {
+      const file = bytes(name);
+      const own = typeof layout === 'function' ? layout(file.toString('utf8')) : layout;
+      yield { name, take: takeOfBvh(file, own, about(name)) };
+    } catch (error) {
+      yield { name, error: error as Error };
+    }
+}
+function hold(): Reader {
+  const { page, licence, credit, files } = DATABASES.hold;
+  return {
+    names: () => files.map((file) => file.name),
+    read: (names) =>
+      bvhTakes(
+        names,
+        (text) => (text.includes('LeftHandIndex1') ? LAYOUTS.holdFingers : LAYOUTS.hold),
+        (name) => fs.readFileSync(kept('hold', name)),
+        (file) => {
+          const name = file.replace('.bvh', '');
+          return { name: `hold ${name}`, person: 'hold', says: holdSays(name), source: { url: page, licence, credit } };
+        },
+      ),
+  };
+}
+function accad(): Reader {
+  const { page, licence, credit, files } = DATABASES.accad;
+  const zipOf = new Map(
+    files.flatMap(({ name: zip }) =>
+      inside(kept('accad', zip))
+        .filter((name) => name.endsWith('.bvh'))
+        .map((name) => [name, kept('accad', zip)] as const),
+    ),
+  );
+  return {
+    names: () => [...zipOf.keys()],
+    read: (names) =>
+      bvhTakes(
+        names,
+        LAYOUTS.accad,
+        (name) => execFileSync('unzip', ['-p', zipOf.get(name) as string, name], { maxBuffer: 1 << 28 }),
+        (file) => {
+          const name = path.basename(file, '.bvh');
+          const person = `accad ${name.split('_')[0]}`;
+          return { name: `accad ${name}`, person, says: accadSays(name), source: { url: page, licence, credit } };
+        },
+      ),
+  };
+}
+/** what each number at the end of a name is, by the source's page */
+const FEELINGS = ['happy', 'sad', 'surprised', 'angry', 'disgust', 'fearful', 'neutral'];
+function korean(): Reader {
+  const { page, licence, credit } = DATABASES.korean;
+  const zip = kept('korean', 'motion.zip');
+  return {
+    // (`person_block_trial_feeling.csv`: the first trial of each of the four blocks, so everybody and all they act, a fifth as often)
+    names: () => inside(zip).filter((name) => /(^|\/)\d+_\d_1_[1-7]\.csv$/.test(name) && !name.includes('__MACOSX')),
+    read: function* (names) {
+      for (const name of names)
+        try {
+          const own = path.basename(name, '.csv');
+          const [person, , , feeling] = own.split('_');
+          const about = {
+            ...{
+              name: `korean ${own}`,
+              person: `korean ${person}`,
+              says: acted(FEELINGS[Number(feeling) - 1] as string),
+            },
+            source: { url: page, licence, credit },
+          };
+          yield { name, take: takeOfCsv(execFileSync('unzip', ['-p', zip, name], { maxBuffer: 1 << 26 }), about) };
+        } catch (error) {
+          yield { name, error: error as Error };
+        }
+    },
+  };
+}
+function style(): Reader {
+  const { page, licence, credit } = DATABASES.style;
+  const zip = kept('style', '100STYLE.zip');
+  return {
+    names: () => inside(zip).filter((name) => /_(ID|FW)\.bvh$/.test(name) && !name.includes('__MACOSX')),
+    read: function* (names) {
+      const read = bvhTakes(
+        names,
+        LAYOUTS.style,
+        (name) => execFileSync('unzip', ['-p', zip, name], { maxBuffer: 1 << 28 }),
+        (file) => {
+          const name = path.basename(file, '.bvh');
+          return {
+            name: `style ${name}`,
+            person: 'style',
+            says: styleSays(name),
+            source: { url: page, licence, credit },
+          };
+        },
+      );
+      for (const one of read)
+        try {
+          yield one.take ? { name: one.name, take: middleOf(one.take) } : one;
+        } catch (error) {
+          yield { name: one.name, error: error as Error };
+        }
+    },
+  };
+}
+function mpi(): Reader {
+  const { page, licence, credit } = DATABASES.mpi;
+  const { files, broken } = wholeIn(fs.readFileSync(kept('mpi', 'bvh.zip')));
+  return {
+    names: () => {
+      if (broken) process.stdout.write(`mpi: its zip breaks off in ${broken}, and what is before that is read\n`);
+      return [...files.keys()].filter((name) => name.endsWith('.bvh'));
+    },
+    read: (names) =>
+      bvhTakes(
+        names,
+        LAYOUTS.mpi,
+        (name) => files.get(name) as Buffer,
+        (file) => {
+          const name = path.basename(file, '.bvh');
+          const feeling = /anger|fear|joy|pride|sadness|surprise|relief|disgust|shame|amusement|neutral/i.exec(
+            name,
+          )?.[0];
+          if (!feeling) throw new Error(`${name} does not name its feeling as the others do.`);
+          const says = `${acted(feeling)}${name.includes('_ftf_') ? ', telling a story' : ''}`;
+          return {
+            name: `mpi ${name}`,
+            person: `mpi ${name.split('_')[0]}`,
+            says,
+            source: { url: page, licence, credit },
+          };
+        },
+      ),
   };
 }
 const STANCE: Record<string, string> = {
@@ -149,7 +296,9 @@ function videos(): Reader {
     },
   };
 }
-const READERS: Record<string, () => Reader> = { cmu, stances, umons, kyokushin, videos };
+const READERS: Record<string, () => Reader> = {
+  ...{ cmu, stances, umons, kyokushin, videos, hold, accad, mpi, korean, style },
+};
 export const takeFile = (source: string, name: string): string =>
   kept('takes', source, `${name.replace(/\.\w+$/, '').replaceAll('/', ' ')}.json`);
 

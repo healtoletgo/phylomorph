@@ -1,9 +1,10 @@
 // What people's moves teach, learned from three people in four and tried on the fourth: how long a move takes, when each part goes,
 // and how a foot steps (meta/design/movement-library.md, "What people's movement teaches"). `movement.ts learn`.
 import fs from 'node:fs';
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
 import { dot, less, long, type Q, type V } from '../../src/arising/turns.ts';
+import { atOnce } from './at-once.ts';
 import { moving } from './contacts.ts';
 import { takeFiles } from './index.ts';
 import { holdsIn, onWhat } from './index-poses.ts';
@@ -18,10 +19,10 @@ import { believable, checked, type Take } from './take.ts';
 import { type Shown, signer, told } from './tell.ts';
 import { HARMONICS, harmonicsIn, NOWHERE, placesAside, turnsAside } from './variation.ts';
 
-const AT_ONCE = 6;
 /** a move whose way is longer than this for its ends went by way of something else, and does not teach how one goes there */
 const DIRECT = 1.6;
-/** the most takes of one source that are tried */
+/** the most takes of one person that are learned from, and of one source that are tried */
+const OF_ONE = 120;
 const TRIES = 360;
 const RULES = new URL('library/rules.json', import.meta.url);
 
@@ -125,8 +126,8 @@ function stepsOf(sks: readonly Skeleton[]): Seen['steps'] {
 }
 /** the middle size of what is drawn evenly to every side, in deviations: to the two sides of a way, and to three */
 const SIDEWAYS = { two: 1.177, three: 1.538 };
-/** how far each part strayed to the side of its way */
-function asideOf(poses: readonly Pose[], places: readonly V[]): Seen['aside'] {
+/** How far each part strayed to the side of its way. A bone that was not seen (`unseen`) says nothing: it is not one that kept still. */
+function asideOf(poses: readonly Pose[], places: readonly V[], unseen: ReadonlySet<string>): Seen['aside'] {
   const of = (part: Part, { gone, aside }: { gone: V; aside: V[] }, nowhere: number): Seen['aside'][number] => {
     const axes = ([0, 1, 2] as const).map((axis) => harmonicsIn(aside.map((v) => v[axis])));
     const size = long(gone) < nowhere ? SIDEWAYS.three : SIDEWAYS.two;
@@ -138,34 +139,38 @@ function asideOf(poses: readonly Pose[], places: readonly V[]): Seen['aside'] {
   };
   return [
     of('place', placesAside(places), NOWHERE.place),
-    ...STRAYS.map(([part, [bone]]) => {
+    ...STRAYS.filter(([, [bone]]) => !unseen.has(bone as string)).map(([part, [bone]]) => {
       const i = body.h.bones.indexOf(bone as string);
       const turns = poses.map(({ q }) => [...q.subarray(4 * i, 4 * i + 4)] as unknown as Q);
       return of(part, turnsAside(turns), NOWHERE.turn);
     }),
   ];
 }
-type Job = { files: string[]; rules?: Rules[] };
+type Job = { mine: string[]; rules?: Rules[] };
 type Made = { seen: Seen[]; tried: Tried[]; shown: Shown[] };
 async function inParts(files: readonly string[], rules?: Rules[]): Promise<Made> {
-  const parts = await Promise.all(
-    Array.from(
-      { length: AT_ONCE },
-      (_, part) =>
-        new Promise<Made>((done, fail) => {
-          const job: Job = { files: files.filter((_name, i) => i % AT_ONCE === part), ...(rules && { rules }) };
-          const run = new Worker(new URL(import.meta.url), { workerData: job });
-          run.on('message', done);
-          run.on('error', fail);
-          run.on('exit', (code) => code && fail(new Error(`A worker that learns ended with ${code}.`)));
-        }),
-    ),
-  );
+  const parts = await atOnce<Made>(import.meta.url, files, { ...(rules && { rules }) });
   return {
     seen: parts.flatMap((part) => part.seen),
     tried: parts.flatMap((part) => part.tried),
     shown: parts.flatMap((part) => part.shown),
   };
+}
+/** who a take is of, from its first words: the rest of it is long */
+function personOf(file: string): string {
+  const start = Buffer.alloc(4096);
+  const open = fs.openSync(kept('takes', file), 'r');
+  fs.readSync(open, start);
+  fs.closeSync(open);
+  const found = /"person":("(?:[^"\\]|\\.)*")/.exec(start.toString('utf8'))?.[1];
+  if (!found) throw new Error(`${file} does not say near its start who it is of. Read it again.`);
+  return JSON.parse(found) as string;
+}
+/** at most so many of each group, evenly through it */
+function someOf(list: readonly string[], of: (file: string) => string, most: number): string[] {
+  const groups = new Map<string, string[]>();
+  for (const file of list) groups.set(of(file), [...(groups.get(of(file)) ?? []), file]);
+  return [...groups.values()].flatMap((same) => same.filter((_, i) => i % Math.ceil(same.length / most) === 0));
 }
 
 /** how far two different people are apart in the same move: the yardstick */
@@ -183,7 +188,8 @@ function yardstick(tried: readonly Tried[]): { apart: number; pairs: number } {
 }
 export async function learnAll(): Promise<void> {
   const began = performance.now();
-  const files = takeFiles();
+  // (each person counts once however many they are, so that more than this of one of them teach little)
+  const files = someOf(takeFiles(), personOf, OF_ONE);
   const { seen } = await inParts(files);
   const people = new Set(seen.map(({ person }) => person));
   const say = (words: string): void => void process.stdout.write(`${words}\n`);
@@ -191,11 +197,8 @@ export async function learnAll(): Promise<void> {
   const rules = Array.from({ length: FOLDS }, (_, fold) =>
     rulesFrom(seen.filter(({ person }) => foldOf(person) !== fold)),
   );
-  // (so many takes of each source, evenly through it, say as much as all of them and take a third of the time)
-  const some = files.filter((file, i) => {
-    const same = files.filter((other) => other.split('/')[0] === file.split('/')[0]);
-    return (i - files.indexOf(same[0] as string)) % Math.ceil(same.length / TRIES) === 0;
-  });
+  // (so many takes of each source say as much as all of them)
+  const some = someOf(files, (file) => file.split('/')[0] as string, TRIES);
   const { tried, shown } = await inParts(some, rules);
   say('each tried by rules learned without its person. Degrees from the person, all through the move:');
   const by = new Map<string, Tried[]>();
@@ -271,7 +274,7 @@ function plain(from: Pose, to: Pose, at: number): Pose {
   return { p: [0, 1, 2].map((k) => (from.p[k] as number) * (1 - at) + (to.p[k] as number) * at) as V, q };
 }
 if (!isMainThread) {
-  const { files, rules } = workerData as Job;
+  const { mine, rules } = workerData as Job;
   const shape = shaper(body);
   const trunk = trunkOf(body);
   const root = body.h.parents.indexOf(-1);
@@ -287,7 +290,11 @@ if (!isMainThread) {
     }),
   }));
   /** what a move shows, a person's or ours, from the body at even times through it */
-  const seenIn = (looks: readonly Pose[], about: Pick<Seen, 'person' | 'source' | 'seconds' | 'far'>): Seen => {
+  const seenIn = (
+    looks: readonly Pose[],
+    about: Pick<Seen, 'person' | 'source' | 'seconds' | 'far'>,
+    unseen: ReadonlySet<string>,
+  ): Seen => {
     const at = looks.map((pose) => fk(body, pose));
     let last = facing(body, at[0] as Skeleton);
     let sum = 0;
@@ -302,15 +309,20 @@ if (!isMainThread) {
       ...about,
       order: orderOf(at.map(shape), turns, places),
       steps: stepsOf(at),
-      aside: asideOf(looks, at.map(trunk)),
+      aside: asideOf(looks, at.map(trunk), unseen),
       feet: feetIn(at),
     };
   };
-  const out: Made = { seen: [], tried: [], shown: [] };
   const sign = signer(body);
-  for (const file of files) {
+  const all = mine.map((file): Made => {
+    const out: Made = { seen: [], tried: [], shown: [] };
+    const named = [...file].reduce((sum, c) => (Math.imul(sum, 31) + c.charCodeAt(0)) >>> 0, 7);
     const { take } = believable(checked(JSON.parse(fs.readFileSync(kept('takes', file), 'utf8')) as Take));
     const go = routes?.[foldOf(take.person)];
+    // (a wrist alone does not say how the hand is turned)
+    const unseen = new Set(
+      SIDES.filter((side) => !take.points.includes(`knuckle.index.${side}`)).map((side) => `wrist.${side}`),
+    );
     const { poses, seen, together } = moving(body, take);
     const sks = poses.map((pose) => fk(body, pose));
     const shapes = sks.map(shape);
@@ -337,13 +349,13 @@ if (!isMainThread) {
       const at = looks.map((pose) => fk(body, pose));
       const now = at.map(shape);
       if (!go) {
-        out.seen.push(seenIn(looks, about));
+        out.seen.push(seenIn(looks, about, unseen));
         continue;
       }
       const [from, to] = [poses[move.from], poses[move.to]] as [Pose, Pose];
       const route = go.ours(from, to, { sources: [source] });
-      // (one of the many ways, picked by the number of the move)
-      const varying = go.ours(from, to, { sources: [source], seed: out.tried.length + 1 });
+      // (one of the many ways, picked by the take's name and the number of the move in it)
+      const varying = go.ours(from, to, { sources: [source], seed: named + out.tried.length });
       const ways: Record<string, (x: number) => Pose> = {
         ours: route.at,
         'without order': go['without order'](from, to).at,
@@ -379,10 +391,11 @@ if (!isMainThread) {
       out.tried.push({
         ...about,
         said: route.seconds,
-        theirs: seenIn(looks, about),
+        theirs: seenIn(looks, about, unseen),
         again: seenIn(
           Array.from({ length: LOOKS }, (_, k) => varying.at(k / (LOOKS - 1))),
           { ...about, seconds: varying.seconds },
+          unseen,
         ),
         apart,
         hips,
@@ -390,6 +403,7 @@ if (!isMainThread) {
         shape: now,
       });
     }
-  }
-  parentPort?.postMessage(out);
+    return out;
+  });
+  parentPort?.postMessage(all);
 }

@@ -37,7 +37,10 @@ export function readBvh(text: string, name: string): Bvh {
       const parent = open.at(-1) ?? -1;
       if (word === 'ROOT' && joints.length) wrong(i + 1, 'a second ROOT, and this reads one body to a file');
       if (word !== 'ROOT' && parent < 0) wrong(i + 1, `${word} stands outside every joint`);
-      const named = word === 'End' ? `${joints[parent]?.name} end` : words.slice(1).join(' ');
+      // (a joint may end in several places)
+      const ends = joints.filter((one) => one.parent === parent && one.name.includes(' end')).length;
+      const named =
+        word === 'End' ? `${joints[parent]?.name} end${ends ? ` ${ends + 1}` : ''}` : words.slice(1).join(' ');
       if (joints.some((one) => one.name === named)) wrong(i + 1, `a second joint named "${named}"`);
       joints.push({ name: named, parent, offset: [0, 0, 0], channels: [] });
       open.push(joints.length - 1);

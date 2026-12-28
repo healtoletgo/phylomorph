@@ -2,9 +2,10 @@
 // What one person did stays on this machine (refs/mocap/index); the library, the middle of what people hold, is committed.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
 import { plus, times, type V } from '../../src/arising/turns.ts';
+import { atOnce } from './at-once.ts';
 import { moving } from './contacts.ts';
 import { type Group, grouped, type Hold, holdsIn, onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
@@ -18,7 +19,6 @@ import { believable, checked, type Take } from './take.ts';
 import { told } from './told.ts';
 import { weigher } from './weight.ts';
 
-const AT_ONCE = 6;
 /** a licence that asks for the same terms on what is made of it. Such poses are found by themselves, and are a file of their own
  * for each source, so that no other pose comes under its terms */
 const ALIKE = /-SA\b/;
@@ -156,21 +156,9 @@ function written(file: string, from: From[], entries: Entry[]): void {
 export async function indexAll(): Promise<void> {
   const began = performance.now();
   const files = takeFiles();
-  const parts = await Promise.all(
-    Array.from(
-      { length: AT_ONCE },
-      (_, part) =>
-        new Promise<{ holds: Placed[]; known: Known[] }>((done, fail) => {
-          const mine = files.filter((_name, i) => i % AT_ONCE === part);
-          const run = new Worker(new URL(import.meta.url), { workerData: { index: true, files: mine } });
-          run.on('message', done);
-          run.on('error', fail);
-          run.on('exit', (code) => code && fail(new Error(`A worker of the index ended with ${code}.`)));
-        }),
-    ),
-  );
+  const parts = await atOnce<{ holds: Placed[]; known: Known }>(import.meta.url, files, { index: true });
   const holds = parts.flatMap((part) => part.holds).sort((a, b) => a.take.localeCompare(b.take) || a.at - b.at);
-  const known = parts.flatMap((part) => part.known);
+  const known = parts.map((part) => part.known);
   fs.mkdirSync(kept('index'), { recursive: true });
   const short = (_: string, x: unknown) =>
     x instanceof Float32Array ? [...x].map((v) => round(v, 1e4)) : typeof x === 'number' ? round(x, 1e5) : x;
@@ -209,15 +197,13 @@ export async function indexAll(): Promise<void> {
 }
 if (!isMainThread && (workerData as { index?: true }).index) {
   const shape = shaper(body);
-  const out: { holds: Placed[]; known: Known[] } = { holds: [], known: [] };
-  for (const file of (workerData as { files: string[] }).files) {
+  const all = (workerData as { mine: string[] }).mine.map((file): { holds: Placed[]; known: Known } => {
     const { take } = believable(checked(JSON.parse(fs.readFileSync(kept('takes', file), 'utf8')) as Take));
     const { poses, seen, together } = moving(body, take);
     const { name, person, says, source } = take;
     const { licence, credit, url } = source;
     const from = file.split('/')[0] as string;
     if (name.split(' ')[0] !== from) throw new Error(`${file} calls itself "${name}", which is not of "${from}".`);
-    out.known.push({ name, source: from, person, licence, credit, url });
     const holds = holdsIn(
       { take: name, source: from, person, says },
       take.times,
@@ -225,7 +211,10 @@ if (!isMainThread && (workerData as { index?: true }).index) {
       poses.map((pose) => shape(fk(body, pose))),
       poses.map((pose, i) => onWhat(pointsOf(body, fk(body, pose)), Boolean(together[i]))),
     );
-    for (const hold of holds) out.holds.push({ ...hold, points: faced(body, fk(body, poses[hold.frame] as Pose)) });
-  }
-  parentPort?.postMessage(out);
+    return {
+      holds: holds.map((hold) => ({ ...hold, points: faced(body, fk(body, poses[hold.frame] as Pose)) })),
+      known: { name, source: from, person, licence, credit, url },
+    };
+  });
+  parentPort?.postMessage(all);
 }

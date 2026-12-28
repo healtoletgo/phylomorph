@@ -54,11 +54,12 @@ const FEW = 12;
 function wayFrom(list: readonly Seen[], usual?: Way): Way {
   const counts = new Map<string, number>();
   for (const { person } of list) counts.set(person, (counts.get(person) ?? 0) + 1);
-  // (every source counts the same, and in it every person: no art outweighs another by how many people it had recorded)
+  // (every source counts the same, and in it every person: no art outweighs another by how many people it had recorded. One of too
+  // few people to be an art counts for as many as it has: one person's way of walking is no match for twelve people's)
   const crowd = new Map<string, Set<string>>();
   for (const { source, person } of list) crowd.set(source, (crowd.get(source) ?? new Set()).add(person));
   const weigh = ({ person, source }: Seen): number =>
-    1 / (counts.get(person) as number) / (crowd.get(source) as Set<string>).size;
+    1 / (counts.get(person) as number) / Math.max(ART, (crowd.get(source) as Set<string>).size);
   /** the value that so much of the weight is below */
   const middle = (values: readonly (readonly [value: number, weight: number])[], below = 0.5): number => {
     const sorted = [...values].sort((a, b) => a[0] - b[0]);
@@ -217,6 +218,10 @@ function variationFrom(
         .filter((one) => one.part === part)
         .map(({ gone, each }) => ({ gone, first: each[0] as number, w: weigh(move) })),
     );
+    if (all.length < FEW && usual?.aside[part]) {
+      aside[part] = usual.aside[part];
+      continue;
+    }
     const half = middle(all.map(({ gone, w }) => [gone, w] as const));
     const [near, far] = [all.filter(({ gone }) => gone <= half), all.filter(({ gone }) => gone > half)].map((some) => [
       middle(some.map(({ gone, w }) => [gone, w] as const)),
