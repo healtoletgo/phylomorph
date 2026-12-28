@@ -111,6 +111,8 @@ const WHIP_LOOKS = 40;
  * each entry, others by twice their place in the list, and one more for their other side, each with its cost. */
 export interface Links {
   format: 'links 1';
+  /** for those of a source that asks for its own terms */
+  licence?: string;
   /** the names of the entries, in the order the numbers mean */
   poses: string[];
   links: [to: number, cost: number][][];

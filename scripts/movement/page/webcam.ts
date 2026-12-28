@@ -9,9 +9,9 @@ import {
   type Options,
   PoseLandmarker,
 } from 'mediapipe-vision';
-import { ease, type V } from '../../../src/arising/turns.ts';
+import { ease, less, long, type V } from '../../../src/arising/turns.ts';
 import { BLENDSHAPES, type Face } from '../face.ts';
-import { LANDMARKS, pointsOfHand, pointsOfLandmarks, SEEN } from '../landmarks.ts';
+import { LANDMARKS, pointsOfHand, pointsOfLandmarks, SEEN, wristOfHand } from '../landmarks.ts';
 import { fingersOf, type Point, type Points, SIDES, type Side } from '../points.ts';
 import { element, get, say, words } from './messages.ts';
 
@@ -98,7 +98,8 @@ const shut = (score: number): number => ease(0.35, 0.65, score);
 function byTurns({ hands, face }: Models) {
   let turn = 0;
   let told = false;
-  let had: { at: Found[][]; world: Found[][]; ms: number } = { at: [], world: [], ms: -Infinity };
+  const none = { at: [] as Found[][], world: [] as Found[][], told: [] as Side[] };
+  let had = { ...none, ms: -Infinity };
   let was: { at: Found[]; does: Face | null; ms: number } = { at: [], does: null, ms: -Infinity };
   return (video: HTMLVideoElement, ms: number) => {
     if (turn++ % 2) {
@@ -115,10 +116,12 @@ function byTurns({ hands, face }: Models) {
       if (does?.length) was = { at: found.faceLandmarks[0] ?? [], does: Object.fromEntries(does), ms };
     } else {
       const found = hands.detectForVideo(video, ms);
-      if (found.landmarks.length) had = { at: found.landmarks, world: found.worldLandmarks, ms };
+      // (the model means the person's own left, in a picture that is not turned over, as this one is not)
+      const sides = found.handedness.map(([one]): Side => (one?.categoryName === 'Left' ? 'L' : 'R'));
+      if (found.landmarks.length) had = { at: found.landmarks, world: found.worldLandmarks, told: sides, ms };
     }
     return {
-      hands: ms - had.ms < STALE ? had : { at: [], world: [] },
+      hands: ms - had.ms < STALE ? had : none,
       face: ms - was.ms < STALE ? was : { at: [], does: null },
     };
   };
@@ -136,20 +139,39 @@ function refused(error: unknown): Error {
 let loaded: Promise<Models> | null = null;
 let last = 0;
 
-/** Which hand is of which arm: the nearest pair first. (The hands' own model takes left for right now and then.) */
-function ofArms(hands: readonly Found[][], left?: Found, right?: Found): Map<Side, number> {
+/** Which hand is of which arm: the nearest pair first, by where the wrists are seen or guessed, or where that arm's hand just was. (The
+ * hands' own model takes left for right now and then, so what it says is only asked for a hand that is near no arm.) */
+function ofArms(
+  hands: readonly Found[][],
+  told: readonly Side[],
+  near: Record<Side, readonly At[]>,
+): Map<Side, number> {
   const pairs = hands.flatMap((hand, k) =>
-    ([['L', left] as const, ['R', right] as const] as const).flatMap(([side, wrist]) => {
-      const own = hand[0];
-      return own && wrist ? [{ side, k, far: Math.hypot(own.x - wrist.x, own.y - wrist.y) }] : [];
-    }),
+    SIDES.flatMap((side) =>
+      near[side].map((wrist) => ({
+        side,
+        k,
+        far: Math.hypot((hand[0]?.x ?? 9) - wrist.x, (hand[0]?.y ?? 9) - wrist.y),
+      })),
+    ),
   );
   const out = new Map<Side, number>();
-  for (const { side, k, far } of pairs.sort((a, b) => a.far - b.far))
-    if (far < NEAR && !out.has(side) && ![...out.values()].includes(k)) out.set(side, k);
+  const free = (side: Side, k: number): boolean => !out.has(side) && ![...out.values()].includes(k);
+  for (const { side, k, far } of pairs.sort((a, b) => a.far - b.far)) if (far < NEAR && free(side, k)) out.set(side, k);
+  told.forEach((side, k) => {
+    const other = side === 'L' ? 'R' : 'L';
+    if (free(side, k)) out.set(side, k);
+    else if (free(other, k)) out.set(other, k);
+  });
   return out;
 }
 type At = { x: number; y: number };
+/** how long an arm is, metres, for how wide the shoulders are */
+const ARM = 1.55;
+function armOf(points: Points): number {
+  const [l, r] = [points['shoulder.L'], points['shoulder.R']];
+  return ARM * (l && r ? Math.max(0.25, long(less(l, r))) : 0.36);
+}
 function drawn(
   pen: CanvasRenderingContext2D,
   lines: readonly { start: number; end: number }[],
@@ -203,6 +225,7 @@ export async function camera(): Promise<Camera> {
   const steady = oneEuro();
   const looks = byTurns(made);
   let seenAt = -1;
+  let were: Partial<Record<Side, { at: At; ms: number }>> = {};
   return {
     stop,
     look() {
@@ -229,10 +252,20 @@ export async function camera(): Promise<Camera> {
       const world = found.worldLandmarks[0];
       const points = world ? pointsOfLandmarks(world) : {};
       const flat = found.landmarks[0] ?? [];
-      for (const [side, hand] of ofArms(hands.at, flat[15], flat[16])) {
-        const wrist = points[`wrist.${side}`];
-        const seen = hands.world[hand];
-        if (wrist && seen) Object.assign(points, pointsOfHand(seen, side, wrist));
+      const near = (side: Side, k: number): At[] => {
+        const was = were[side];
+        return [...(flat[k] ? [flat[k]] : []), ...(was && last - was.ms < STALE ? [was.at] : [])];
+      };
+      const tall = video.videoHeight / video.videoWidth;
+      const arms = ofArms(hands.at, hands.told, { L: near('L', 15), R: near('R', 16) });
+      for (const [side, k] of arms) {
+        const [own, seen] = [hands.at[k], hands.world[k]];
+        if (!own || !seen) continue;
+        were = { ...were, [side]: { at: own[0], ms: last } };
+        const wrist =
+          points[`wrist.${side}`] ??
+          (world && wristOfHand({ world: seen, flat: own }, world, flat, side, armOf(points), tall));
+        if (wrist) Object.assign(points, { [`wrist.${side}`]: wrist }, pointsOfHand(seen, side, wrist));
       }
       return { points: steady(points, start / 1000), face: face.does, taken };
     },

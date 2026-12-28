@@ -22,7 +22,10 @@ declare module 'mediapipe-vision' {
   export class HandLandmarker {
     static readonly HAND_CONNECTIONS: Lines;
     static createFromOptions(files: Files, options: Options & { numHands: number }): Promise<HandLandmarker>;
-    detectForVideo(video: HTMLVideoElement, ms: number): { landmarks: Found[][]; worldLandmarks: Found[][] };
+    detectForVideo(
+      video: HTMLVideoElement,
+      ms: number,
+    ): { landmarks: Found[][]; worldLandmarks: Found[][]; handedness: { categoryName: string }[][] };
   }
   export class FaceLandmarker {
     static readonly FACE_LANDMARKS_CONTOURS: Lines;

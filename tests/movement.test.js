@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { elbowsOf } from '../scripts/movement/elbow.ts';
 import { BLENDSHAPES, facer } from '../scripts/movement/face.ts';
 import { checkedPoses, poseOf, traveller } from '../scripts/movement/library.ts';
+import { wholeLinks, wholeRules } from '../scripts/movement/library-files.ts';
 import { fingerPointsOf, pointsOf } from '../scripts/movement/points.ts';
 import { relaxing } from '../scripts/movement/relax.ts';
 import { retargeter } from '../scripts/movement/retarget.ts';
@@ -53,7 +55,7 @@ test('the other side of a pose has each hand and foot as high as the other one w
   }
 });
 test('the body gets to a pose from another, over the floor and without a jump', () => {
-  const travel = traveller(body, read('rules.json'), poses, read('links.json'));
+  const travel = traveller(body, wholeRules(), poses, wholeLinks());
   let now = poseOf(body, poses[0]);
   for (let k = 1; k <= 4; k++) {
     const entry = (k * 211) % poses.length;
@@ -80,7 +82,7 @@ test('the body gets to a pose from another, over the floor and without a jump', 
   }
 });
 test('a seed draws a way of its own, the same each time, between the same poses', () => {
-  const travel = traveller(body, read('rules.json'), poses, read('links.json'));
+  const travel = traveller(body, wholeRules(), poses, wholeLinks());
   const from = poseOf(body, poses[0]);
   const far = (a, b) => between(shape(fk(body, a)), shape(fk(body, b)));
   const [usual, one, again, other] = [undefined, 1, 1, 2].map((seed) => travel.to(from, 211, false, seed));
@@ -125,7 +127,7 @@ test('an arm that the camera does not see comes to hang, and one seen again is w
   raised['wrist.L'] = add(raised['elbow.L'], [0, 0.25, 0]);
   const hidden = { ...raised };
   for (const name of ['elbow.L', 'wrist.L', 'knuckle.index.L', 'knuckle.little.L']) delete hidden[name];
-  const relax = relaxing(body, poseOf(body, poses[0]));
+  const relax = relaxing(body, poseOf(body, poses[0]), elbowsOf(body, poses));
   const down = ({ points }) => points['wrist.L'][1] < points['shoulder.L'][1] - 0.4;
   assert.deepEqual(relax(raised, 0).points['wrist.L'], raised['wrist.L']);
   assert.deepEqual(relax(hidden, 0.1).points['wrist.L'], raised['wrist.L']);
