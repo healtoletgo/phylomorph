@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { poseOf, traveller } from '../scripts/movement/library.ts';
+import { checkedPoses, poseOf, traveller } from '../scripts/movement/library.ts';
 import { pointsOf } from '../scripts/movement/points.ts';
 import { retargeter } from '../scripts/movement/retarget.ts';
 import { body } from '../scripts/movement/rig.ts';
@@ -21,8 +21,7 @@ const poses = files.flatMap((name) => read(name).poses);
 const shape = shaper(body);
 
 test('every pose of the library stands on the floor, and says where it comes from', () => {
-  for (const name of files)
-    for (const from of read(name).from) assert.ok(from.url && from.licence && from.credit, name);
+  for (const name of files) checkedPoses(read(name), name);
   assert.equal(
     new Set(files.flatMap((name) => read(name).poses.map((pose) => `${name} ${pose.name}`))).size,
     poses.length,
@@ -31,6 +30,16 @@ test('every pose of the library stands on the floor, and says where it comes fro
     const low = Math.min(...fk(body, poseOf(body, pose)).wp.map((at) => at[1]));
     assert.ok(low > 0.005 && low < 0.1, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
   }
+});
+test('poses that do not say what they were made from are refused', () => {
+  const whole = read('poses.json');
+  const one = whole.poses[0];
+  const of = (pose, from = whole.from) => ({ ...whole, from, poses: [pose] });
+  assert.ok(checkedPoses(of(one), 'one'));
+  assert.throws(() => checkedPoses({ ...whole, format: 'poses 1' }, 'one'), /poses 1/);
+  assert.throws(() => checkedPoses(of(one, []), 'one'), /Nothing says where/);
+  assert.throws(() => checkedPoses(of({ ...one, takes: undefined }), 'one'), /its takes or its page/);
+  assert.throws(() => checkedPoses(of({ ...one, holds: one.holds + 1 }), 'one'), /holds/);
 });
 test('the other side of a pose has each hand and foot as high as the other one was', () => {
   for (const pose of poses) {

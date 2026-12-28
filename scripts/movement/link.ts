@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import type { Pose } from '../../src/arising/body.ts';
-import { coster, type Entry, type Links, type Poses, poseOf } from './library.ts';
+import { checkedPoses, coster, type Entry, type Links, type Poses, poseOf } from './library.ts';
 import { body } from './rig.ts';
 import type { Rules } from './route.ts';
 
@@ -12,12 +12,16 @@ const TRIED = 48;
 const KEPT = 16;
 const HERE = new URL('library/', import.meta.url);
 
-/** every pose of the library, its files in the order of their names */
-export function everyPose(): Entry[] {
+/** every pose of the library and all it is from, its files in the order of their names */
+export function wholeLibrary(): Poses {
   const files = fs.readdirSync(HERE).filter((name) => /^poses.*\.json$/.test(name));
   if (!files.length) throw new Error('There is no library. Run movement.ts index.');
-  return files.sort().flatMap((name) => (JSON.parse(fs.readFileSync(new URL(name, HERE), 'utf8')) as Poses).poses);
+  const all = files
+    .sort()
+    .map((name) => checkedPoses(JSON.parse(fs.readFileSync(new URL(name, HERE), 'utf8')) as Poses, `library/${name}`));
+  return { format: 'poses 2', from: all.flatMap(({ from }) => from), poses: all.flatMap(({ poses }) => poses) };
 }
+export const everyPose = (): Entry[] => wholeLibrary().poses;
 export async function linkAll(): Promise<void> {
   const began = performance.now();
   const entries = everyPose();

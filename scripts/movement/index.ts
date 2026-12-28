@@ -8,12 +8,12 @@ import { plus, times, type V } from '../../src/arising/turns.ts';
 import { moving } from './contacts.ts';
 import { type Group, grouped, type Hold, holdsIn, onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
-import { type Entry, type Poses, poseOf } from './library.ts';
+import { checkedPoses, type Entry, type From, poseOf } from './library.ts';
 import { middle, type Point, type Points, pointsOf } from './points.ts';
 import { yogaEntries } from './read-yoga.ts';
 import { body } from './rig.ts';
 import { facing, shaper } from './shape.ts';
-import { DATABASES } from './sources.ts';
+import { DATABASES, type Database } from './sources.ts';
 import { believable, checked, type Take } from './take.ts';
 import { told } from './told.ts';
 import { weigher } from './weight.ts';
@@ -29,6 +29,7 @@ const HELD = 0.5;
 export type Placed = Hold & { points: [Point, V][] };
 interface Known {
   name: string;
+  source: string;
   person: string;
   licence: string;
   credit: string;
@@ -85,6 +86,8 @@ function entryOf(group: Group): Entry {
   const sk = fk(body, pose);
   const says = new Map<string, number>();
   for (const hold of holds) says.set(hold.says, (says.get(hold.says) ?? 0) + 1);
+  const takes: Record<string, number[]> = {};
+  for (const { take, at } of holds) takes[take] = [...(takes[take] ?? []), round(at, 10)];
   const turns: Entry['turns'] = {};
   body.h.bones.forEach((bone, i) => {
     const q = [...pose.q.subarray(4 * i, 4 * i + 4)].map((x) => Math.round(x * 1e4)) as Entry['turns'][string];
@@ -100,6 +103,7 @@ function entryOf(group: Group): Entry {
       .map(([words]) => words)
       .filter(Boolean),
     sources: [...new Set(holds.map((hold) => hold.source))].sort(),
+    takes,
     root: times(pose.p, 1).map((x) => round(x, 1e4)) as Entry['root'],
     turns,
   };
@@ -123,7 +127,18 @@ export function takeFiles(): string[] {
   if (!files.length) throw new Error('There are no takes. Run movement.ts fetch, then movement.ts read.');
   return files;
 }
-function written(file: string, from: Poses['from'], entries: readonly Entry[]): void {
+/** what these takes are from: their source, but for those that have a page of their own there */
+function fromsOf(known: readonly Known[]): From[] {
+  const all = known.map(({ name, source, url, licence, credit }): From => {
+    const database = (DATABASES as Record<string, Database>)[source];
+    if (!database) throw new Error(`${name} is of "${source}", which sources.ts does not have.`);
+    return { source, ...(url === database.page ? {} : { take: name }), url, licence, credit };
+  });
+  return [...new Map(all.map((one) => [one.take ?? one.source, one])).values()].sort((a, b) =>
+    `${a.source} ${a.take ?? ''}`.localeCompare(`${b.source} ${b.take ?? ''}`),
+  );
+}
+function written(file: string, from: From[], entries: Entry[]): void {
   // (no two of one name)
   const nth = new Map<string, number>();
   for (const entry of entries) {
@@ -131,10 +146,11 @@ function written(file: string, from: Poses['from'], entries: readonly Entry[]): 
     nth.set(entry.name, n);
     if (n > 1) entry.name += ` (${n})`;
   }
+  checkedPoses({ format: 'poses 2', from, poses: entries }, `library/${file}`);
   const lines = entries.map((entry) => `    ${JSON.stringify(entry)}`).join(',\n');
   fs.writeFileSync(
     new URL(`library/${file}`, import.meta.url),
-    `{\n  "format": "poses 1",\n  "from": ${JSON.stringify(from)},\n  "poses": [\n${lines}\n  ]\n}\n`,
+    `{\n  "format": "poses 2",\n  "from": [\n${from.map((one) => `    ${JSON.stringify(one)}`).join(',\n')}\n  ],\n  "poses": [\n${lines}\n  ]\n}\n`,
   );
 }
 export async function indexAll(): Promise<void> {
@@ -174,9 +190,7 @@ export async function indexAll(): Promise<void> {
     const groups = grouped(mine);
     const entries = groups.filter(stands).map(entryOf).filter(stays);
     const used = new Set(groups.filter(stands).flatMap((group) => group.holds.map((hold) => hold.take)));
-    const from = [...new Map(known.filter((one) => used.has(one.name)).map((one) => [one.url, one])).values()]
-      .map(({ url, licence, credit }) => ({ url, licence, credit }))
-      .sort((a, b) => a.url.localeCompare(b.url));
+    const from = fromsOf(known.filter((one) => used.has(one.name)));
     if (entries.length) written(file, from, entries);
     // (nor one left from before, whose poses are no longer found)
     else fs.rmSync(new URL(`library/${file}`, import.meta.url), { force: true });
@@ -188,7 +202,7 @@ export async function indexAll(): Promise<void> {
   if (fs.existsSync(kept('yoga', 'catalog.json'))) {
     const { page, licence, credit } = DATABASES.yoga;
     const entries = yogaEntries(body);
-    written('poses-yoga.json', [{ url: page, licence, credit }], entries);
+    written('poses-yoga.json', [{ source: 'yoga', url: page, licence, credit }], entries);
     process.stdout.write(`poses-yoga.json: ${entries.length} poses, made by hand\n`);
   } else process.stdout.write('poses-yoga.json is left as it was: movement.ts fetch yoga has not been run here.\n');
   process.stdout.write(`${files.length} takes in ${((performance.now() - began) / 1000).toFixed(1)} s\n`);
@@ -201,9 +215,11 @@ if (!isMainThread && (workerData as { index?: true }).index) {
     const { poses, seen, together } = moving(body, take);
     const { name, person, says, source } = take;
     const { licence, credit, url } = source;
-    out.known.push({ name, person, licence, credit, url });
+    const from = file.split('/')[0] as string;
+    if (name.split(' ')[0] !== from) throw new Error(`${file} calls itself "${name}", which is not of "${from}".`);
+    out.known.push({ name, source: from, person, licence, credit, url });
     const holds = holdsIn(
-      { take: name, source: file.split('/')[0] as string, person, says },
+      { take: name, source: from, person, says },
       take.times,
       seen,
       poses.map((pose) => shape(fk(body, pose))),

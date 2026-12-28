@@ -44,6 +44,8 @@ A file that cannot be read is named with the reason, the others go on, and the c
 
 1,272 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 355 from karate, stretching and everyday movement, 172 of them by two or more; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
 
+Each pose says what it was made from. `takes` names every recording that it is the middle of, and the seconds into each at which it was held; a pose made by hand has a `page` instead, that of its own file. `fromOf` in [library.ts](library.ts) gives the page, licence and credit of a take. A file with a pose that cannot say is refused.
+
 To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body is in and gives the way: which poses it goes by, how long it takes and the body at each moment. It uses nothing of Node, so a page can use it.
 
 ### How well it moves
