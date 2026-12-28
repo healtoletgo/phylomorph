@@ -307,7 +307,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
     syncEye(view);
     el('orbit').hidden = !view.sun;
     // (one picture in four is timed: reading the time back is a second piece of work for the GPU)
-    const timed = gpuTimed && !gpuBusy && drawCount % 4 === 0 && gpu.startTiming(1);
+    const timed = gpuTimed && !runtime.apart?.() && !gpuBusy && drawCount % 4 === 0 && gpu.startTiming(1);
     const start = performance.now();
     let submitted;
     try {
@@ -333,7 +333,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
         else settle();
       });
     } else if (timed) gpu.cancelTiming();
-    if (play.passing.moves() || (submitted && roomAhead() && moves())) schedule();
+    if (play.passing.moves() || (submitted && (runtime.apart?.() || roomAhead()) && moves())) schedule();
     return submitted;
   }
 
@@ -637,6 +637,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       '',
       ...stillSection(),
       '',
+      ...(runtime.apart?.() ? ['TURNED APART FROM DRAWING', runtime.apart().report(), ''] : []),
       'BENCHMARK',
       lastRun
         ? `time taken ${lastRun.seconds.toFixed(1)} s${lastRun.stopped ? ` · stopped at row ${lastRun.stopped}` : ''}`
@@ -693,6 +694,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
       const setup = Promise.all([import('./eye-test.js'), controls.pending, runtime.furnished, runtime.idle()]);
       const [bench] = await Promise.race([setup, stopped]);
       signal.throwIfAborted();
+      runtime.drawTogether?.(true);
       measuring = bench.measure(runtime, canvas, view, {
         signal,
         sample: monitor.sample,
@@ -720,6 +722,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
           .then(() => runtime.idle())
           .then(() => {
             draining = false;
+            runtime.drawTogether?.(false);
             monitor.stage('');
             schedule();
           })
@@ -733,6 +736,7 @@ export async function startViewer(canvas, definition, runtime, query, fail, ui) 
         .catch((error) => message(`Could not release the screen wake lock: ${error}`));
       consciousness.busy(false);
       busy = false;
+      if (!draining) runtime.drawTogether?.(false);
       monitor.stage(draining ? 'Waiting for the GPU after Stop. Reload if the wait continues' : '');
       for (const control of controlsToPause) control.inert = false;
       el('reset').disabled = false;

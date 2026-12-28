@@ -130,6 +130,7 @@ export async function createMist(context, { state, still }) {
   let now = 0;
   return {
     name: 'mist',
+    everywhere: true, // (all over the picture: made in pieces, it is cut into bands)
     moving: () => !still() && state().mist > 0,
     prepare() {
       now = state().mist;

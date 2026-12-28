@@ -61,7 +61,8 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
     return changed || resized(width, height) || values.some((value, i) => !Object.is(value, prepared[i]));
   }
 
-  function encode(encoder, width, height, timestampWrites) {
+  /** Whether they have to be found again; then `band` finds them. */
+  function begin(width, height) {
     if (!needsBuild(width, height)) return false;
     device.queue.writeBuffer(uniform, 0, values);
     prepared.set(values);
@@ -80,16 +81,24 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
       updateBindings(view);
       stats.activeBytes = width * height * bytes + (grid?.size ?? 0);
     }
+    stats.builds++;
+    return true;
+  }
+  /** Finds those of one band of the picture: so many rows from a row. */
+  function band(encoder, [from, rows], timestampWrites) {
     const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
+      colorAttachments: [{ view, loadOp: from ? 'load' : 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
       timestampWrites,
     });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindings);
+    pass.setScissorRect(0, from, texture.width, rows);
     pass.draw(3);
     pass.end();
-    stats.builds++;
-    return true;
+  }
+  /** What was found is of a picture that was let go: it is found again. */
+  function forget() {
+    changed = true;
   }
 
   // Diagnostic only. Keep signed depths intact, including for grazing rays.
@@ -107,5 +116,5 @@ export async function createHits(device, spec, rendererStats, updateBindings) {
     stats.activeBytes = 0;
   }
 
-  return { stats, grid, setHits, setGrid, readHits, needsBuild, encode, destroy };
+  return { stats, grid, setHits, setGrid, readHits, needsBuild, begin, band, forget, destroy };
 }

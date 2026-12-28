@@ -18,7 +18,7 @@ import { RING_NUMBERS } from './ring.js';
  * `setLand` is given the land (ground.js), the same one for every layer, each time it changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
- *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
+ *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void, everywhere?: boolean,
  *   reads?: () => boolean, onSolids?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,

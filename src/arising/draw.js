@@ -9,6 +9,7 @@ import { createLight } from './light.js';
 import { clearance, columns, rings } from './radial.js';
 import { createShadow } from './shadow.js';
 import { createStirs } from './stirs.js';
+import { createApart } from './turning.js';
 
 /** `landSpec`: the land and all that stands on it; without one the code draws the whole picture (design/live.js)
  * @param {{hits: string, values: Float32Array, format: string, gridBytes: number, blades: string,
@@ -208,29 +209,54 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     return held;
   }
 
-  function encode(values, view, targetFormat, width, height, writes) {
+  /**
+   * The picture, step by step. All at once (`encode`) the steps are one piece of work; apart (turning.js) each is its own, given to
+   * the chip by itself, and what covers the whole picture is cut into as many bands as `cut` says for its name.
+   * @param {{open: () => GPUCommandEncoder, writes?: any, cut?: ((label: string) => number) | null,
+   *   placed?: ((way: number[]) => number[] | null) | null}} how
+   */
+  function* drawing(values, view, targetFormat, width, height, { open, writes, cut = null, placed = null }) {
+    const bands = (label) => {
+      const many = cut?.(label) ?? 1;
+      const from = Array.from({ length: many + 1 }, (_, i) => Math.round((i * height) / many));
+      return from.slice(1).map((to, i) => [from[i], to - from[i]]);
+    };
     // four timestamps a frame: the hits pass's begin and end, the picture's begin and end (`writes.index` is the first)
-    const encoder = device.createCommandEncoder();
-    shadow?.encode(encoder, layers);
+    shadow?.encode(open(), layers);
+    yield 'shadows';
     if (hits) {
-      const prepared = hits.encode(
-        encoder,
-        width,
-        height,
-        writes && {
-          querySet: writes.querySet,
-          beginningOfPassWriteIndex: writes.index,
-          endOfPassWriteIndex: writes.index + 1,
-        },
-      );
-      if (writes) writes.record(prepared);
+      const wanted = hits.begin(width, height);
+      if (writes) writes.record(wanted);
+      let found = !wanted;
+      try {
+        for (const band of wanted ? bands('finding the land') : []) {
+          hits.band(
+            open(),
+            band,
+            writes && {
+              querySet: writes.querySet,
+              beginningOfPassWriteIndex: writes.index,
+              endOfPassWriteIndex: writes.index + 1,
+            },
+          );
+          yield 'finding the land';
+        }
+        found = true;
+      } finally {
+        if (!found) hits.forget();
+      }
     }
-    const standing = drawn;
+    const standing = [...drawn];
     // the whole picture may be drawn another way: then it is drawn aside first (look.js)
     const look = standing.find((layer) => layer.under);
     const aside = look?.under?.(width, height, targetFormat) ?? null;
-    if (blades && bladesOn) blades.pick(encoder, retained[0]);
-    for (const layer of standing) layer.prepare?.(encoder);
+    if (blades && bladesOn) blades.pick(open(), retained[0]);
+    yield 'picking the grass';
+    for (const layer of standing) {
+      if (!layer.prepare) continue;
+      layer.prepare(open());
+      yield `${layer.name}, prepared`;
+    }
     const { pipeline, bindings } = pipelines.get(targetFormat);
     if (!bindings) throw new Error('Retained input is not ready.');
     device.queue.writeBuffer(uniformBuffer, 0, values);
@@ -238,8 +264,9 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     let pass;
     // (what is blended may read how far what is solid is: then it has a pass of its own, with the depth kept)
     const reads = !!reach?.wanted() || standing.some((layer) => layer.reads?.());
-    const begin = (opens, closes, held) =>
-      encoder.beginRenderPass({
+    /** `on`: a pass that goes on with the last one's picture and depth */
+    const begin = (opens, closes, held, on = false) => {
+      pass = open().beginRenderPass({
         colorAttachments: [
           { view: aside ?? view, loadOp: opens ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 1] },
         ],
@@ -250,8 +277,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
             : {
                 view: held.createView(),
                 depthClearValue: 1,
-                depthLoadOp: 'clear',
-                depthStoreOp: closes ? 'discard' : 'store',
+                depthLoadOp: on ? 'load' : 'clear',
+                depthStoreOp: closes && !cut ? 'discard' : 'store',
               }),
         // (a pass in the middle keeps no time: one that asks for neither end is refused, and the picture with it)
         timestampWrites:
@@ -263,45 +290,87 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
               }
             : undefined,
       });
+    };
+    /** apart, a piece ends here and the next goes on with the same depth */
+    function* piece(label, held) {
+      if (!cut) return;
+      pass.end();
+      yield label;
+      begin(false, false, held, true);
+    }
     const land = () => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindings);
       pass.draw(3);
       for (const layer of standing) layer.surface?.(pass, targetFormat);
     };
-    const solids = () => {
-      if (blades && bladesOn) blades.encode(pass, targetFormat);
-      for (const layer of standing) layer.solid?.(pass, targetFormat);
-    };
     const depth = blades ? depthFor('picture', width, height) : undefined;
+    let last = depth;
     if (depth) {
       // what is solid first, then the land only where it shows (depth.js, createMask)
-      pass = begin(true, false, depth);
+      begin(true, false, depth);
       floor(pass, targetFormat, retained[0]);
-      solids();
+      if (blades && bladesOn && !cut) blades.encode(pass, targetFormat);
+      if (blades && bladesOn && cut)
+        for (const [kind, { label, corners }] of blades.kinds.entries())
+          for (const [shape, many] of corners.entries()) {
+            blades.encode(pass, targetFormat, kind, shape);
+            yield* piece(`${label} of ${many} corners`, depth);
+          }
+      for (const layer of standing) {
+        if (!layer.solid) continue;
+        layer.solid(pass, targetFormat);
+        yield* piece(`${layer.name}, solid`, depth);
+      }
       pass.end();
-      pass = begin(false, !reads, depthFor('mask', width, height));
+      last = depthFor('mask', width, height);
       const held = depth.createView();
-      mask(pass, targetFormat, 'mask', retained[0], held);
-      land();
-      mask(pass, targetFormat, 'again', retained[0], held);
+      for (const [from, rows] of bands('the land and the sky')) {
+        begin(false, !reads, last, from > 0);
+        pass.setScissorRect(0, from, width, rows);
+        mask(pass, targetFormat, 'mask', retained[0], held);
+        land();
+        mask(pass, targetFormat, 'again', retained[0], held);
+        if (!cut) break;
+        pass.end();
+        yield 'the land and the sky';
+      }
+      if (cut) begin(false, false, last, true);
     } else {
-      pass = begin(true, true);
+      begin(true, true);
       land();
     }
     if (reads && depth) {
       pass.end();
       solidDepth = depth.createView();
-      reach?.encode(encoder, solidDepth, width, height);
-      pass = begin(false, true, solidDepth);
+      last = solidDepth;
+      reach?.encode(open(), solidDepth, width, height, placed);
+      begin(false, true, solidDepth);
       for (const layer of standing) layer.onSolids?.(pass, targetFormat);
+      yield* piece('on what is solid', last);
     }
-    for (const layer of standing) layer.blended?.(pass, targetFormat);
+    for (const layer of standing) {
+      if (!layer.blended) continue;
+      const label = `${layer.name}, blended`;
+      for (const [from, rows] of layer.everywhere ? bands(label) : [[0, height]]) {
+        if (cut) pass.setScissorRect(0, from, width, rows);
+        layer.blended(pass, targetFormat);
+        yield* piece(label, last);
+      }
+    }
     pass.end();
     solidDepth = null;
     // (its pass is then the picture's last, and ends its time)
     const ends = writes && { querySet: writes.querySet, endOfPassWriteIndex: writes.index + 3 };
-    if (aside) look?.over?.(encoder, view, targetFormat, ends);
+    if (aside) look?.over?.(open(), view, targetFormat, ends);
+    yield 'the look';
+  }
+  /** The whole picture in one piece of work. */
+  function encode(values, view, targetFormat, width, height, writes) {
+    // (what another picture was being made of is this one's now)
+    apart?.drop();
+    const encoder = device.createCommandEncoder();
+    for (const _ of drawing(values, view, targetFormat, width, height, { open: () => encoder, writes }));
     return encoder;
   }
 
@@ -325,27 +394,52 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     return made;
   }
   let bladesOn = true;
+  /** what turns a finished picture while the next is made, once the chip is found too slow (turning.js) */
+  let apart = /** @type {Awaited<ReturnType<typeof createApart>> | null} */ (null);
   /** the layers drawn: every one of them, but what a bench leaves out */
   let drawn = [];
   let layersOn = true;
   const timing = createTiming(device, stats, submit);
   const idle = () => device.queue.onSubmittedWorkDone();
 
-  function draw(values, width = canvas.width, height = canvas.height) {
+  /** whether a picture of these values would be the one before it */
+  function same(values, width, height) {
     const resized = width !== lastWidth || height !== lastHeight;
     const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
-    if (!resized && !hitsChanged && !reach?.wanted() && values.every((value, index) => value === last[index]))
-      return false;
-    const view = context.getCurrentTexture().createView();
-    submit(encode(values, view, format, width, height, timing.writes()));
+    return !resized && !hitsChanged && !reach?.wanted() && values.every((value, index) => value === last[index]);
+  }
+  function drew(values, width, height) {
     last.set(values);
     lastWidth = width;
     lastHeight = height;
     lastHitsBuild = hits?.stats.builds;
+  }
+  function draw(values, width = canvas.width, height = canvas.height) {
+    if (same(values, width, height)) return false;
+    const view = context.getCurrentTexture().createView();
+    submit(encode(values, view, format, width, height, timing.writes()));
+    drew(values, width, height);
     return true;
+  }
+  /** From now on a finished picture is turned while the next is made. `prepare` gives a view's values, and sets all that its
+   * picture is drawn with; `placed` says where a view shows a way. */
+  async function goApart(prepare, placed) {
+    const made = await createApart(device, context, format, stats, {
+      begin(view, to, width, height, cut, open) {
+        const values = prepare(view, width, height);
+        if (same(values, width, height)) return null;
+        drew(values, width, height);
+        const seen = (way) => placed(view, way, width, height);
+        return drawing(values, to, format, width, height, { open, cut, placed: seen });
+      },
+      stale: () => lastWidth === 0 || !!reach?.wanted(),
+    });
+    apart = made;
+    return made;
   }
 
   function destroy() {
+    apart?.destroy();
     hits?.destroy();
     blades?.destroy();
     for (const layer of layers) layer.destroy();
@@ -362,6 +456,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
 
   return {
     draw,
+    goApart,
     ...createReadback(device, format, stats, encode, submit),
     /** A picture to read: its colours as the screen has them, four bytes a pixel, and how far what each pixel shows is,
      * metres (Infinity: the sky). @returns {Promise<{colours: Uint8Array, far: Float32Array}>} */
@@ -414,6 +509,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     /** Draw this layer from now on: its surface on the land and the sea, its solid part after the blades, its blended part last.
      * @param {import('./light.js').Layer} layer */
     addLayer(layer) {
+      apart?.drop();
       layers.push(layer);
       if (layersOn) drawn.push(layer);
       if (land) layer.setLand?.(land);
@@ -422,6 +518,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     },
     /** Let a layer go. @param {import('./light.js').Layer} layer */
     removeLayer(layer) {
+      apart?.drop();
       for (const list of [layers, drawn]) if (list.includes(layer)) list.splice(list.indexOf(layer), 1);
       layer.destroy();
       shadow.renew();
@@ -478,16 +575,19 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     bladeStats: blades?.stats,
     /** What covers the ground (cover.js), once it is made. */
     setCover(made) {
+      apart?.drop();
       cover.set(made);
       lastWidth = 0;
     },
     /** The populations of flowers there are now, and the map of where they grow. */
     setBeds(all, map) {
+      apart?.drop();
       stirs.setBeds(all);
       cover.setBeds(map);
       lastWidth = 0;
     },
     setGrid(data) {
+      apart?.drop();
       hits.setGrid(data);
       shadow?.setTerrain(hits.grid);
       blades?.setTerrain(data);

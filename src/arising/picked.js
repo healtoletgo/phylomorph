@@ -159,11 +159,13 @@ export function createPicked(device, stats, { label, bytes, corners, most, bindi
     count().catch(short);
   }
 
-  function draw(pass, pipeline) {
+  /** @param {number} [only] one shape alone */
+  function draw(pass, pipeline, only) {
     if (!held) throw new Error(`Arising ${label}: pick the ones that show before drawing them.`);
     pass.setPipeline(pipeline);
     pass.setBindGroup(1, held.drawn);
-    for (let shape = 0; shape < corners.length; shape++) pass.drawIndirect(held.draws, 16 * shape);
+    for (let shape = 0; shape < corners.length; shape++)
+      if (only === undefined || only === shape) pass.drawIndirect(held.draws, 16 * shape);
   }
 
   function destroy() {

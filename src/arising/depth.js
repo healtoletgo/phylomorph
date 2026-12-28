@@ -145,7 +145,7 @@ export function createReach(device, stats) {
     });
   });
   let pipeline = /** @type {GPUComputePipeline | null} */ (null);
-  /** @type {{at: number[], tell: (metres: number|null) => void, fail: (error: unknown) => void} | null} */
+  /** @type {{at: number[], way: number[], tell: (metres: number|null) => void, fail: (error: unknown) => void} | null} */
   let asked = null;
   async function answer({ tell, fail }, read, held) {
     try {
@@ -162,22 +162,26 @@ export function createReach(device, stats) {
   }
   return {
     /** Metres to what shows at a pixel of the picture; 0: the sky; null: another was asked for since. @returns {Promise<number|null>} */
-    async at(x, y) {
+    async at(x, y, way) {
       pipeline ??= await made;
       return new Promise((tell, fail) => {
         // (one press at a time: an older one is no longer wanted)
         asked?.tell(null);
-        asked = { at: [x, y], tell, fail };
+        asked = { at: [x, y], way, tell, fail };
       });
     },
     wanted: () => asked !== null,
-    /** @param {GPUCommandEncoder} encoder @param {GPUTextureView} solids */
-    encode(encoder, solids, width, height) {
+    /** @param {GPUCommandEncoder} encoder @param {GPUTextureView} solids
+     * @param {((way: number[]) => number[] | null) | null} [placed] where the picture shows a way, if it isn't the page's view */
+    encode(encoder, solids, width, height, placed = null) {
       if (!asked || !pipeline) return;
+      const there = placed ? placed(asked.way) : [Math.min(asked.at[0], width - 1), Math.min(asked.at[1], height - 1)];
+      // (one that doesn't show it yet: the next will)
+      if (!there || there[0] < 0 || there[1] < 0 || there[0] >= width || there[1] >= height) return;
       const one = asked;
       asked = null;
       const pixel = gpu.buffer({ label: 'Arising reach pixel', size: 16, usage: UNIFORM | COPY_DST });
-      const place = [Math.min(one.at[0], width - 1), Math.min(one.at[1], height - 1), 0, 0];
+      const place = [...there.map(Math.floor), 0, 0];
       device.queue.writeBuffer(pixel, 0, Uint32Array.from(place));
       const depth = gpu.buffer({ label: 'Arising reach', size: 4, usage: STORAGE | COPY_SRC });
       const read = gpu.buffer({ label: 'Arising reach read', size: 4, usage: COPY_DST | MAP_READ });

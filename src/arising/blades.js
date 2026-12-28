@@ -714,11 +714,12 @@ export async function createBlades(device, code, grid, shadow, cover, stirs, for
     stats.drawnVertices = groups.reduce((n, g) => n + g.count * g.slots * (2 * g.segs - 1) * 3, 0);
   }
 
-  function encode(pass, format) {
+  /** @param {number} [kind] one kind alone, and of it one shape: a picture in pieces takes them one by one */
+  function encode(pass, format, kind, shape) {
     const pipeline = shader.get(format);
     pass.setBindGroup(0, shared());
     pipeline.draws.forEach((draw, i) => {
-      standing[i].draw(pass, draw);
+      if (kind === undefined || kind === i) standing[i].draw(pass, draw, shape);
     });
   }
 
@@ -728,5 +729,5 @@ export async function createBlades(device, code, grid, shadow, cover, stirs, for
     for (const kind of standing) kind.destroy();
     gpu.free(ringBuffer);
   }
-  return { set, setTerrain, pick, encode, destroy, stats };
+  return { set, setTerrain, pick, encode, kinds: KINDS.map(({ of }) => of), destroy, stats };
 }

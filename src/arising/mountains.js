@@ -11,7 +11,7 @@ import { createDraw } from './draw.js';
 import { flowersIn } from './flowers.js';
 import { createHeart } from './heart.js';
 import { createLayers } from './layers.js';
-import { aboveGround, focal, lenses } from './lens.js';
+import { aboveGround, focal, lenses, project } from './lens.js';
 import { message, waitFor } from './messages.js';
 import { Mistake } from './mistake.ts';
 import { NOISE } from './noise.js';
@@ -79,6 +79,8 @@ async function loadThings() {
 
 /** @typedef {typeof estuary.weather & {date: string, hour: number, latitude: number, moons: number, snowLine: number,
  *   snow: boolean, look: string, layers: string[], poses: string[]}} State */
+/** a chip whose last so many pictures each took over so many ms can't turn smoothly by drawing them */
+const SLOW = { pictures: 5, ms: 60 };
 const STATE = [
   ...['cumulus', 'windSpeed', 'windFrom', 'windGust', 'visibility', 'aurora', 'mist'],
   ...['date', 'hour', 'latitude', 'moons', 'snowLine', 'snow', 'look', 'layers', 'poses'],
@@ -433,6 +435,46 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       rgb: model.shade(x + 0.5, y + 0.5, hit),
     };
   }
+  /** what turns a finished picture while the next is made (turning.js), once drawing is found too slow for the screen, and whether
+   * it is used now @type {Awaited<ReturnType<typeof target.goApart>> | null} */
+  let apart = null;
+  let together = false;
+  let going = false;
+  /** ms the last whole pictures took */
+  const took = /** @type {number[]} */ ([]);
+  let doneAt = 0;
+  function goApart(why) {
+    if (going) return;
+    going = true;
+    target.goApart(prepare, project).then(
+      (turning) => {
+        apart = turning;
+        message(
+          `${why} From now on the finished picture is turned at the screen's rate, and the next is made behind it.`,
+        );
+      },
+      (error) => fail(error, 'Turning apart from drawing, so each picture goes on waiting for the last'),
+    );
+  }
+  /** Watches what whole pictures take, once all there is to draw is there. */
+  function watched() {
+    if (going || !kinds || together || document.hidden) return;
+    if (asked) return goApart('The address asks for it (apart).');
+    const from = performance.now();
+    target.idle().then(
+      () => {
+        const now = performance.now();
+        took.push(now - Math.max(from, doneAt));
+        doneAt = now;
+        if (took.length > SLOW.pictures) took.shift();
+        const least = Math.min(...took);
+        if (took.length === SLOW.pictures && least > SLOW.ms && !together)
+          goApart(`A picture takes ${Math.round(least)} ms or more here.`);
+      },
+      (error) => fail(error, 'Timing a picture'),
+    );
+  }
+  const asked = new URLSearchParams(location.search).has('apart');
   /** The bench's variant pictures already added to the target: a second run reuses them. */
   const built = new Set();
   return {
@@ -449,7 +491,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       selected++;
       const own = selected;
       owners.act('light');
-      const solid = target.reach ? await target.reach(x, y) : distance;
+      const solid = target.reach ? await target.reach(x, y, way) : distance;
       if (solid === null || own !== selected) return null;
       // (a leaf has no depth in the picture)
       const leaf = leafAlong(way);
@@ -539,9 +581,10 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     /** The wind moves the grass and the waves: a view that shows neither land nor sea needs a frame for it only while
      * something is in the air. With Reduce motion it moves nothing, and only what someone began does. */
     moving: (v) =>
-      windClock.held === null &&
-      ((!still() && !(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing)))) ||
-        target.moving()),
+      (v && apart && !together && apart.due(v)) ||
+      (windClock.held === null &&
+        ((!still() && !(v && aboveGround(v, canvas.width, canvas.height, Math.max(ceiling, standing)))) ||
+          target.moving())),
     windClock,
     /**
      * Bench only: build the picture again without the grass and wind (grass false), before any timing. Nothing is shared
@@ -587,7 +630,19 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     probe,
     rebuild,
     idle: target.idle,
+    /** Bench only: draw each picture whole, as fast as the chip can. */
+    drawTogether(on) {
+      together = on;
+      target.redraw();
+    },
+    /** whether the screen's picture is turned while the next is made, and what the pieces take */
+    apart: () => (together ? null : apart),
     draw(v) {
+      if (apart && !together) {
+        if (still() && !apart.due(v)) target.redraw();
+        return apart.draw(v, canvas.width, canvas.height);
+      }
+      watched();
       // (at rest the clock no longer tells two pictures apart, and one is asked for only when something has changed)
       if (still()) target.redraw();
       return target.draw(prepare(v, canvas.width, canvas.height));

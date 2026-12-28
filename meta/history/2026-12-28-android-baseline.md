@@ -49,3 +49,16 @@ exactly, whatever is in it, for the price of drawing one picture on the screen.
 
 Its price until the second is done: on this phone what moves by itself moves in steps, a few a second. And a fast turn can outrun the wider picture: what fills the
 edge must be settled (a coarser picture first, then the sharp one, is accepted; a crossfade is not). Not known: how small the pieces can be made here.
+
+## Step 1 as built
+
+`src/arising/turning.js`, with the picture as a list of steps in `draw.js`. It goes on by itself where the least of five whole pictures in a row takes over 60 ms,
+or with `?eye&apart`; the page's messages say so. The benchmark still draws whole pictures.
+
+- **What fills the edge** is a coarse picture of every direction (two halves of 1024 pixels, 5.7 a degree), not a wider picture: that would have cost its
+  width in every picture. It is made after the first picture, and again when the light or weather has changed and rests.
+- **Bands:** finding the land, the land with the sky, and the mist are cut into up to 32, by what they took the last times. The grass goes by kind and shape. Everything
+  else is one piece a layer, and can't be cut further yet.
+- **Checked on the Mac, 1000 × 800, the clock held:** at rest the same, pixel for pixel, as a whole picture, in bands too (a chip slowed by a timer). Turned by 3° it differs
+  by 7.4 of 255 on average, from the fine grain of grass; tried a pixel to each side it differs more, so it isn't displaced. Selecting finds the same forms.
+- **Not checked:** the A14 itself. On the Mac the slowness was only a late signal, never slow drawing.

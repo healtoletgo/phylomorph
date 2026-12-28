@@ -6,12 +6,13 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-It draws since `ddc16897`, at 2.6 frames a second. Two runs of the benchmark and the plan are [here](history/2026-12-28-android-baseline.md): keeping the ground is
-not enough. **Asked of Shawn:** turn the finished picture at the screen's rate and draw the next in pieces behind it, though the wind first moves in steps there?
+Step 1 of [the plan](history/2026-12-28-android-baseline.md) is live, agreed by Shawn: where five pictures in a row take over 60 ms, `turning.js` turns the finished
+one at the screen's rate and makes the next in pieces behind it. `?eye&apart` forces it. **Not known:** whether the pieces are small enough on the A14. **Waiting
+for Shawn:** try it there, and send Copy report (“TURNED APART FROM DRAWING”). **Next, step 2:** faster drawing: ground kept, mist in one go, blades listed with less work.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
-`seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), which lists the known faults). The practices: [`leaves-made-of-less.md`](design/leaves-made-of-less.md); the rules of time are Bell & Silence's own (Shawn's choice). **For Shawn to judge:** the drop now comes in the first breath and closes after the last. `attending` (a breath, `attention`) and `walking` (`footprints`) are library scores too: no practice is known by name. **For Shawn:** a selection now takes the light and leaves the breath going; it used to end an attending. **Next:** [`names-left.md`](design/names-left.md), reviewed by Orin, not built: `flowers` goes, `circle` is a strand. It waits for Shawn’s word.
+`seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), which lists the known faults). The practices: [`leaves-made-of-less.md`](design/leaves-made-of-less.md). **For Shawn to judge:** the drop now comes in the first breath and closes after the last. **For Shawn:** a selection now takes the light and leaves the breath going; it used to end an attending. **Next:** [`names-left.md`](design/names-left.md), reviewed by Orin, not built: `flowers` goes, `circle` is a strand. It waits for Shawn’s word.
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.
@@ -26,7 +27,7 @@ since `bf1fedfe`, and a body of one's own.
 - **To mend, needing no choice:** sound that stops without a word (`sounds.js`); a person who stands still if `motion.bin` fails; no
   time limit on showing an added form. Keep `/forms/` true.
 
-The person: stop there unless he asks. **Paused:** other new features, and the standing loop.
+The person: stop there unless asked. **Paused:** new features, the standing loop.
 
 ## Waiting for Shawn
 
