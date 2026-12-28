@@ -1,4 +1,5 @@
 import { smooth } from './curves.js';
+import { LAID } from './depth.js';
 import { compileWGSL } from './gpu.js';
 import { NOISE } from './noise.js';
 import { estuary } from './shape.js';
@@ -118,14 +119,13 @@ export async function createAirborne({ device, code, layout, group, formats, dep
     label: 'Arising seeds and fireflies',
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: {} }],
   });
-  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = new Map();
   for (const format of formats) {
     const pipeline = await device.createRenderPipelineAsync({
       label: `Arising seeds and fireflies ${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
       vertex: { module, entryPoint: 'speck_vs' },
-      fragment: { module, entryPoint: 'speck_fs', targets: [{ format, blend: { color: over, alpha: over } }] },
+      fragment: { module, entryPoint: 'speck_fs', targets: [{ format, blend: LAID.over }] },
       primitive: { topology: 'triangle-strip' },
       depthStencil: depth.blended,
     });

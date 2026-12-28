@@ -1,8 +1,10 @@
 // What plays a `circle`: a drop of light comes from a stone and hangs before the Eye; it swells with the breath, and on each breath
 // out it lays its share of a circle. When the last is laid the circle closes, turns once, gathers back into the drop, and the drop
 // goes home, after its score as a bell's ring is (meta/design/leaves-made-of-less.md; docs/explorers/ten-breaths.html).
+
 import { BREATHING, FLIGHT } from './breathing-wgsl.js';
 import { ease } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { DROP as BREATHING_DROP } from './lengths.js';
 import { comfortable, focal, project } from './lens.js';
@@ -254,7 +256,6 @@ export async function createBreathing(
     label: 'Arising circle',
     entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }],
   });
-  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = new Map();
   for (const format of formats) {
     pipelines.set(
@@ -263,7 +264,7 @@ export async function createBreathing(
         label: `Arising circle ${format}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
         vertex: { module, entryPoint: 'ink_vs' },
-        fragment: { module, entryPoint: 'ink_fs', targets: [{ format, blend: { color: over, alpha: over } }] },
+        fragment: { module, entryPoint: 'ink_fs', targets: [{ format, blend: LAID.over }] },
         primitive: { topology: 'triangle-strip' },
         // (it is of the view, so nothing in the world stands before it)
         depthStencil: { ...depth.blended, depthCompare: 'always' },

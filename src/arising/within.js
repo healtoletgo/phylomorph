@@ -1,6 +1,7 @@
 import { frustum } from './blades.js';
 import { BODY_LAYERS } from './body-layers.js';
 import { ease } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 
@@ -211,7 +212,6 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }, bodi
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }] });
   const module = await compileWGSL(device, 'Arising within', code + bodies.code + WITHIN);
-  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = { bone: new Map(), line: new Map(), wheel: new Map() };
   const building = formats.flatMap((format) =>
     Object.entries(KINDS).map(async ([kind, buffer]) => {
@@ -222,7 +222,7 @@ async function pipelinesOf({ device, code, layout, formats, depth, stats }, bodi
         vertex: { module, entryPoint: `${kind}_vs`, buffers: [buffer] },
         fragment: {
           ...{ module, entryPoint: `${kind}_fs` },
-          targets: [solid ? { format } : { format, blend: { color: over, alpha: over } }],
+          targets: [solid ? { format } : { format, blend: LAID.over }],
         },
         primitive: { topology: solid ? 'triangle-list' : 'triangle-strip' },
         depthStencil: solid ? depth.solid : depth.blended,

@@ -2,6 +2,7 @@ import { createBending, PIECES } from './bending.js';
 import { AWAY, brush, onCircle } from './breathing.js';
 import { body, outOfSight } from './clock.js';
 import { ease } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { becomes, DROPS as DROPS_LAST } from './lengths.js';
 import { direction, focal, project } from './lens.js';
@@ -388,7 +389,6 @@ async function dropPipelines(context) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }] });
   const module = await compileWGSL(device, 'Arising becoming', code + BECOMING);
-  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = new Map();
   const rows = {
     ...{ arrayStride: 8 * ROW, stepMode: /** @type {const} */ ('instance') },
@@ -402,7 +402,7 @@ async function dropPipelines(context) {
       label: `Arising becoming ${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
       vertex: { module, entryPoint: 'drop_vs', buffers: [rows] },
-      fragment: { module, entryPoint: 'drop_fs', targets: [{ format, blend: { color: over, alpha: over } }] },
+      fragment: { module, entryPoint: 'drop_fs', targets: [{ format, blend: LAID.over }] },
       primitive: { topology: 'triangle-strip' },
       depthStencil: depth.blended,
     });

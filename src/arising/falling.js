@@ -1,5 +1,6 @@
 import { formChance } from '../language/hash.ts';
 import { smooth } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { NOISE } from './noise.js';
@@ -153,7 +154,6 @@ export async function createFalling(context, { things: { plants, looks }, state,
     layout: own,
     entries: [uniform, trees].map((buffer, binding) => ({ binding, resource: { buffer } })),
   });
-  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = { leaf: new Map(), flake: new Map() };
   const building = formats.flatMap((format) =>
     /** @type {const} */ (['leaf', 'flake']).map(async (kind) => {
@@ -163,7 +163,7 @@ export async function createFalling(context, { things: { plants, looks }, state,
         vertex: { module, entryPoint: `${kind}_vs` },
         fragment: {
           ...{ module, entryPoint: `${kind}_fs` },
-          targets: [{ format, blend: { color: over, alpha: over } }],
+          targets: [{ format, blend: LAID.over }],
         },
         primitive: { topology: 'triangle-strip' },
         depthStencil: depth.blended,

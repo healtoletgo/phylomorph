@@ -2,6 +2,7 @@
 // so a scene says a glow once and a rock that stops glowing has no light round it (meta/design/no-seed.md).
 
 import { formChance } from '../language/hash.ts';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { programAt, programsIn, SOLID_PAINTED_WGSL, withMore } from './painted.ts';
 
@@ -60,7 +61,6 @@ export async function createHalos(
     const pipelines = /** @type {Map<GPUTextureFormat, GPURenderPipeline>} */ (new Map());
     if (known.length === 0) return pipelines;
     const module = await compileWGSL(device, 'Arising halos', code + SOLID_PAINTED_WGSL(known) + DRAW);
-    const add = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
     await Promise.all(
       formats.map(async (format) => {
         pipelines.set(
@@ -78,7 +78,7 @@ export async function createHalos(
                 },
               ],
             },
-            fragment: { module, entryPoint: 'halo_fs', targets: [{ format, blend: { color: add, alpha: add } }] },
+            fragment: { module, entryPoint: 'halo_fs', targets: [{ format, blend: LAID.over }] },
             primitive: { topology: 'triangle-strip' },
             depthStencil: depth.blended,
           }),

@@ -1,4 +1,5 @@
 import { ease } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { project } from './lens.js';
 import { darkness } from './light.js';
@@ -56,7 +57,6 @@ export async function createWalking(context, { things: { rocks }, still }) {
     entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
   });
   const module = await compileWGSL(device, 'Arising walking', code + PRINTS);
-  const light = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one' });
   const rows = {
     ...{ arrayStride: 4 * ROW, stepMode: /** @type {const} */ ('instance') },
     attributes: [0, 1].map((i) => ({
@@ -70,7 +70,7 @@ export async function createWalking(context, { things: { rocks }, still }) {
       label: `Arising walking ${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
       vertex: { module, entryPoint: 'print_vs', buffers: [rows] },
-      fragment: { module, entryPoint: 'print_fs', targets: [{ format, blend: { color: light, alpha: light } }] },
+      fragment: { module, entryPoint: 'print_fs', targets: [{ format, blend: LAID.added }] },
       primitive: { topology: 'triangle-strip' },
       depthStencil: depth.blended,
     });

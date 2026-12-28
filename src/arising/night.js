@@ -1,4 +1,5 @@
 import { smooth } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn, sunUp } from './light.js';
 import { NOISE } from './noise.js';
@@ -190,7 +191,6 @@ export async function createNight(
   const land = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
   });
-  const added = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one' });
   const vertex = { module, entryPoint: 'night_vs' };
   const pipelines = new Map();
   const building = formats.map(async (format) =>
@@ -200,7 +200,7 @@ export async function createNight(
         label: `Arising night ${format}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, seen] }),
         vertex,
-        fragment: { module, entryPoint: 'night_fs', targets: [{ format, blend: { color: added, alpha: added } }] },
+        fragment: { module, entryPoint: 'night_fs', targets: [{ format, blend: LAID.added }] },
         depthStencil: depth.behind,
       }),
     ),

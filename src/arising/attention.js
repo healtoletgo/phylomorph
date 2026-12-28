@@ -1,4 +1,5 @@
 import { ease } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { darkness } from './light.js';
 import { RING } from './ring.js';
@@ -77,8 +78,6 @@ export async function createAttention(context, { still, clock }) {
     ],
   });
   const module = await compileWGSL(device, 'Arising attention', code + ATTENTION + WAVES);
-  // light on what is there: the picture times one and the light
-  const light = /** @type {const} */ ({ srcFactor: 'dst', dstFactor: 'one' });
   /** @type {Map<GPUTextureFormat, {rest: GPURenderPipeline, wave: GPURenderPipeline}>} */
   const pipelines = new Map();
   /** @param {'resting' | 'wave'} what @param {GPUPrimitiveTopology} topology @param {GPUTextureFormat} format */
@@ -88,7 +87,7 @@ export async function createAttention(context, { still, clock }) {
       label: `Arising attention ${what} ${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout, what === 'wave' ? over : own] }),
       vertex: { module, entryPoint: `${what}_vs` },
-      fragment: { module, entryPoint: `${what}_fs`, targets: [{ format, blend: { color: light, alpha: light } }] },
+      fragment: { module, entryPoint: `${what}_fs`, targets: [{ format, blend: LAID.lit }] },
       primitive: { topology },
       depthStencil: depth.blended,
     });
@@ -155,6 +154,7 @@ export async function createAttention(context, { still, clock }) {
       device.queue.writeBuffer(uniform, 0, Float32Array.from(values));
     },
     reads: () => strong > 0,
+    lights: true,
     /** the ring, on whatever is solid */
     onSolids(pass, format) {
       const depths = solids();

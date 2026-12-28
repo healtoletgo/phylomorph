@@ -18,6 +18,27 @@ export const DEPTH = {
   blended: { format: FORMAT, depthWriteEnabled: false, depthCompare: 'less' },
 };
 
+/** How a colour is laid on a picture. A picture's alpha is how much of what is behind it still comes through: nothing where
+ * something solid stands. So a world kept in several pictures goes together again exactly (swayed.js).
+ * @type {Record<'solid' | 'over' | 'through' | 'added' | 'lit', GPUBlendState>} */
+export const LAID = {
+  solid: { color: { srcFactor: 'one', dstFactor: 'zero' }, alpha: { srcFactor: 'zero', dstFactor: 'zero' } },
+  /** its colour is already times its alpha, how much it covers */
+  over: {
+    color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+    alpha: { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha' },
+  },
+  /** the same, but its alpha is how much it lets by */
+  through: {
+    color: { srcFactor: 'one', dstFactor: 'src-alpha' },
+    alpha: { srcFactor: 'zero', dstFactor: 'src-alpha' },
+  },
+  /** light of its own */
+  added: { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } },
+  /** light on what is there: the picture times one and the light */
+  lit: { color: { srcFactor: 'dst', dstFactor: 'one' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } },
+};
+
 // (the distance, d / (d + 50): 1 for the sky; clipOf in light.wgsl says the same)
 const FLOOR = /* wgsl */ `
 @group(0) @binding(0) var hits: texture_2d<f32>;

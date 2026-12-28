@@ -165,6 +165,8 @@ export async function createLook(context, { state }) {
   let whole = /** @type {GPUTexture|null} */ (null);
   return {
     name: 'look',
+    /** whether the whole picture is drawn another way now */
+    wanted: () => current() !== 'none',
     /** Where the picture is drawn while it is to be drawn another way; null: straight to the page.
      * @param {number} width @param {number} height @param {GPUTextureFormat} format */
     under(width, height, format) {

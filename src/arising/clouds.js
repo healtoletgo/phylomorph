@@ -1,6 +1,8 @@
 // The clouds of the estuary's sky, as Landfall draws them, laid over the picture's sky.
+
 import { CLOUD_FALL, CLOUD_SHADE, CLOUDS, EVERY } from './clouds-wgsl.js';
 import { smooth } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 // biome-ignore lint/correctness/useImportExtensions: the page loads the built file (scripts/arising.ts)
@@ -187,8 +189,6 @@ export async function createClouds(context, { state, still }) {
   });
   const module = await compileWGSL(device, 'Arising clouds', code + CLOUDS);
   // their own colour, already times what they cover, and the picture's behind by the share they let by
-  const over = { srcFactor: 'one', dstFactor: 'src-alpha' };
-  const keep = { srcFactor: 'zero', dstFactor: 'one' };
   const values = new Float32Array(8);
   const uniform = gpu.buffer({
     label: 'Arising clouds',
@@ -209,7 +209,7 @@ export async function createClouds(context, { state, still }) {
         label: `Arising clouds ${format}`,
         layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own, hitsLayout] }),
         vertex: { module, entryPoint: 'clouds_vs' },
-        fragment: { module, entryPoint: 'clouds_fs', targets: [{ format, blend: { color: over, alpha: keep } }] },
+        fragment: { module, entryPoint: 'clouds_fs', targets: [{ format, blend: LAID.through }] },
         depthStencil: depth.behind,
       });
       return /** @type {const} */ ([format, pipeline]);

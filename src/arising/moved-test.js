@@ -1,10 +1,11 @@
 // @ts-check
-// What it costs to move a kept picture instead of drawing it (swayed.js), for the benchmark (eye-test.js) and for wind.html.
+// What it costs to show a kept picture, turned and moved by the wind, instead of drawing it (turning.js), for the benchmark
+// (eye-test.js).
 const { GPUTextureUsage } = /** @type {any} */ (globalThis);
 
 /** ms of one, by many given to the chip at once: its word may come late, but only once. As many as fill about a second.
  * @param {any} runtime @param {() => void} one @param {AbortSignal} [signal] */
-export async function costOf(runtime, one, signal) {
+async function costOf(runtime, one, signal) {
   const several = async (/** @type {number} */ count) => {
     signal?.throwIfAborted();
     const from = performance.now();
@@ -54,35 +55,35 @@ async function paceOf(runtime, one, signal) {
 }
 
 /**
- * One view kept, then moved by the wind; its lines for the report.
+ * One view kept, then shown as it is and turned a little, the wind on it; its lines for the report.
  * @param {any} runtime @param {HTMLCanvasElement} canvas @param {any} view @param {{signal?: AbortSignal, say: (line: string) => void}} run
  */
 export async function measureMoved(runtime, canvas, view, { signal, say }) {
-  const swaying = await runtime.swaying();
+  const { width, height } = canvas;
+  const turned = await runtime.turned();
   const aside = runtime.target.device.createTexture({
-    ...{ label: 'Arising moved, timed', size: [canvas.width, canvas.height], format: runtime.target.swaying.format },
+    ...{ label: 'Arising kept, timed', size: [width, height], format: runtime.target.format },
     usage: GPUTextureUsage.RENDER_ATTACHMENT,
   });
   const to = aside.createView();
   try {
-    for (const nearest of [false, true]) {
-      signal?.throwIfAborted();
-      const name = nearest ? 'Moved, the nearest grass drawn' : 'Moved by the wind';
-      const from = performance.now();
-      swaying.keep(view, nearest);
-      await runtime.idle();
-      const kept = performance.now() - from;
-      const { many, ms } = await costOf(runtime, () => swaying.encoded(view, to, nearest), signal);
-      say(`${name} · ${ms.toFixed(2)} ms a picture (of ${many} at once) · keeping it took ${kept.toFixed(0)} ms`);
-      if (!nearest) {
-        const map = await costOf(runtime, () => swaying.encoded(view, null, false), signal);
-        say(`${name} · of that its map of the push ${map.ms.toFixed(2)} ms`);
-      }
-      say(`${name} · ${await paceOf(runtime, () => swaying.draw(view, nearest), signal)}`);
+    signal?.throwIfAborted();
+    const from = performance.now();
+    turned.make(view, width, height);
+    await runtime.idle();
+    say(`Kept, the wind on it · making the picture took ${(performance.now() - from).toFixed(0)} ms`);
+    for (const [name, pan] of /** @type {[string, number][]} */ ([
+      ['Kept, the wind on it', 0],
+      ['Kept, the wind on it, turned', 3],
+    ])) {
+      const seen = { ...view, pan: view.pan + pan };
+      const { many, ms } = await costOf(runtime, () => turned.show(seen, width, height, to), signal);
+      say(`${name} · ${ms.toFixed(2)} ms a screen (of ${many} at once)`);
+      say(`${name} · ${await paceOf(runtime, () => turned.show(seen, width, height), signal)}`);
     }
   } finally {
     aside.destroy();
-    swaying.end();
+    turned.end();
     runtime.target.redraw();
   }
 }

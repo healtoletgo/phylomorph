@@ -408,6 +408,13 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     target.setStirs?.(world?.stirs ?? [], windClock.at, touches.now());
     return values;
   }
+  /** This moment's wind and light for what is kept: the state is `v`'s, and so is where it looks. */
+  function moveOn(v, w, h) {
+    const before = observed;
+    observe(v, w, h);
+    observed = before;
+    return { light: model.lightValues(), stirs: world?.stirs ?? [], at: windClock.at, touches: touches.now() };
+  }
   function probe(x, y) {
     const sample = model.ray(x + 0.5, y + 0.5);
     const ray = sample.subarray(0, 3);
@@ -436,17 +443,23 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     };
   }
   /** what turns a finished picture while the next is made (turning.js), once drawing is found too slow for the screen, and whether
-   * it is used now @type {Awaited<ReturnType<typeof target.goApart>> | null} */
+   * it is used now @type {Awaited<ReturnType<typeof target.makeApart>> | null} */
   let apart = null;
   let together = false;
   let going = false;
   /** ms the last whole pictures took */
   const took = /** @type {number[]} */ ([]);
   let doneAt = 0;
+  /** @type {ReturnType<typeof target.makeApart> | null} */
+  let making = null;
+  const makeApart = () => {
+    making ??= target.makeApart({ prepare, moveOn, placed: project, plants: () => made.plants.table() });
+    return making;
+  };
   function goApart(why) {
     if (going) return;
     going = true;
-    target.goApart(prepare, project).then(
+    makeApart().then(
       (turning) => {
         apart = turning;
         message(
@@ -475,8 +488,6 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     );
   }
   const asked = new URLSearchParams(location.search).has('apart');
-  /** what moves a kept picture (swayed.js), once it is asked for @type {ReturnType<typeof import('./swayed.js').createSwayed> | null} */
-  let moved = null;
   /** The bench's variant pictures already added to the target: a second run reuses them. */
   const built = new Set();
   return {
@@ -637,29 +648,11 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       together = on;
       target.redraw();
     },
-    /** The wind's test (wind.html): a view kept, and moved. Its `draw` says which way: all of it pushed, or the nearest grass drawn. */
-    async swaying() {
-      const { createSwayed } = await import('./swayed.js');
-      const { swaying } = target;
-      moved ??= createSwayed(swaying.context(), swaying.format, swaying.depth, () => made.plants.table());
-      const swayed = await moved;
-      const encoded = (v, to, nearest) => {
-        prepare(v, canvas.width, canvas.height);
-        const encoder = target.device.createCommandEncoder({ label: 'Arising swayed' });
-        swayed.encode(encoder, to, nearest ? swaying.nearest : null);
-        swaying.submit(encoder);
-      };
-      return {
-        keep(v, nearest) {
-          const kept = swaying.keep(prepare(v, canvas.width, canvas.height), canvas.width, canvas.height, nearest);
-          swayed.take(kept.encoder, kept);
-          swaying.submit(kept.encoder);
-        },
-        draw: (v, nearest) => encoded(v, swaying.screen(), nearest),
-        encoded,
-        /** lets the kept pictures go */
-        end: swayed.destroy,
-      };
+    /** Bench only: what turns and moves a finished picture, though this device may draw fast enough without. `end` lets its
+     * pictures go. */
+    async turned() {
+      const one = await makeApart();
+      return { ...one, end: () => (apart ? apart.drop() : one.empty()) };
     },
     /** whether the screen's picture is turned while the next is made, and what the pieces take */
     apart: () => (together ? null : apart),

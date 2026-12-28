@@ -1,5 +1,5 @@
 import { smooth } from './curves.js';
-import { DEPTH } from './depth.js';
+import { DEPTH, LAID } from './depth.js';
 import { FLOWERS, flowersOf, tallestSown } from './flowers.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { createPicked } from './picked.js';
@@ -565,7 +565,7 @@ function bladeShaders(device, formats, rendererStats, people, stirs, layouts) {
         label: `${label} ${entryPoint} ${format}`,
         layout: layoutOf(bindings, drawn),
         vertex: { module, entryPoint },
-        fragment: { module, entryPoint: 'blade_fs', targets: [{ format }] },
+        fragment: { module, entryPoint: 'blade_fs', targets: [{ format, blend: LAID.solid }] },
         primitive: { cullMode: 'none' },
         depthStencil: DEPTH.solid,
       });

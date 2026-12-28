@@ -9,6 +9,7 @@ import { createLight } from './light.js';
 import { clearance, columns, rings } from './radial.js';
 import { createShadow } from './shadow.js';
 import { createStirs } from './stirs.js';
+import { createSwayed } from './swayed.js';
 import { createApart } from './turning.js';
 
 /** the most bands that what stands in the picture is cut into: its corners are worked out again for each */
@@ -82,6 +83,9 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   let shadow = null;
   let cover = null;
   let stirs = null;
+  /** the stirs and the values of the light once more, as they are this moment: what moves a kept picture while another is made */
+  let stirsNow = null;
+  let lightNow = null;
   /** What stands on the land (light.js, Layer), in the order it was added. */
   const layers = [];
   /** the picture's depth, and the mask's (depth.js) */
@@ -124,7 +128,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
 
     // (before the picture's layout, which has its bindings)
     if (landSpec) shadow = await createShadow(device, stats);
-    if (landSpec) stirs = createStirs(device, gpu);
+    if (landSpec) [stirs, stirsNow] = [createStirs(device, gpu), createStirs(device, gpu)];
     // The retained image supports exact texel loads and needs no filtering feature.
     const layout = landSpec
       ? device.createPipelineLayout({
@@ -183,6 +187,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     if (landSpec) {
       const now = { hits: () => retained[0], solids: () => solidDepth };
       light = createLight(device, landSpec.light, hits.grid, shadow, cover, stirs, now, formats, stats);
+      lightNow = light.valued(stirsNow.entries);
     }
     stats.hits = hits?.stats ?? null;
     context.configure({ device, format, alphaMode: 'opaque' });
@@ -193,6 +198,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     shadow?.destroy();
     cover?.destroy();
     stirs?.destroy();
+    stirsNow?.destroy();
     uniformBuffer?.destroy();
     throw error;
   }
@@ -216,13 +222,21 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
    * The picture, step by step. All at once (`encode`) the steps are one piece of work; apart (turning.js) each is its own, given to
    * the chip by itself, and what covers the whole picture is cut into as many bands as `cut` says for its name.
    * @param {{open: () => GPUCommandEncoder, writes?: any, cut?: ((label: string, most?: number) => number) | null,
-   *   placed?: ((way: number[]) => number[] | null) | null}} how
+   *   placed?: ((way: number[]) => number[] | null) | null, kept?: import('./swayed.js').Kept | null}} how `kept`: the
+   *   picture is laid in three, for the wind to move, and not on `view`
    */
-  function* drawing(values, view, targetFormat, width, height, { open, writes, cut = null, placed = null }) {
+  function* drawing(
+    values,
+    view,
+    targetFormat,
+    width,
+    height,
+    { open, writes, cut = null, placed = null, kept = null },
+  ) {
     const bands = (label, most) => {
       const many = cut?.(label, most) ?? 1;
       const from = Array.from({ length: many + 1 }, (_, i) => Math.round((i * height) / many));
-      return from.slice(1).map((to, i) => [from[i], to - from[i]]);
+      return from.slice(1).map((end, i) => [from[i], end - from[i]]);
     };
     // four timestamps a frame: the hits pass's begin and end, the picture's begin and end (`writes.index` is the first)
     shadow?.encode(open(), layers);
@@ -265,14 +279,14 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
     let pass;
+    /** what is drawn on now: one picture, or of the three first the land, the sky and what is hard */
+    let to = kept ? kept.land : (aside ?? view);
     // (what is blended may read how far what is solid is: then it has a pass of its own, with the depth kept)
     const reads = !!reach?.wanted() || standing.some((layer) => layer.reads?.());
     /** `on`: a pass that goes on with the last one's picture and depth */
     const begin = (opens, closes, held, on = false) => {
       pass = open().beginRenderPass({
-        colorAttachments: [
-          { view: aside ?? view, loadOp: opens ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 1] },
-        ],
+        colorAttachments: [{ view: to, loadOp: opens ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
         depthStencilAttachment:
           held &&
           (held === solidDepth
@@ -316,30 +330,32 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       for (const layer of standing) layer.surface?.(pass, targetFormat);
     };
     const depth = blades ? depthFor('picture', width, height) : undefined;
+    if (kept && !depth) throw new Error('Kept pictures: there is no grass here, and so no depth to keep.');
+    function* grass(held) {
+      if (!blades || !bladesOn) return;
+      if (!cut) return blades.encode(pass, targetFormat);
+      for (const [kind, { label, corners }] of blades.kinds.entries())
+        for (const [shape, many] of corners.entries()) {
+          const paint = () => blades.encode(pass, targetFormat, kind, shape);
+          yield* part(`${label} of ${many} corners`, held, paint, PART_BANDS);
+        }
+    }
+    function* solids(held, all) {
+      for (const layer of all)
+        if (layer.solid) yield* part(`${layer.name}, solid`, held, () => layer.solid(pass, targetFormat), PART_BANDS);
+    }
     let last = depth;
     if (depth) {
       // what is solid first, then the land only where it shows (depth.js, createMask)
       begin(true, false, depth);
       floor(pass, targetFormat, retained[0]);
-      if (blades && bladesOn && !cut) blades.encode(pass, targetFormat);
-      if (blades && bladesOn && cut)
-        for (const [kind, { label, corners }] of blades.kinds.entries())
-          for (const [shape, many] of corners.entries())
-            yield* part(
-              `${label} of ${many} corners`,
-              depth,
-              () => blades.encode(pass, targetFormat, kind, shape),
-              PART_BANDS,
-            );
-      for (const layer of standing) {
-        if (!layer.solid) continue;
-        yield* part(`${layer.name}, solid`, depth, () => layer.solid(pass, targetFormat), PART_BANDS);
-      }
+      if (!kept) yield* grass(depth);
+      yield* solids(depth, kept ? standing.filter((layer) => !layer.sways) : standing);
       pass.end();
       last = depthFor('mask', width, height);
       const held = depth.createView();
       for (const [from, rows] of bands('the land and the sky')) {
-        begin(false, !reads, last, from > 0);
+        begin(false, !reads && !kept, last, from > 0);
         pass.setScissorRect(0, from, width, rows);
         mask(pass, targetFormat, 'mask', retained[0], held);
         land();
@@ -353,17 +369,49 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       begin(true, true);
       land();
     }
+    if (kept) {
+      // the grass, and what has leaves with all that is blended, each on nothing: where they are not, the land comes through
+      pass.end();
+      to = kept.grass;
+      begin(true, false, last, true);
+      yield* grass(last);
+      pass.end();
+      kept.stands(open(), light.context.group, depth, last);
+      yield 'what the wind moves';
+      to = kept.leaves;
+      begin(true, false, last, true);
+      yield* solids(
+        last,
+        standing.filter((layer) => layer.sways),
+      );
+    }
+    /** light on what is there: on each of the three */
+    const onAll = (held, paint) => {
+      if (!kept) return paint();
+      for (const each of [kept.land, kept.grass, kept.leaves]) {
+        pass.end();
+        to = each;
+        begin(false, false, held, true);
+        paint();
+      }
+    };
     if (reads && depth) {
       pass.end();
-      solidDepth = depth.createView();
+      solidDepth = (kept ? last : depth).createView();
       last = solidDepth;
       reach?.encode(open(), solidDepth, width, height, placed);
       begin(false, true, solidDepth);
-      for (const layer of standing) layer.onSolids?.(pass, targetFormat);
+      onAll(last, () => {
+        for (const layer of standing) layer.onSolids?.(pass, targetFormat);
+      });
       yield* piece('on what is solid', last);
     }
     for (const layer of standing) {
       if (!layer.blended) continue;
+      if (kept && layer.lights) {
+        onAll(last, () => layer.blended(pass, targetFormat));
+        continue;
+      }
       const paint = () => layer.blended(pass, targetFormat);
       yield* part(`${layer.name}, blended`, last, paint, layer.everywhere ? undefined : PART_BANDS);
     }
@@ -430,88 +478,36 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     drew(values, width, height);
     return true;
   }
-  /** From now on a finished picture is turned while the next is made. `prepare` gives a view's values, and sets all that its
-   * picture is drawn with; `placed` says where a view shows a way. */
-  async function goApart(prepare, placed) {
-    const made = await createApart(device, context, format, stats, {
-      begin(view, to, width, height, cut, open) {
+  /** What turns a finished picture while the next is made. `prepare` gives a view's values, and sets all that its picture is drawn
+   * with; `moveOn` gives this moment's wind to what is kept; `placed` says where a view shows a way; `plants` is the table of
+   * what stands with leaves. */
+  async function makeApart({ prepare, moveOn, placed, plants }) {
+    const swayed = await createSwayed(light.context, format, plants);
+    apart = await createApart(device, context, format, stats, swayed, {
+      begin(view, into, width, height, cut, open) {
         const values = prepare(view, width, height);
         if (same(values, width, height)) return null;
         drew(values, width, height);
         const seen = (way) => placed(view, way, width, height);
-        return drawing(values, to, format, width, height, { open, cut, placed: seen });
+        const kept = into.stands ? into : null;
+        return drawing(values, into.land, format, width, height, { open, cut, placed: seen, kept });
       },
+      /** the wind of this moment, where `view` looks @param {any} view */
+      moves(view, width, height) {
+        const { light: lit, stirs: all, at, touches } = moveOn(view, width, height);
+        lightNow.write(lit);
+        stirsNow.set(all, at, touches);
+        return lightNow.group;
+      },
+      // (a look is drawn over the whole picture, which then is one)
+      whole: () => drawn.some((layer) => layer.under && layer.wanted?.()),
       stale: () => lastWidth === 0 || !!reach?.wanted(),
       // (the picture begun last was never finished)
       forget() {
         lastWidth = 0;
       },
     });
-    apart = made;
-    return made;
-  }
-
-  /** which shapes of grass and flowers stand nearest, about 6 m: [kind, shape] (blades.js, KINDS) */
-  const NEAREST = [
-    [0, 0],
-    [0, 1],
-    [1, 0],
-  ];
-  /**
-   * The picture in three, for the wind to move (swayed.js): the land, the sky and what is hard; the grass, without the nearest if
-   * that is to be drawn anew; what has leaves, and all that is blended. With the depth before the grass, after it, and of all.
-   */
-  function keep(values, width, height, nearest) {
-    apart?.drop();
-    const encoder = device.createCommandEncoder({ label: 'Arising kept' });
-    const standing = [...drawn];
-    shadow.encode(encoder, layers);
-    if (hits.begin(width, height)) hits.band(encoder, [0, height]);
-    blades.pick(encoder, retained[0]);
-    for (const layer of standing) layer.prepare?.(encoder);
-    const { pipeline, bindings } = pipelines.get(format);
-    device.queue.writeBuffer(uniformBuffer, 0, values);
-    const { RENDER_ATTACHMENT, TEXTURE_BINDING, COPY_SRC, COPY_DST } = GPUTextureUsage;
-    const usage = RENDER_ATTACHMENT | TEXTURE_BINDING | COPY_SRC | COPY_DST;
-    const made = (of) => gpu.texture({ label: 'Arising kept', size: [width, height], format: of, usage });
-    const kept = [made(format), made(format), made(format)];
-    const deep = [made(FORMAT), made(FORMAT), made(FORMAT)];
-    const begin = (to, clear, held, on) =>
-      encoder.beginRenderPass({
-        colorAttachments: [
-          { view: to.createView(), loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: clear ?? undefined },
-        ],
-        depthStencilAttachment: {
-          ...{ view: held.createView(), depthClearValue: 1, depthLoadOp: on ? 'load' : 'clear', depthStoreOp: 'store' },
-        },
-      });
-    const [bare, grass, leaves] = kept;
-    const [without, grown, all] = deep;
-    const next = (from, to) => encoder.copyTextureToTexture({ texture: from }, { texture: to }, [width, height]);
-    let pass = begin(bare, [0, 0, 0, 1], without, false);
-    floor(pass, format, retained[0]);
-    for (const layer of standing) if (layer.name !== 'plants') layer.solid?.(pass, format);
-    pass.end();
-    pass = begin(bare, null, depthFor('mask', width, height), false);
-    mask(pass, format, 'mask', retained[0], without.createView());
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(0, bindings);
-    pass.draw(3);
-    for (const layer of standing) layer.surface?.(pass, format);
-    pass.end();
-    next(without, grown);
-    pass = begin(grass, [0, 0, 0, 0], grown, true);
-    for (const [kind, { corners }] of blades.kinds.entries())
-      for (const shape of corners.keys())
-        if (!nearest || !NEAREST.some(([k, s]) => k === kind && s === shape)) blades.encode(pass, format, kind, shape);
-    pass.end();
-    next(grown, all);
-    pass = begin(leaves, [0, 0, 0, 0], all, true);
-    for (const layer of standing) if (layer.name === 'plants') layer.solid?.(pass, format);
-    for (const layer of standing) layer.blended?.(pass, format);
-    pass.end();
-    lastWidth = 0;
-    return { encoder, pictures: kept, depths: deep };
+    return apart;
   }
 
   function destroy() {
@@ -523,6 +519,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     shadow?.destroy();
     cover?.destroy();
     stirs?.destroy();
+    stirsNow?.destroy();
     for (const held of depths.values()) gpu.free(held);
     context?.unconfigure();
     timing.destroy();
@@ -532,16 +529,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
 
   return {
     draw,
-    goApart,
-    /** what the wind's test needs (swayed.js) */
-    swaying: {
-      ...{ keep, submit, format, depth: FORMAT },
-      context: () => light.context,
-      screen: () => context.getCurrentTexture().createView(),
-      nearest: (pass) => {
-        for (const [kind, shape] of NEAREST) blades.encode(pass, format, kind, shape);
-      },
-    },
+    makeApart,
+    format,
     ...createReadback(device, format, stats, encode, submit),
     /** A picture to read: its colours as the screen has them, four bytes a pixel, and how far what each pixel shows is,
      * metres (Infinity: the sky). @returns {Promise<{colours: Uint8Array, far: Float32Array}>} */
@@ -667,7 +656,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     /** The populations of flowers there are now, and the map of where they grow. */
     setBeds(all, map) {
       apart?.drop();
-      stirs.setBeds(all);
+      for (const one of [stirs, stirsNow]) one.setBeds(all);
       cover.setBeds(map);
       lastWidth = 0;
     },

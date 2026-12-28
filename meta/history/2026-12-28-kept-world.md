@@ -46,14 +46,12 @@ Keeping the three pictures took 1.2 s. While one turned the finished picture, si
 38, trees 23 to 89), and past its edge the filler was 5 times coarser: Shawn felt the one and saw the other. Now all that stands is cut into up to 8 bands, a turn has one screen's pieces
 ahead of it and not two, the picture made while turning is 1.4 times as wide and high and aimed ahead, and the filler is twice as sharp.
 
-## Next: patches (not built)
+## In Arising itself (28 December)
 
-The Eye never moves, so the world round it can be kept in patches of directions, as a map keeps tiles, at the screen's own sharpness: turning looks them up, and only
-those never seen are drawn, the ones ahead first.
+`draw.js` lays the picture in three (`kept`), and `turning.js` turns them with the wind on them. The test page is gone; the benchmark times the real thing, still and turned by 3°.
 
-- At 60° on the A14 a patch of 1024² spans 33°: about 33 of them for all within 50° of level, 4 MB each for one picture and three times that with the wind's three.
-  Only the nearest can be held.
-- All patches must be of one moment, or grass and clouds break at their edges, as clouds still do at the filler's. So what moves has to move by itself on top: wind (done, above),
-  then clouds, water, people.
-- For the wind's three pictures alpha should be how much of what is behind comes through. Clouds and a selection's light can't be laid over exactly without it.
-- Zooming needs finer patches.
+- Put together with no wind since, it is the whole picture to 0.02 to 0.18 of 255 in seven views by day, dusk and night, and 0.8 in mist (the Mac, 390 × 844).
+- The Mac, 1170 × 2532: 0.26 to 0.29 ms a screen, turned or not.
+- Which plant stands at each patch of the map had asked every plant at every place: 18.6 ms on the Mac, in one piece. Each plant now draws its own box there, and it is no longer among the twenty dearest pieces.
+
+What comes next is in [the plan](../design/free.md).

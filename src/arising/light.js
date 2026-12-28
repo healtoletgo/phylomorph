@@ -14,13 +14,15 @@ import { RING_NUMBERS } from './ring.js';
  * `reads` says whether it reads the depth of what is solid in this picture, which costs a pass of its own; `onSolids` is
  * then drawn over what is solid, before anything is blended.
  * `prepare` is called before the picture's pass, for what a layer makes anew each picture.
+ * `sways` says that what is solid of it goes with the wind, apart from the land.
+ * `lights` says that what it blends is light on whatever is there, and so on each picture of a world kept in several.
  * `moving` says whether it changes by itself now, so that a view without any land needs pictures; none: it does not.
  * `setLand` is given the land (ground.js), the same one for every layer, each time it changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
- *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void, everywhere?: boolean,
+ *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void, everywhere?: boolean, lights?: boolean, sways?: boolean,
  *   reads?: () => boolean, onSolids?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
- *   under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
+ *   wanted?: () => boolean, under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
  *     timestampWrites?: GPURenderPassTimestampWrites) => void,
  *   shade?: (pass: GPURenderPassEncoder) => void, prepare?: (encoder: GPUCommandEncoder) => void,
@@ -82,32 +84,40 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, stir
   });
   if (lengths.length !== blocks.length)
     throw new Error(`Light: the shader declares ${blocks.length} value blocks, the kernel gives ${lengths.length}.`);
-  const buffers = Array.from(lengths, (n) =>
-    gpu.buffer({ label: 'Arising light', size: n * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
-  );
-  const group = device.createBindGroup({
-    layout,
-    entries: [
-      ...blocks.map((binding, i) => ({ binding, resource: { buffer: buffers[i] } })),
-      { binding: 1, resource: { buffer: grid } },
-      { binding: last + 1, resource: shadow.view },
-      { binding: last + 2, resource: shadow.filter },
-      { binding: last + 3, resource: cover.map },
-      ...shadow.people.entries,
-      ...stirs.entries,
-    ],
-  });
+  /** One set of the values, with the bind group that has them. @param {any[]} stirring */
+  const valued = (stirring) => {
+    const buffers = Array.from(lengths, (n) =>
+      gpu.buffer({ label: 'Arising light', size: n * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+    );
+    const group = device.createBindGroup({
+      layout,
+      entries: [
+        ...blocks.map((binding, i) => ({ binding, resource: { buffer: buffers[i] } })),
+        { binding: 1, resource: { buffer: grid } },
+        { binding: last + 1, resource: shadow.view },
+        { binding: last + 2, resource: shadow.filter },
+        { binding: last + 3, resource: cover.map },
+        ...shadow.people.entries,
+        ...stirring,
+      ],
+    });
+    const write = (/** @type {Float32Array} */ values) => {
+      let at = 0;
+      for (const [i, n] of lengths.entries()) {
+        device.queue.writeBuffer(buffers[i], 0, values, at, n);
+        at += n;
+      }
+    };
+    return { group, write, buffers };
+  };
+  const { group, write, buffers } = valued(stirs.entries);
   const lattice = createLattice(gpu, device);
   const { UNIFORM, COPY_DST } = GPUBufferUsage;
   const ring = gpu.buffer({ label: 'Arising ring', size: 4 * RING_NUMBERS, usage: UNIFORM | COPY_DST });
   let held = new Float32Array(lengths[0]);
 
   function set(values) {
-    let at = 0;
-    for (const [i, n] of lengths.entries()) {
-      device.queue.writeBuffer(buffers[i], 0, values, at, n);
-      at += n;
-    }
+    write(values);
     held = values.slice(0, lengths[0]);
   }
   /** @type {LayerContext} */
@@ -129,6 +139,7 @@ export function createLight(device, { code, lengths }, grid, shadow, cover, stir
   return {
     context,
     set,
+    valued,
     destroy() {
       for (const made of [...buffers, ring, lattice.texture]) gpu.free(made);
     },

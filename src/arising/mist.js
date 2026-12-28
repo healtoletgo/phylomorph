@@ -1,3 +1,4 @@
+import { LAID } from './depth.js';
 import { compileWGSL } from './gpu.js';
 import { LUMP, NOISE } from './noise.js';
 
@@ -112,14 +113,13 @@ export async function createMist(context, { state, still }) {
     ],
   });
   const module = await compileWGSL(device, 'Arising mist', code + NOISE + MIST + SHELL);
-  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const pipelines = new Map();
   for (const format of formats) {
     const pipeline = await device.createRenderPipelineAsync({
       label: `Arising mist ${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
       vertex: { module, entryPoint: 'mist_vs' },
-      fragment: { module, entryPoint: 'mist_fs', targets: [{ format, blend: { color: over, alpha: over } }] },
+      fragment: { module, entryPoint: 'mist_fs', targets: [{ format, blend: LAID.over }] },
       depthStencil: depth.blended,
     });
     pipelines.set(format, pipeline);

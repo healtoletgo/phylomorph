@@ -1,5 +1,7 @@
 // The plants of the estuary: trees, ferns and shrubs, as Landfall makes and draws them.
+
 import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
 import { paint, pictures, shrink } from './pictures.js';
@@ -250,13 +252,12 @@ export function visible(view, plants, reach, first, behind) {
 /** The ways a piece is drawn, for each target format: solid wood, the depth of whole leaves, and the rest,
  * blended, the leaves of near plants in their outlines. */
 async function createPipelines({ device, code, layout, formats, depth, stats }, own, count, programs) {
-  const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, own] });
   const ways = {
-    solid: { corners: 'wood_vs', pixels: 'solid', target: {} },
+    solid: { corners: 'wood_vs', pixels: 'solid', target: { blend: LAID.solid } },
     hiding: { corners: 'hiding_vs', pixels: 'hiding', target: { writeMask: 0 } },
-    blended: { corners: 'vs', pixels: 'blended', target: { blend: { color: over, alpha: over } } },
-    outlined: { corners: 'leaf_vs', pixels: 'blended', target: { blend: { color: over, alpha: over } } },
+    blended: { corners: 'vs', pixels: 'blended', target: { blend: LAID.over } },
+    outlined: { corners: 'leaf_vs', pixels: 'blended', target: { blend: LAID.over } },
   };
   const pipelines = { solid: new Map(), hiding: new Map(), blended: new Map(), outlined: new Map() };
   const module = await compileWGSL(device, 'Arising plants', code + PLANTS_WGSL(count, programs));
@@ -466,8 +467,7 @@ export async function createPlants(context, { things, land, river }) {
   let mirrored = /** @type {Awaited<ReturnType<typeof createMirroredTrees>>|null} */ (null);
   let gone = false;
   return {
-    name: 'plants',
-    stats,
+    ...{ name: 'plants', sways: true, stats },
     get ceiling() {
       return stand.now.ceiling;
     },

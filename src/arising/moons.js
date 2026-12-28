@@ -1,5 +1,6 @@
 import { body } from './clock.js';
 import { smooth } from './curves.js';
+import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { moonUp, sunUp } from './light.js';
 // biome-ignore lint/correctness/useImportExtensions: the page loads the built file (scripts/arising.ts)
@@ -165,7 +166,6 @@ export async function createMoons(context, { state, load, fail }) {
   const { device, code, layout, group, formats, depth, stats, pictureValues, hits } = context;
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising moons', code + FACE + MOONS);
-  const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   const rows = {
     ...{ arrayStride: 4 * ROW, stepMode: /** @type {const} */ ('instance') },
     attributes: [0, 1].map((i) => ({
@@ -191,7 +191,7 @@ export async function createMoons(context, { state, load, fail }) {
       label: `Arising ${fs} ${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
       vertex: { module, entryPoint: vs, buffers },
-      fragment: { module, entryPoint: fs, targets: [{ format, blend: { color: over, alpha: over } }] },
+      fragment: { module, entryPoint: fs, targets: [{ format, blend: LAID.over }] },
       primitive: { topology: 'triangle-strip' },
       depthStencil: depth.behind,
     });
