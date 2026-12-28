@@ -197,27 +197,23 @@ impl Plan {
         }
     }
 
-    /// `var w = outside; if test { the scope; w = inside; }` for every value the `when` makes.
-    fn emit_when(
-        &self,
-        code: &mut String,
-        scope: ScopeId,
-        prefix: &str,
-        opened: &mut Vec<bool>,
-    ) {
+    /// `var w = outside; if test { the scope; w = inside; }`; where the outside has work of its own that is done in an
+    /// `else`, and the value set there.
+    fn emit_when(&self, code: &mut String, scope: ScopeId, prefix: &str, opened: &mut Vec<bool>) {
         let whens: Vec<_> = self.when_nodes[scope]
             .iter()
             .copied()
             .filter(|&w| self.nodes[w].sample && self.slots[w].is_none())
             .collect();
+        let outside = self.otherwise(scope);
+        let lazy = !self.members[outside + 1].is_empty();
         for &w in &whens {
-            writeln!(
-                code,
-                "  var {} = {};",
-                self.symbol(w),
+            let first = if lazy {
+                "vec3f()".to_owned()
+            } else {
                 self.symbol(self.nodes[w].args[2])
-            )
-            .unwrap();
+            };
+            writeln!(code, "  var {} = {first};", self.symbol(w)).unwrap();
         }
         writeln!(code, "  if {} {{", self.symbol(self.scopes[scope].test)).unwrap();
         self.emit_scope(code, Some(scope), prefix, opened);
@@ -229,6 +225,14 @@ impl Plan {
                 self.symbol(self.nodes[w].args[1])
             )
             .unwrap();
+        }
+        if lazy {
+            writeln!(code, "  }} else {{").unwrap();
+            self.emit_scope(code, Some(outside), prefix, opened);
+            for &w in &whens {
+                let value = self.symbol(self.nodes[w].args[2]);
+                writeln!(code, "    {} = {value};", self.symbol(w)).unwrap();
+            }
         }
         writeln!(code, "  }}").unwrap();
     }

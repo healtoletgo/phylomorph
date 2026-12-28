@@ -48,9 +48,9 @@ fn peoplePast(at: vec3f) -> f32 {
     return past;
 }
 /** the same on the ground and low over it, where the shade of what stands on the land and of the people falls too */
-fn groundPast(at: vec3f, above: f32) -> f32 {
-    let s = shadowAt(at.xz);
-    return smoothstep(-s.y, s.y, above - s.x) * s.z * s.w * peoplePast(at);
+fn groundPast(at: vec3f, above: f32) -> f32 { return shadowed(at, vec3f(above)).x; }
+/** the same at three heights over one place, for the kernel */
+fn shadowed(place: vec3f, above: vec3f) -> vec3f {
+    let s = shadowAt(place.xz);
+    return smoothstep(vec3f(-s.y), vec3f(s.y), above - s.x) * (s.z * s.w * peoplePast(place));
 }
-/** for the kernel: a place, and how far over its ground it is */
-fn shadowed(place: vec3f, above: vec3f) -> vec3f { return vec3f(groundPast(place, above.x)); }

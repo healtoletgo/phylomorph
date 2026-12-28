@@ -100,6 +100,8 @@ pub(crate) struct Node {
     pub(crate) count: usize,
     /// Depends on the pixel or attribute. Final after `compile`; at `push` it is a first guess, enough to check scopes.
     pub(crate) sample: bool,
+    /// Nothing reads it: an earlier one, the same, is read instead.
+    pub(crate) idle: bool,
     /// The scope the node was built in.
     pub(crate) scope: Option<ScopeId>,
     pub(crate) source: &'static Location<'static>,
@@ -112,12 +114,14 @@ impl Node {
     }
 }
 
-/// A region of the program that runs only sometimes: a `when`'s inside.
+/// A region of the program that runs only sometimes: a `when`'s inside or, in a plan, what only its outside needs.
 #[derive(Clone, Debug)]
 pub(crate) struct Scope {
     pub(crate) parent: Option<ScopeId>,
     /// the `when`'s test
     pub(crate) test: Id,
+    /// what the test is where it runs
+    pub(crate) runs: bool,
 }
 
 pub struct Arena {
@@ -221,6 +225,7 @@ impl Arena {
             args,
             count,
             sample,
+            idle: false,
             scope: self.current.get(),
             source: Location::caller(),
         });
@@ -232,6 +237,7 @@ impl Arena {
         scopes.push(Scope {
             parent: self.current.get(),
             test,
+            runs: true,
         });
         scopes.len() - 1
     }
@@ -318,6 +324,7 @@ impl Arena {
     }
 
     /// Evaluate `inside` only where `test` is true; elsewhere the value is `outside`. A scope may hold another `when`.
+    /// What `outside` alone needs is worked out only where the test is false (Plan::sink).
     /// A node built inside is readable only inside; only the returned value leaves.
     #[track_caller]
     pub fn when(&self, test: B, outside: V, inside: impl FnOnce() -> V) -> V {
@@ -398,6 +405,7 @@ impl Arena {
                 .map(|s| Scope {
                     parent: s.parent,
                     test: remap(s.test),
+                    runs: true,
                 })
                 .collect(),
             home: Vec::new(),
@@ -423,9 +431,10 @@ pub struct Plan {
     pub(crate) changed: Vec<bool>,
     pub(crate) frame_evaluations: u32,
     pub(crate) scopes: Vec<Scope>,
-    /// the innermost scope each node is worked out in: its scope, or an outer one when it is the same in every step
+    /// the innermost scope each node is worked out in: the one that holds all that reads it
     pub(crate) home: Vec<Option<ScopeId>>,
-    /// the nodes homed in each scope, in order: index 0 is the whole picture, then scope `s` at `s + 1`
+    /// the nodes homed in each scope, in order: index 0 is the whole picture, then scope `s` at `s + 1`. The scopes are the
+    /// insides of the `when`s, then as many again for what their outsides alone need (`Plan::otherwise`)
     pub(crate) members: Vec<Vec<Id>>,
     /// the `When` nodes of each scope
     pub(crate) when_nodes: Vec<Vec<Id>>,
@@ -497,10 +506,15 @@ impl Plan {
             }
             home[id] = h;
         }
+        self.share();
+        self.sink(&mut home);
         self.members = vec![Vec::new(); self.scopes.len() + 1];
         self.when_nodes = vec![Vec::new(); self.scopes.len()];
         #[allow(clippy::needless_range_loop)]
         for id in 0..count {
+            if self.nodes[id].idle {
+                continue;
+            }
             self.members[home[id].map_or(0, |s| s + 1)].push(id);
             if let Op::When(s, _) = self.nodes[id].op {
                 self.when_nodes[s].push(id);
@@ -520,8 +534,8 @@ impl Plan {
         self.home = home;
 
         let mut boundaries = vec![false; count];
-        for (id, node) in self.nodes.iter().enumerate() {
-            if self.nodes[id].sample && !matches!(node.op, Op::Point | Op::Attribute) {
+        for node in &self.nodes {
+            if node.sample && !node.idle && !matches!(node.op, Op::Point | Op::Attribute) {
                 self.sample_ops += 1;
                 for dep in node.dependencies() {
                     boundaries[dep] |= !self.nodes[dep].sample;
@@ -549,11 +563,79 @@ impl Plan {
         self.uniforms = vec![0.; 4 * next_slot.max(1)];
     }
 
-    /// Whether a `when` around the node is false now, so the node is skipped.
+    /// The scope of what only the outside of a `when` needs, from the scope of its inside.
+    pub(crate) fn otherwise(&self, inside: ScopeId) -> ScopeId {
+        inside + self.scopes.len() / 2
+    }
+
+    /// One question is asked once: a node that does the same to the same as an earlier one is read there instead. The later
+    /// one is then read by nothing. (A `when` is its own scope's, so each is left as it is.)
+    fn share(&mut self) {
+        let mut first = std::collections::HashMap::new();
+        let mut same: Vec<Id> = (0..self.nodes.len()).collect();
+        for id in 0..self.nodes.len() {
+            let node = &mut self.nodes[id];
+            for dep in &mut node.args[..node.count] {
+                *dep = same[*dep];
+            }
+            if !matches!(node.op, Op::When(..)) {
+                let asked = format!("{:?} {:?}", node.op, &node.args[..node.count]);
+                same[id] = *first.entry(asked).or_insert(id);
+            }
+        }
+        for scope in &mut self.scopes {
+            if scope.test != GONE {
+                scope.test = same[scope.test];
+            }
+        }
+        self.root = same[self.root];
+    }
+
+    /// The graph is lazy: a pixel's node belongs to the innermost scope that holds everything that reads it, so that what
+    /// one side of a `when` alone needs is not worked out on the other. Readers come after what they read, so the last goes first.
+    fn sink(&mut self, home: &mut [Option<ScopeId>]) {
+        let outsides: Vec<_> = self.scopes.iter().cloned().collect();
+        self.scopes
+            .extend(outsides.into_iter().map(|s| Scope { runs: false, ..s }));
+        let mut read = vec![false; self.nodes.len()];
+        for id in (0..self.nodes.len()).rev() {
+            let node = &self.nodes[id];
+            if !node.sample {
+                continue;
+            }
+            if id == self.root {
+                home[id] = None;
+            } else if !read[id] {
+                self.nodes[id].idle = true; // (shared: nothing it reads is read for its sake)
+                continue;
+            }
+            let from = if let Op::When(s, _) = node.op {
+                let outside = self.otherwise(s);
+                self.scopes[s].parent = home[id];
+                self.scopes[outside].parent = home[id];
+                [home[id], Some(s), Some(outside)]
+            } else {
+                [home[id]; 3]
+            };
+            for (&dep, from) in node.args[..node.count].iter().zip(from) {
+                if read[dep] {
+                    while !Arena::encloses(&self.scopes, home[dep], from) {
+                        home[dep] = home[dep].and_then(|s| self.scopes[s].parent);
+                    }
+                } else if self.nodes[dep].sample {
+                    home[dep] = from;
+                    read[dep] = true;
+                }
+            }
+        }
+    }
+
+    /// Whether a `when` around the node has gone the other way now, so the node is skipped.
     pub(crate) fn skipped(&self, id: Id) -> bool {
         let mut at = self.home[id];
         while let Some(s) = at {
-            if matches!(self.values[self.scopes[s].test], Value::B(false)) {
+            let Scope { test, runs, .. } = self.scopes[s];
+            if matches!(self.values[test], Value::B(now) if now != runs) {
                 return true;
             }
             at = self.scopes[s].parent;
@@ -577,6 +659,64 @@ mod support_tests {
             local
         });
         a.compile(local);
+    }
+
+    #[test]
+    fn each_side_of_a_when_works_out_only_its_own() {
+        let a = Arena::default();
+        let p = a.point();
+        let x = a.x(p);
+        let shared = a.sin(x);
+        // the sky's own, with a `when` of its own inside, and the ground's; what both read stays outside
+        let deep = a.when(a.less(a.f(-1.), x), a.v([7., 8., 9.]), || {
+            a.scale(p, a.exp(shared))
+        });
+        let sky = a.scale(deep, a.sqrt(a.abs(x)));
+        let plan = a.compile(a.when(a.less(a.f(0.), x), sky, || a.scale(p, shared)));
+        let shader = plan.wgsl();
+        let at = shader.find("} else {").expect("an outside of its own");
+        assert!(shader[..at].contains("sin("), "{shader}");
+        assert!(
+            !shader[..at].contains("exp(") && !shader[..at].contains("sqrt("),
+            "{shader}"
+        );
+        assert!(
+            shader[at..].contains("exp(") && shader[at..].contains("sqrt("),
+            "{shader}"
+        );
+        assert_eq!(plan.sample([4., 0., 0.]), [4. * 4f32.sin(), 0., 0.]);
+        assert_eq!(plan.sample([-4., 0., 0.]), [14., 16., 18.]);
+        let e = (-0.25f32).sin().exp() * -0.25 * 0.5;
+        assert_eq!(plan.sample([-0.25, 0., 0.]), [e, 0., 0.]);
+    }
+
+    #[test]
+    fn the_same_is_worked_out_once() {
+        let a = Arena::default();
+        let p = a.point();
+        let wave = || a.sin(a.mul(a.x(p), a.f(3.)));
+        let plan = a.compile(a.when(a.less(a.f(0.), wave()), a.scale(p, wave()), || {
+            a.scale(a.plus(p, p), wave())
+        }));
+        assert_eq!(plan.wgsl().matches("sin(").count(), 1, "{}", plan.wgsl());
+        // two tests that are the same everywhere: both read the one the frame gives
+        let half = |inside: V| a.when(a.less(a.f(0.5), a.input(0, "on")), p, || a.plus(p, inside));
+        let both = a.compile(half(half(p))).wgsl();
+        assert_eq!(both.matches("  if n").count(), 2, "{both}");
+        let given: Vec<_> = both
+            .lines()
+            .filter_map(|l| l.split_once("let ")?.1.split(' ').next())
+            .collect();
+        for test in both
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("if ")?.strip_suffix(" {"))
+            .filter(|t| t.starts_with('n'))
+        {
+            assert!(given.contains(&test), "{test} is given nowhere: {both}");
+        }
+        let s = 1.5f32.sin();
+        assert_eq!(plan.sample([0.5, 0., 0.]), [s, 0., 0.]);
+        assert_eq!(plan.sample([-0.5, 0., 0.]), [0.5 * s, 0., 0.]);
     }
 
     #[test]

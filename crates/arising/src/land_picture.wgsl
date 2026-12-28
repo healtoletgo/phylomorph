@@ -48,11 +48,11 @@ var<private> flowers_there: f32;
  * footprint, how much the ground faces the Eye, 0 when the ground's means alone are drawn */
 fn flowersAt(at: vec3f, how: vec3f) -> vec3f {
     let place = vec3f(at.x, at.y + terrainSea, -at.z);
-    flowers_there = 0.0;
-    if how.z > 0.5 && coverAt(at.xz).z <= 0.05 { flowers_there = flowerCovers(place, how.x, how.y); }
-    // (so few change no colour by a step)
-    if flowers_there <= 0.002 { flowers_there = 0.0; return vec3f(0.0); }
-    return flowerMean(place, how.x);
+    var there = vec4f(0.0);
+    // (so few as 0.002 change no colour by a step)
+    if how.z > 0.5 && coverAt(at.xz).z <= 0.05 { there = flowersLost(place, how.x, how.y, 0.002); }
+    flowers_there = there.w;
+    return there.xyz;
 }
 /** the share of the grass they cover */
 fn flowersShare(colour: vec3f) -> vec3f { return vec3f(flowers_there); }

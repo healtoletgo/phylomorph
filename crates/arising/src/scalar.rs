@@ -190,6 +190,10 @@ impl Plan {
             self.nodes[id].sample,
             "direction expression must be sample-dependent"
         );
+        assert!(
+            !self.nodes[id].idle,
+            "direction expression is the same as an earlier one, which is read instead: give that"
+        );
         self.evaluate([0.; 3], [0.; 3], Some((id, direction)))
     }
 
@@ -234,9 +238,11 @@ impl Plan {
                 Op::Attribute => values[id] = Value::V(point.data),
                 Op::Literal(_) | Op::Input(..) => {}
                 Op::When(s, _) => {
-                    if self.first_when[s] == id && matches!(values[node.args[0]], Value::B(true)) {
-                        self.run_scope(Some(s), values, point, false);
-                    }
+                    let side = match values[node.args[0]] {
+                        Value::B(true) => s,
+                        _ => self.otherwise(s),
+                    };
+                    self.run_scope(Some(side), values, point, false);
                     values[id] = eval(node.op, |i| values[node.args[i]]);
                 }
                 op => values[id] = eval(op, |i| values[node.args[i]]),

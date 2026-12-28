@@ -78,13 +78,24 @@ fn stirredAt(at: vec2f, footprint: f32) -> Stirred {
     }
     return all_;
 }
+/** the last place and footprint the kernel asked of, and what moves there: it asks for the parts one by one */
+var<private> stir_asked: vec3f = vec3f(1e30);
+var<private> stir_there: Stirred;
+fn stirredOnce(at: vec2f, footprint: f32) -> Stirred {
+    let asked = vec3f(at, footprint);
+    if any(asked != stir_asked) {
+        stir_asked = asked;
+        stir_there = stirredAt(at, footprint);
+    }
+    return stir_there;
+}
 /** for the kernel, which takes three numbers at a time: the flow, the share left between its two */
 fn stir_flow(place: vec3f, footprint: vec3f) -> vec3f {
-    let s = stirredAt(place.xz, footprint.x);
+    let s = stirredOnce(place.xz, footprint.x);
     return vec3f(s.flow.x, s.left, s.flow.y);
 }
 /** and the slope, the unseen variance between its two */
 fn stir_slope(place: vec3f, footprint: vec3f) -> vec3f {
-    let s = stirredAt(place.xz, footprint.x);
+    let s = stirredOnce(place.xz, footprint.x);
     return vec3f(s.slope.x, s.unseen, s.slope.y);
 }

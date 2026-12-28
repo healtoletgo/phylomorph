@@ -6,9 +6,8 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-Turning apart from drawing is live (`turning.js`, `?eye&apart`), untried on the A14 since its fix. Shawn wants radical speed, on every device, and agreed to drop
-step 2 for **a kept world that is only moved**: [the test](history/2026-12-28-kept-world.md) is live at `/arising/wind.html`, on its own (`swayed.js`, `wind.js`, `keep` in `draw.js`).
-**Waiting for Shawn:** **just the benchmark** and Copy report on the A14; he wants no other steps. **Next, if both are good:** turning and zooming in it, water, clouds and people, then Arising itself.
+Turning apart from drawing is live (`turning.js`), untried on the A14 since its fix. Shawn wants radical speed on every device: **a kept world that is only moved**: [the test](history/2026-12-28-kept-world.md) is live, first in the benchmark (`swayed.js`, `moved-test.js`).
+**Waiting for Shawn:** **just the benchmark** and Copy report on the A14; he wants no other steps. [Asked once](history/2026-12-28-asked-once.md): the ground 15 to 25% faster on the Mac, the same picture; unseen blades and leaves counted there. **Next, if both are good:** turning and zooming in it, water, clouds and people, then Arising itself.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 

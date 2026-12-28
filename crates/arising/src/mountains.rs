@@ -46,12 +46,7 @@ struct Switches {
 }
 const ALL: Switches = Switches { grass: true };
 
-fn landscape(
-    a: &Arena,
-    sea: f32,
-    meadow: &Meadow,
-    on: Switches,
-) -> V {
+fn landscape(a: &Arena, sea: f32, meadow: &Meadow, on: Switches) -> V {
     let grass = meadow.height;
     let c = |x| a.f(x);
     let (ray, pixel) = {
@@ -60,7 +55,6 @@ fn landscape(
     };
     let hit = a.z(a.point());
     let distance = a.abs(hit);
-    let water = a.less(c(0.), hit);
     // (the Eye's own water is laid over its sea, water.js: the sea here shows only until that has come)
     let sky = Daylight::new(a, ray);
     let arriving = light::Arriving::new(a, LIGHT);
@@ -71,7 +65,8 @@ fn landscape(
     let height = a.sub(a.x(attr), c(sea));
     let horizon = Daylight::new(a, a.norm(a.vec(a.x(ray), c(0.012), a.z(ray)))).air;
     let background = eye_background(a, &sky, pixel);
-    let surface = a.when(a.less(hit, c(0.)), background, || {
+    let ocean = ocean(a, ray, horizon, day, [0.94, 0.99, 1.]);
+    let surface = a.when(a.less(hit, c(0.)), ocean, || {
         let p = a.scale(ray, distance);
         let footprint = a.mul(distance, pixel);
         // the ground: its colour, the way it faces, and (`open`) the share of the sky's light it takes, the share that is
@@ -92,8 +87,13 @@ fn landscape(
         );
         let (albedo, n, open) = (land.colour, land.facing, land.open);
         // the Eye's shadows: the share of the sun that reaches a place so far over its ground
-        let past = |above: f32| a.x(a.lookup("shadowed", &[p, a.v([above, 0., 0.])], unshadowed));
-        let lit = a.mul(a.clamp(a.dot(n, way), c(0.), c(1.)), past(0.));
+        // (asked once, on it and at half the grass's height)
+        let past = a.lookup(
+            "shadowed",
+            &[p, a.v([0., 0.25 * (grass[0] + grass[1]), 0.])],
+            unshadowed,
+        );
+        let lit = a.mul(a.clamp(a.dot(n, way), c(0.), c(1.)), a.x(past));
         let lit = a.mul(lit, a.z(open));
         let fill = arriving.fill(a, n);
         let lit = product(
@@ -109,10 +109,7 @@ fn landscape(
             let frame = wind::frame(a, WIND);
             let stretch = a.div(c(1.), a.clamp(a.abs(a.dot(ray, n)), c(0.05), c(1.)));
             let wide = a.mul(footprint, stretch);
-            let sunlit = a.mul(
-                grass::sunlit(a, [a.y(attr), a.z(attr)], way),
-                past(0.25 * (grass[0] + grass[1])),
-            );
+            let sunlit = a.mul(grass::sunlit(a, [a.y(attr), a.z(attr)], way), a.y(past));
             let reach = grass::reach(a, ray, n, grass);
             // (grass still coming up is so much of its height)
             let high = a.z(a.input3(SEASON + 2, "season: flowers, growth, the grass's height"));
@@ -144,7 +141,11 @@ fn landscape(
                 a.input3(SEASON, "season: the grass's colour"),
             );
             let slope = grass::slope(a, p, wide);
-            let shown = |lean| grass::stand(a, meadow, ray, reach, lean, slope, tint, way, sunlit, fill, direct);
+            let shown = |lean| {
+                grass::stand(
+                    a, meadow, ray, reach, lean, slope, tint, way, sunlit, fill, direct,
+                )
+            };
             let steady = shown(grass::steady(a, &frame, p, wide));
             let walks = a.mul(share, open);
             let mean = a.when(a.less(c(0.01), walks), steady, || {
@@ -168,14 +169,19 @@ fn landscape(
                 let part = a.mul(a.x(part), a.input(SEASON + 2, "season: flowers"));
                 a.scale(a.minus(product(a, colour, light), mean), part)
             });
-            a.mix(shaded, a.plus(mean, bloom), share)
+            // (nothing of the mean is worked out on rock and snow, nor where the drawn blades hide all of it)
+            a.when(a.less(c(0.), share), shaded, || {
+                a.mix(shaded, a.plus(mean, bloom), share)
+            })
         } else {
             lit
         };
         arriving.by_night(a, seen)
     });
-    let far = a.when(water, surface, || ocean(a, ray, horizon, day, [0.94, 0.99, 1.]));
-    let seen = light::aerial(a, far, horizon, a.x(weather), distance, height);
+    // (the air before the sky is the sky's own)
+    let seen = a.when(a.less(c(0.), distance), background, || {
+        light::aerial(a, surface, horizon, a.x(weather), distance, height)
+    });
     sky.expose(a, seen)
 }
 
@@ -320,7 +326,8 @@ impl Mountains {
         crate::input::check("Mountains", &[sea], &["sea level"])?;
         let meadow = Meadow::new([palette[3], palette[4], palette[5]], grass, flowers)?;
         let ground = {
-            let &[rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, pr, pg, pb, angle, width, blend] = palette
+            let &[rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, pr, pg, pb, angle, width, blend] =
+                palette
             else {
                 unreachable!()
             };
@@ -419,7 +426,11 @@ impl Mountains {
     /// stays.
     #[wasm_bindgen(js_name=setLeft)]
     pub fn set_left(&mut self, sun: f64, moon: f64) -> Result<(), JsError> {
-        crate::input::check("Mountains.setLeft", &[sun, moon], &["share of the sun", "share of the moon"])?;
+        crate::input::check(
+            "Mountains.setLeft",
+            &[sun, moon],
+            &["share of the sun", "share of the moon"],
+        )?;
         self.left = [sun as f32, moon as f32];
         Ok(())
     }
@@ -468,7 +479,8 @@ impl Mountains {
             drawn.function_with("drawn_", 3),
             lens.function_with("project_", 4),
             [day::DISPLAY, light::BY_NIGHT].concat(),
-            self.meadow.code(self.ground.seed) + &format!("const GRASS_SHEEN = {:?};\n", grass::SHEEN),
+            self.meadow.code(self.ground.seed)
+                + &format!("const GRASS_SHEEN = {:?};\n", grass::SHEEN),
             concat!(
                 include_str!("blades.wgsl"),
                 include_str!("flower_shapes.wgsl"),
@@ -635,7 +647,11 @@ impl Mountains {
         let light = if self.moon {
             light
         } else {
-            moonless = crate::orbit::Orbit { phase: 0., eclipse: 1., ..light.clone() };
+            moonless = crate::orbit::Orbit {
+                phase: 0.,
+                eclipse: 1.,
+                ..light.clone()
+            };
             &moonless
         };
         let mut rows = [[0.; 4]; LIGHT + light::ROWS];
@@ -670,12 +686,7 @@ impl Mountains {
             plan.update(&rows);
         }
         self.blade_view[..4].copy_from_slice(&self.camera);
-        self.blade_view[5] = [
-            light.sun.x,
-            light.sun.y,
-            light.sun.z,
-            falloff,
-        ];
+        self.blade_view[5] = [light.sun.x, light.sun.y, light.sun.z, falloff];
         // the way to the light, and how far the eye sees by night
         self.blade_view[6] = rows[LIGHT];
         self.blade_view[6][3] = rows[LIGHT + light::ROWS - 1][0];
@@ -689,7 +700,12 @@ impl Mountains {
         self.blade_view[VIEW_MOON + 1][1] = self.breath;
         self.blade_view[VIEW_MOON + 2] = light.moon_pole.extend(light.eclipse).to_array();
         let high = season[2][2].max(0.01);
-        self.blade_view[4] = [self.wind[4], self.wind[0], high * self.meadow.height[0], high * self.meadow.height[1]];
+        self.blade_view[4] = [
+            self.wind[4],
+            self.wind[0],
+            high * self.meadow.height[0],
+            high * self.meadow.height[1],
+        ];
         Ok(self.image.uniforms().to_vec())
     }
     pub fn hits(&self) -> Vec<f32> {

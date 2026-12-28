@@ -1,6 +1,6 @@
 // The meadow, Landfall's (src/landfall/populations.ts, MEADOW and FLOWERS): its stands of cooler and warmer grass, how its
 // blades thin, which flowers stand where, and their mean for wherever one is smaller than a pixel. What a flower loses by
-// the size of the pixel (flowerSeen) the meadow's own colour takes up (flowerCovers), so a hill keeps its colour. The
+// the size of the pixel (flowerSeen) the meadow's own colour takes up (flowersLost), so a hill keeps its colour. The
 // drawn flowers, the blades and the picture all read this.
 // Places are Landfall's: metres east of the Eye, height, metres south. Needs noise.js and MEADOW_SEED.
 const FAR_PX_M = 0.02;
@@ -203,11 +203,11 @@ fn flowersOver(it: Flowering) -> vec4f {
     }
     return sum;
 }
-/** the mean colour of the flowers there: each by how many there are, and by what one covers */
-fn flowerMean(g: vec3f, f: f32) -> vec3f {
+/** the mean colour of the flowers there (`it`; `over`, what the populations' cover): each by how many there are, and by
+ * what one covers */
+fn flowerMean(g: vec3f, it: Flowering, over: vec4f) -> vec3f {
     if bedsMany() == 0 { return wildMean(g); }
-    let it = floweringAt(g, f);
-    var sum = flowersOver(it);
+    var sum = over;
     if it.wild > 0.0 { sum += it.wild * FLOWER_FACE * vec4f(wildMean(g), 1.0); }
     return sum.xyz / max(sum.w, 1e-9);
 }
@@ -229,17 +229,21 @@ fn wildMean(g: vec3f) -> vec3f {
 }
 /** how much of a flower is drawn as one, at f metres a pixel */
 fn flowerSeen(f: f32) -> f32 { return resolved(0.7 * FLOWER_SIZE, f); }
-/** the share of the meadow's colour that is flowers not drawn, too small or thinned with the blades they stand by: what
- * they cover of the ground there, seen at the sine `facing` */
-fn flowerCovers(g: vec3f, f: f32, facing: f32) -> f32 {
-    if f < 0.01 { return 0.0; }
+/** the flowers not drawn, too small or thinned with the blades they stand by: their mean colour, and the share of the
+ * meadow's colour that is theirs (w), what they cover of the ground there seen at the sine `facing`. Where that is no more
+ * than `least` there are none. */
+fn flowersLost(g: vec3f, f: f32, facing: f32, least: f32) -> vec4f {
+    if f < 0.01 { return vec4f(0.0); }
     let it = floweringAt(g, f);
     let thick = flowerThick(it);
-    if thick <= 0.0 { return 0.0; }
+    if thick <= 0.0 { return vec4f(0.0); }
     var kept = meadowCount(f);
     kept *= meadowThin(facing, f, DENSITY * kept);
     let seen = flowerSeen(f);
     let lost = 1.0 - seen * seen * min(1.0, kept / thick); // (seen narrows it both ways)
-    let faces = DENSITY / 3.0 * (it.wild * FLOWER_FACE + flowersOver(it).w);
-    return lost * (1.0 - exp(-faces * FLOWER_SIZE * FLOWER_SIZE / clamp(facing, 0.25, 1.0)));
+    let over = flowersOver(it);
+    let faces = DENSITY / 3.0 * (it.wild * FLOWER_FACE + over.w);
+    let covers = lost * (1.0 - exp(-faces * FLOWER_SIZE * FLOWER_SIZE / clamp(facing, 0.25, 1.0)));
+    if covers <= least { return vec4f(0.0); }
+    return vec4f(flowerMean(g, it, over), covers);
 }
