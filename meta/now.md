@@ -27,6 +27,7 @@ The person: stop there unless he asks. **Paused:** other new features, and the s
 
 ## Waiting for Shawn
 
+- **His Android** draws since `ddc16897`, at 2.6 frames a second ([numbers](history/2026-12-28-android-baseline.md)): how far to go for it?
 - Not judged yet: the new glowing stone, and the light that glowing rocks now have round them by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).
 - Stirs and a touch's rings on his iPhone, and his benchmark: no slower.
