@@ -6,8 +6,8 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-It draws since `ddc16897`, at 2.6 frames a second ([numbers](history/2026-12-28-android-baseline.md)). The benchmark now times the ground's detail, all that
-stands, finding the land, and a quarter of the pixels. **Next:** his run of `?eye&benchmark`; then work the ground out once and use it again as one turns.
+It draws since `ddc16897`, at 2.6 frames a second. Two runs of the benchmark and the plan are [here](history/2026-12-28-android-baseline.md): keeping the ground is
+not enough. **Asked of Shawn:** turn the finished picture at the screen's rate and draw the next in pieces behind it, though the wind first moves in steps there?
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
