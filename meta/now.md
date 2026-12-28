@@ -7,7 +7,7 @@
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
 **A14, build 13cfb935:** all drawn 496 ms, [kept and moved by the wind](history/2026-12-28-kept-world.md) 8.4. [Asked once](history/2026-12-28-asked-once.md) hardly shows there. Shawn: turning is sluggish, with artifacts at the edges. Mended in `turning.js`, untried on the A14: pieces cut small, a wider picture ahead of the turn, a sharper filler.
-**Next: patches,** the end of [the kept world](history/2026-12-28-kept-world.md). He wants **just the benchmark**, no other steps.
+**Next: [the plan](design/free.md),** which waits for Shawn's go: step 0 proves its four unknowns in the benchmark. He wants **just the benchmark**, no other steps.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
