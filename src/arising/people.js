@@ -182,6 +182,9 @@ async function pipelinesOf({ device, code, layout, formats, depth, shade, stats 
 
 /** @typedef {ReturnType<typeof import('./bodies.js').createBodies>} Bodies */
 
+/** ms that the light's picture of a person lasts while they move. At every screen it is a third of what they cost a slow phone,
+ * and in this time a limb goes no farther than `freeOf` allows for. */
+const LASTS = 30;
 /**
  * The people as a layer of the picture; the bodies are told at each picture to go on.
  * @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
@@ -210,7 +213,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       entries: [{ binding: 0, resource: { buffer: constants } }],
     });
     // (`left`: how much of them had left as drops when they were last drawn)
-    return { person, constants, lightSees: shade.people.view(i), bound, key: '', left: 0 };
+    return { person, constants, lightSees: shade.people.view(i), bound, key: '', light: '', at: 0, left: 0 };
   });
   /** @param {GPURenderPassEncoder} pass @param {number} i */
   function lay(pass, i) {
@@ -261,9 +264,11 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
         // (no light comes from under the land)
         shade.people.shades(i, light[1] > 0.01 ? 1 - bodies.left[i] : 0);
         if (light[1] <= 0.01) return;
-        const key = [bodies.now(i).turns, ...light].join();
-        if (one.key === key || !seen(i)) return;
-        one.key = key;
+        const from = [...light].join();
+        const key = [bodies.now(i).turns, from].join();
+        const now = performance.now();
+        if (one.key === key || !seen(i) || (one.light === from && now - one.at < LASTS)) return;
+        Object.assign(one, { key, light: from, at: now });
         const pass = encoder.beginRenderPass({
           label: "Arising people's light",
           colorAttachments: [],

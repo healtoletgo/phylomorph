@@ -54,16 +54,17 @@ const PI = 3.14159265;
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
   return vec4f(xy[i], 0, 1);
 }
-/** the way a pixel looks (lens.js, direction) */
+/** the way a pixel looks (lens.js, direction); through the usual lens not of length 1, for nothing here needs it */
 fn wayOf(look: Look, at: vec2f) -> vec3f {
   let off = vec2f(at.x - 0.5 * look.frame.x, 0.5 * look.frame.y - at.y) / look.frame.z;
   if look.frame.w == 3.0 {
     let turned = look.turned.xy + off;
     return vec3f(sin(turned.x) * cos(turned.y), sin(turned.y), cos(turned.x) * cos(turned.y));
   }
+  if look.frame.w == 0.0 { return look.right.xyz * off.x + look.up.xyz * off.y + look.forward.xyz; }
   let r = length(off);
   var angle = r;
-  if look.frame.w == 0.0 { angle = atan(r); } else if look.frame.w == 1.0 { angle = 2.0 * atan(0.5 * r); }
+  if look.frame.w == 1.0 { angle = 2.0 * atan(0.5 * r); }
   let k = select(1.0, sin(angle) / r, r > 1e-6);
   return look.right.xyz * off.x * k + look.up.xyz * off.y * k + look.forward.xyz * cos(angle);
 }
@@ -92,11 +93,11 @@ fn shownAt(at: vec2f) -> vec4f {
   let land = textureSampleLevel(had, smoothly, at, 0.0);
   if both.how.z == 0.0 { return land; }
   let size = both.had.frame.xy;
-  // where what is here now was: first as if all about it had moved as this place has, then as that place has
+  // where what is here now was (swayed.js, FROM)
   let to_map = size / (${EVERY}.0 * vec2f(textureDimensions(push)));
-  let first = textureSampleLevel(push, smoothly, at * to_map, 0.0) / size.xyxy;
-  let g = at - textureSampleLevel(push, smoothly, (at - first.xy) * to_map, 0.0).xy / size;
-  let t = at - textureSampleLevel(push, smoothly, (at - first.zw) * to_map, 0.0).zw / size;
+  let pushed = textureSampleLevel(push, smoothly, at * to_map, 0.0) / size.xyxy;
+  let g = at - pushed.xy;
+  let t = at - pushed.zw;
   // (alpha: how much of what is behind comes through, depth.js LAID)
   let blades = textureSampleLevel(grass, smoothly, g, 0.0);
   let over = textureSampleLevel(leaves, smoothly, t, 0.0);
@@ -113,7 +114,7 @@ fn beyond(way: vec3f) -> vec4f {
 @fragment fn turn_fs(@builtin(position) p: vec4f) -> Turned {
   let way = wayOf(both.now, p.xy);
   let at = select(placeOf(both.had, way), vec3f(p.xy, 1.0), both.how.x == 1.0);
-  if at.z == 0.0 { return Turned(beyond(way), 1.0); }
+  if at.z == 0.0 { return Turned(beyond(normalize(way)), 1.0); }
   let depth = textureLoad(far, min(vec2i(at.xy), vec2i(both.had.frame.xy) - 1), 0);
   return Turned(shownAt(at.xy / both.had.frame.xy), select(1.0, depth, both.how.z == 1.0));
 }`;

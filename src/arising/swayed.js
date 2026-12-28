@@ -158,15 +158,14 @@ fn moved(at: vec3f, by: vec3f) -> vec2f {
  * would before what is behind it: so what pushes them goes smoothly from one to the next, and on past their edges. Across, then down. */
 const SMOOTHED = /* wgsl */ `${WHOLE}
 @group(0) @binding(0) var push: texture_2d<f32>;
-@group(0) @binding(1) var grasses: texture_2d<f32>;
-@group(0) @binding(2) var trees: texture_2d<f32>;
+@group(0) @binding(1) var shares: texture_2d<f32>;
 fn along(p: vec2i, way: vec2i) -> vec4f {
   let most = vec2i(textureDimensions(push)) - 1;
   var sum = vec4f(0.0);
   var all = vec2f(1e-4);
   for (var i = -8; i <= 8; i++) {
     let at = clamp(p + i * way, vec2i(0), most);
-    let share = vec2f(textureLoad(grasses, at, 0).z, textureLoad(trees, at, 0).w) * (1.0 - f32(i * i) / 81.0);
+    let share = textureLoad(shares, at, 0).xy * (1.0 - f32(i * i) / 81.0);
     sum += share.xxyy * textureLoad(push, at, 0);
     all += share;
   }
@@ -175,20 +174,43 @@ fn along(p: vec2i, way: vec2i) -> vec4f {
 @fragment fn across_fs(@builtin(position) p: vec4f) -> @location(0) vec4f { return along(vec2i(p.xy), vec2i(1, 0)); }
 @fragment fn down_fs(@builtin(position) p: vec4f) -> @location(0) vec4f { return along(vec2i(p.xy), vec2i(0, 1)); }`;
 
+/** Once a view: the shares of the grass and of what has leaves, by themselves. The maps they come from are four times as wide to
+ * read, and smoothing reads 34 of them a patch at every screen. */
+const SHARES = /* wgsl */ `${WHOLE}
+@group(0) @binding(0) var grasses: texture_2d<f32>;
+@group(0) @binding(1) var trees: texture_2d<f32>;
+@fragment fn shares_fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  return vec4f(textureLoad(grasses, vec2i(p.xy), 0).z, textureLoad(trees, vec2i(p.xy), 0).w, 0.0, 0.0);
+}`;
+
+/** Every screen, last: from how far away what shows at each patch now was pushed there. First as if all about it had moved as this
+ * patch has, then as that place has. It is as smooth as the push itself, so it is found here and not at every pixel. */
+const FROM = /* wgsl */ `${WHOLE}
+@group(0) @binding(0) var push: texture_2d<f32>;
+@group(0) @binding(1) var smoothly: sampler;
+@fragment fn from_fs(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let to_map = 1.0 / vec2f(textureDimensions(push));
+  let first = textureLoad(push, vec2i(p.xy), 0) / ${EVERY}.0;
+  return vec4f(textureSampleLevel(push, smoothly, (p.xy - first.xy) * to_map, 0.0).xy,
+    textureSampleLevel(push, smoothly, (p.xy - first.zw) * to_map, 0.0).zw);
+}`;
+
 /** @typedef {{land: GPUTextureView, grass: GPUTextureView, leaves: GPUTextureView, push: GPUTextureView, depth: GPUTexture, all: GPUTexture[],
  *   pushed: GPUBindGroup | null, stands: (encoder: GPUCommandEncoder, group: GPUBindGroup, without: GPUTexture, grown: GPUTexture) => void,
- *   maps: Record<'grasses' | 'trees' | 'drawn' | 'first' | 'half', GPUTextureView>, smoothed: GPUBindGroup[], table: GPUBuffer | null}} Kept */
+ *   maps: Record<'grasses' | 'trees' | 'shares' | 'drawn' | 'first' | 'half' | 'whole', GPUTextureView>, smoothed: GPUBindGroup[], from: GPUBindGroup, shared: GPUBindGroup, table: GPUBuffer | null}} Kept */
 /**
  * @param {import('./light.js').LayerContext} context @param {GPUTextureFormat} format
  * @param {() => GPUBuffer} plants the table of what stands with leaves
  */
 export async function createSwayed({ device, code, layout, shade, stats }, format, plants) {
   const gpu = allocator(device, stats);
-  const [grassy, planted, pushing, smoothing] = await Promise.all([
+  const [grassy, planted, pushing, smoothing, sharing, fromWhere] = await Promise.all([
     compileWGSL(device, 'Arising grass that sways', code + GRASS()),
     compileWGSL(device, 'Arising plants that sway', code + PLANTS),
     compileWGSL(device, 'Arising push', code + PUSH),
     compileWGSL(device, 'Arising push, smoothed', SMOOTHED),
+    compileWGSL(device, 'Arising push, its shares', SHARES),
+    compileWGSL(device, 'Arising push, from where', FROM),
   ]);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const deep = { visibility: FRAGMENT, texture: { sampleType: 'depth' } };
@@ -221,8 +243,13 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
       vertex: { module, entryPoint: 'whole' },
       fragment: { module, entryPoint, targets: formats.map((one) => ({ format: one })) },
     });
-  const smoothLayout = layoutOf([plain, plain, plain]);
-  const [ofGrass, boxes, pushes, across, down] = await Promise.all([
+  const two = layoutOf([plain, plain]);
+  const fromLayout = layoutOf([
+    { visibility: FRAGMENT, texture: {} },
+    { visibility: FRAGMENT, sampler: {} },
+  ]);
+  const smoothly = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
+  const [ofGrass, boxes, pushes, across, down, shares, from] = await Promise.all([
     pipeline('Arising grass that sways', grassy, 'grass_fs', ['rgba32float'], [layout, grassLayout]),
     device.createRenderPipelineAsync({
       label: 'Arising plants that sway',
@@ -233,10 +260,12 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
       depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
     }),
     pipeline('Arising push', pushing, 'push_fs', ['rgba16float'], [layout, pushLayout]),
-    pipeline('Arising push, across', smoothing, 'across_fs', ['rgba16float'], [smoothLayout]),
-    pipeline('Arising push, down', smoothing, 'down_fs', ['rgba16float'], [smoothLayout]),
+    pipeline('Arising push, across', smoothing, 'across_fs', ['rgba16float'], [two]),
+    pipeline('Arising push, down', smoothing, 'down_fs', ['rgba16float'], [two]),
+    pipeline('Arising push, its shares', sharing, 'shares_fs', ['rg8unorm'], [two]),
+    pipeline('Arising push, from where', fromWhere, 'from_fs', ['rgba16float'], [fromLayout]),
   ]);
-  stats.pipelineBuilds += 5;
+  stats.pipelineBuilds += 7;
   const { TEXTURE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
   const usage = TEXTURE_BINDING | RENDER_ATTACHMENT;
   const bind = (/** @type {any} */ to, /** @type {any[]} */ resources) =>
@@ -275,11 +304,14 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
       all.push(depth);
       const [grasses, trees] = [made('rgba32float', size), made('rgba32float', size)];
       const nearest = made(FORMAT, size);
-      const [drawn, first, half, push] = [0, 1, 2, 3].map(() => made('rgba16float', size));
+      const shared = made('rg8unorm', size);
+      const [drawn, first, half, whole, push] = [0, 1, 2, 3, 4].map(() => made('rgba16float', size));
       return {
         ...{ land, grass, leaves, push, depth, all, pushed: null, table: null },
-        maps: { grasses, trees, drawn, first, half },
-        smoothed: [first, half].map((one) => bind(smoothLayout, [one, grasses, trees])),
+        maps: { grasses, trees, shares: shared, drawn, first, half, whole },
+        shared: bind(two, [grasses, trees]),
+        smoothed: [first, half].map((one) => bind(two, [one, shared])),
+        from: bind(fromLayout, [whole, smoothly]),
         /** What stands where, and how the wind holds it as it is drawn: once the grass is drawn and before the trees are.
          * `group`: the values it is drawn with. */
         stands(encoder, group, without, grown) {
@@ -300,6 +332,7 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
           pass.setBindGroup(1, bind(plantsLayout, [buffer, grown.createView()]));
           pass.draw(4, this.table.size / (4 * PLANT));
           pass.end();
+          draw(encoder, [shared], shares, [this.shared]);
           draw(encoder, [drawn], pushes, [group, bind(pushLayout, [grasses, trees, buffer, none.createView()])]);
           this.pushed = bind(pushLayout, [grasses, trees, buffer, drawn]);
         },
@@ -314,7 +347,8 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
       if (kept.table !== plants()) return;
       draw(encoder, [maps.first], pushes, [group, pushed]);
       draw(encoder, [maps.half], across, [smoothed[0]]);
-      draw(encoder, [kept.push], down, [smoothed[1]]);
+      draw(encoder, [maps.whole], down, [smoothed[1]]);
+      draw(encoder, [kept.push], from, [kept.from]);
     },
     destroy: () => gpu.free(none),
   };

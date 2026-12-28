@@ -48,7 +48,7 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
    Not while mist lies over them: then they come with the picture, as before.
 3. **One combined test in the benchmark.** The part for what there is now is built (28 December): one long turn with the pictures made behind it, and each piece's cost; 10 s where it took 47.
    Still to come, with the patches: turning over patches with depth, sway, one person, water and light. Pass: under 8 ms on the A14, and beside today's picture nobody finds it softer.
-4. **Patches,** with levels and depth.
+4. **Patches,** with levels and depth. Each is painted whole in one pass of its own size: on the A14 a piece of a layer costs about 5 ms however little is in it, since the whole picture is fetched and put back for it (28 December).
 5. **What else moves by itself:** water and touches, clouds, a person's shade, mist.
 6. **Relighting,** and then patches are the only way.
 7. **Compile more,** beside the rest. The programs are what the opening waits for: on the A14 the plants were laid after 15.9 s and their programs built after 17.3 (measured). First those the
