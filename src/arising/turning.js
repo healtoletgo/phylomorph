@@ -28,7 +28,7 @@ const WIDE = 1.4;
 /** ms without a turn until the view is at rest */
 const RESTS = 150;
 /** every so many screens one only turns, to time that */
-const ALONE = 90;
+const ALONE = 45;
 /** pixels across a half of every direction: 180° of it */
 const HALF = 2048;
 const HALVES = [0, 180];
@@ -149,11 +149,13 @@ const stateIn = ({ pan: _, tilt: __, fov: ___, lens: ____, poses: _____, ...stat
  * many at once that they are done, so that one seems to take all the time and the rest none (the A14, 2026-12-28).
  * @param {GPUDevice} device
  */
-function createCosts(device) {
+export function createCosts(device) {
   /** @type {Map<string, Cost>} */
   const costs = new Map();
   /** what turning the finished picture takes, with the time the word needs to come @type {number | null} */
   let turning = null;
+  /** and without that time: while the chip goes from one screen to the next @type {number | null} */
+  let screen = null;
   let doneAt = 0;
   /** screens whose pieces the chip still has */
   let ahead = 0;
@@ -166,15 +168,20 @@ function createCosts(device) {
     return cost;
   }
   const expected = (/** @type {string} */ label) => costOf(label).each ?? ROOM;
+  /** What a piece takes however little is in it, for the whole picture is fetched and put back: the least any has taken, but no
+   * more than half the room, or where none is cut fine none ever would be. */
+  const least = () => Math.min(ROOM / 2, ...[...costs.values()].flatMap(({ each }) => (each === null ? [] : [each])));
   /** @param {string} label @param {number} [most] */
   function cut(label, most = MOST_BANDS) {
     const cost = costOf(label);
     if (cost.each === null) cost.bands = Math.min(FIRST_BANDS, most);
     else {
-      const all = cost.each * cost.bands;
-      const wanted = Math.min(most, Math.max(1, Math.ceil(all / ROOM)));
+      const base = least();
+      const all = (cost.each - base) * cost.bands;
+      const wanted = Math.min(most, Math.max(1, Math.ceil(all / (ROOM - base))));
       // (fewer only when it is clearly so, or they would change with every picture)
-      if (wanted > cost.bands || wanted < 0.7 * cost.bands) Object.assign(cost, { bands: wanted, each: all / wanted });
+      if (wanted > cost.bands || wanted < 0.7 * cost.bands)
+        Object.assign(cost, { bands: wanted, each: base + all / wanted });
     }
     return cost.bands;
   }
@@ -190,12 +197,17 @@ function createCosts(device) {
     doneAt = now;
     const labels = groups.flatMap((group) => group.labels);
     if (!labels.length) {
-      if (!idle) return;
       const one = took / groups.length;
+      if (!idle) {
+        screen = screen === null ? one : screen + 0.3 * (one - screen);
+        return;
+      }
       turning = turning === null ? one : turning + 0.3 * (one - turning);
       return;
     }
-    const rest = Math.max(LIGHTEST * labels.length, took - (idle ? (turning ?? 0) : 0));
+    // (each of these screens was turned as well, and that is no piece's doing)
+    const turned = (idle ? turning : (screen ?? turning)) ?? 0;
+    const rest = Math.max(LIGHTEST * labels.length, took - turned - (groups.length - 1) * (screen ?? turned));
     const off = rest / labels.reduce((sum, label) => sum + expected(label), 0);
     for (const label of new Set(labels)) {
       const cost = costOf(label);
@@ -224,6 +236,7 @@ function createCosts(device) {
     ...{ expected, cut, given },
     ahead: () => ahead,
     turning: () => turning,
+    screen: () => screen,
     /** for the report: those that take the longest in all */
     dearest: () =>
       [...costs.values()]
@@ -428,7 +441,7 @@ export async function createApart(device, context, format, stats, swayed, { begi
   const halves = /** @type {(Picture | null)[]} */ ([null, null]);
   let making =
     /** @type {(Picture & {steps: Generator<string>, half: number, began: number, pieces: number}) | null} */ (null);
-  const { expected, cut, given, ahead, turning, dearest } = createCosts(device);
+  const { expected, cut, given, ahead, turning, screen: turned, dearest } = createCosts(device);
   const pace = createPace();
   const way = createWay();
   let screens = 0;
@@ -514,11 +527,12 @@ export async function createApart(device, context, format, stats, swayed, { begi
     }
     return pieces;
   }
-  /** @param {any} view @param {number} width @param {number} height @param {() => GPUTextureView} to */
-  function turn(view, width, height, to) {
+  /** @param {any} view @param {number} width @param {number} height @param {() => GPUTextureView} to @param {boolean} [wind]
+   * whether the wind of this moment is asked for: else it stays as it was */
+  function turn(view, width, height, to, wind = true) {
     if (!had) return false;
     const kept = inThree(had.of);
-    if (kept) {
+    if (kept && wind) {
       const { pan, tilt, fov, lens } = had.view;
       const { width: wide, height: high } = sizeOf(had.of);
       swayed.push(open(), kept, moves({ ...view, pan, tilt, fov, lens }, wide, high));
@@ -577,13 +591,13 @@ export async function createApart(device, context, format, stats, swayed, { begi
       finish();
     },
     /** The benchmark's: shows a view from the picture there is. @param {any} view @param {number} width @param {number} height
-     * @param {GPUTextureView} [to] else the screen */
-    show: (view, width, height, to) => turn(view, width, height, to ? () => to : onScreen),
+     * @param {GPUTextureView} [to] else the screen @param {boolean} [wind] false: it stays as it was */
+    show: (view, width, height, to, wind) => turn(view, width, height, to ? () => to : onScreen, wind),
     empty,
     /** the picture being made, where one looks in it, and its size; for what is asked of a pixel */
     seen: () => making && { view: making.view, width: sizeOf(making.of).width, height: sizeOf(making.of).height },
     report() {
-      return `${stats.picturesApart ?? 0} pictures, the last in ${(last.ms / 1000).toFixed(2)} s and ${last.pieces} pieces · ${pace.told()} · turning ${turning()?.toFixed(1) ?? '?'} ms · ${dearest()}`;
+      return `${stats.picturesApart ?? 0} pictures, the last in ${(last.ms / 1000).toFixed(2)} s and ${last.pieces} pieces · ${pace.told()} · turning ${turning()?.toFixed(1) ?? '?'} ms, ${turned()?.toFixed(1) ?? '?'} while busy · ${dearest()}`;
     },
     destroy() {
       empty();

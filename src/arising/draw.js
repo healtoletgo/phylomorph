@@ -663,6 +663,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       shadow?.show(on);
       lastWidth = 0;
     },
+    /** Bench only: the names of the layers drawn at every screen over what is kept. */
+    liveLayers: () => layers.filter((layer) => layer.live).map((layer) => layer.name),
     /** Bench only: leave this one layer out of the picture (its shadow stays), or none (null). */
     leaveOut(name) {
       if (name !== null && !layers.some((layer) => layer.name === name))

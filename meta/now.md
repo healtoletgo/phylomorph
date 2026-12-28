@@ -6,7 +6,7 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Live, untried there: the wind on the turned picture; people, menus and the breathing circle over it at every screen (`live`, `light.js`); a benchmark of about 10 s with a real turn and the slowest programs. **Next, by that report:** patches (step 4), water, the opening's programs (the leaves' is the dearest). Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
+**A14, build 6fb1893b:** whole picture 300 ms; a kept screen 15.6 (people and what else is live 5.5 of it); a turn 71 screens/s; a picture in pieces 3.8 s, for each piece was charged with the screen's own work: mended, not yet measured there. **iPhone:** 18 ms whole, 1.1 kept, but it draws whole (`SLOW`, 60 ms): keep there too once water moves by itself. It freezes up to 1.7 s on a first load; the report now says when, and in which call. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** **Next:** a kept screen under 8 ms there (the benchmark now splits it), water, patches; the four bark programs, 2 to 5 s each there, could be made at compile. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 

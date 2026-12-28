@@ -11,6 +11,24 @@ const FEWEST = 2;
 /** how many of the slowest the report names */
 const NAMED = 12;
 
+/** Notes each call to the device or its queue that keeps the page waiting, so that a freeze can be told from one outside our
+ * code. @param {any} owner @param {(call: {what: string, at: number, ms: number}) => void} slow */
+function noted(owner, slow) {
+  for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(owner))) {
+    const { value } = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(owner), name) ?? {};
+    if (typeof value !== 'function' || name === 'constructor') continue;
+    owner[name] = (/** @type {any[]} */ ...given) => {
+      const at = performance.now();
+      try {
+        return value.apply(owner, given);
+      } finally {
+        const ms = performance.now() - at;
+        if (ms > LATE) slow({ what: `${name} ${given[0]?.label ?? ''}`.trim(), at, ms });
+      }
+    };
+  }
+}
+
 /** Makes a device build its programs so. @param {GPUDevice} device @param {number} [cores] */
 export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4) {
   let room = Math.max(FEWEST, Math.floor(cores / 2));
@@ -19,12 +37,23 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
   const all = [];
   /** for the report: the most at once, how often the page's turn came late, the longest wait with what was being built, and the
    * programs that took longest */
+  /** @type {{at: number, ms: number}[]} */
+  const freezes = [];
+  /** @type {{what: string, at: number, ms: number}[]} */
+  const calls = [];
+  for (const owner of [device, device.queue]) noted(owner, (call) => calls.push(call));
+  const longest = (/** @type {{what?: string, at: number, ms: number}[]} */ of) =>
+    of
+      .toSorted((a, b) => b.ms - a.ms)
+      .slice(0, NAMED)
+      .map(({ what, at, ms }) => `${what ? `${what} ` : ''}${Math.round(ms)} (from ${(at / 1000).toFixed(1)} s)`)
+      .join(' · ') || 'none';
   const turns = {
     ...{ most, late: 0, longest: 0, during: '' },
+    /** when the page stood still while programs were built, and which calls kept it waiting */
+    freezes: () => `The page stood still, in ms: ${longest(freezes)}. Calls that kept it waiting: ${longest(calls)}`,
     slowest() {
-      const slow = all.toSorted((a, b) => b.ms - a.ms).slice(0, NAMED);
-      const told = slow.map(({ label, at, ms }) => `${label} ${Math.round(ms)} (from ${(at / 1000).toFixed(1)} s)`);
-      return `${all.length} programs. The slowest, in ms: ${told.join(' · ')}`;
+      return `${all.length} programs. The slowest, in ms: ${longest(all.map(({ label, at, ms }) => ({ what: label, at, ms })))}`;
     },
   };
   let building = 0;
@@ -48,6 +77,7 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
       // (a page nobody looks at has its beats a second apart)
       if (waited > LATE && atOnce > 0 && !document.hidden) {
         turns.late++;
+        freezes.push({ at: last - waited - BEAT, ms: waited });
         if (waited > turns.longest) Object.assign(turns, { longest: waited, during: [...lately].join(', ') });
         if (atOnce >= FEWEST) {
           most = room = turns.most = Math.max(FEWEST, Math.floor(atOnce / 2));

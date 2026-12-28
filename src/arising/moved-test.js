@@ -3,9 +3,9 @@
 // (eye-test.js).
 const { GPUTextureUsage } = /** @type {any} */ (globalThis);
 
-/** ms of one, by many given to the chip at once: its word may come late, but only once. As many as fill about a second.
- * @param {any} runtime @param {() => void} one @param {AbortSignal} [signal] */
-async function costOf(runtime, one, signal) {
+/** ms of one, by many given to the chip at once: its word may come late, but only once. As many as fill about so many ms.
+ * @param {any} runtime @param {() => void} one @param {AbortSignal} [signal] @param {number} [fill] */
+async function costOf(runtime, one, signal, fill = 1000) {
   const several = async (/** @type {number} */ count) => {
     signal?.throwIfAborted();
     const from = performance.now();
@@ -14,7 +14,7 @@ async function costOf(runtime, one, signal) {
     return (performance.now() - from) / count;
   };
   await several(1);
-  const many = Math.min(60, Math.max(4, Math.round(1000 / (await several(4)))));
+  const many = Math.min(60, Math.max(4, Math.round(fill / (await several(4)))));
   return { many, ms: await several(many) };
 }
 
@@ -54,6 +54,34 @@ async function paceOf(runtime, one, signal, ms = 2000, most = 2) {
   const at = (/** @type {number} */ part) => sorted[Math.floor(part * (sorted.length - 1))].toFixed(0);
   const rate = (1000 * gaps.length) / gaps.reduce((a, b) => a + b, 0);
   return `${rate.toFixed(0)} screens a second, median ${at(0.5)} ms apart, one in twenty over ${at(0.95)}, the longest ${at(1)}; the page's own work at most ${busy.toFixed(0)} ms`;
+}
+
+/** ms that each part's own row is given */
+const PART = 400;
+/** What each part of a kept screen costs: what it takes with all of it, less what it takes without that part.
+ * @param {any} runtime @param {HTMLCanvasElement} canvas @param {any} turned @param {any} view @param {GPUTextureView} to
+ * @param {{signal: AbortSignal | undefined, say: (line: string) => void}} run */
+async function measureParts(runtime, { width, height }, turned, view, to, { signal, say }) {
+  const { target } = runtime;
+  const cost = async (wind = true) =>
+    (await costOf(runtime, () => turned.show(view, width, height, to, wind), signal, PART)).ms;
+  /** @type {{name: string, ms: number}[]} */
+  const parts = [];
+  // (a phone slows as it warms: each is set against the whole just before it)
+  let all = await cost();
+  parts.push({ name: 'the wind', ms: all - (await cost(false)) });
+  // (more than one layer may have one name)
+  for (const name of new Set(target.liveLayers())) {
+    all = await cost();
+    target.leaveOut(name);
+    parts.push({ name: String(name), ms: all - (await cost()) });
+    target.leaveOut(null);
+  }
+  target.showLayers(false);
+  parts.push({ name: 'turning what is kept', ms: await cost(false) });
+  target.showLayers(true);
+  parts.sort((a, b) => b.ms - a.ms);
+  say(`A kept screen's parts, ms · ${parts.map(({ name, ms }) => `${name} ${ms.toFixed(2)}`).join(' · ')}`);
 }
 
 /** ms the pictures of every direction are waited for, and that the turn lasts; its degrees a second */
@@ -119,10 +147,7 @@ export async function measureMoved(runtime, canvas, view, { signal, say }) {
       say(`${name} · ${ms.toFixed(2)} ms a screen (of ${many} at once)`);
       say(`${name} · ${await paceOf(runtime, () => turned.show(seen, width, height), signal)}`);
     }
-    runtime.target.showLayers(false);
-    const { ms } = await costOf(runtime, () => turned.show(view, width, height, to), signal);
-    say(`The same without people and what else is live · ${ms.toFixed(2)} ms a screen`);
-    runtime.target.showLayers(true);
+    await measureParts(runtime, canvas, turned, view, to, { signal, say });
     await measureTurn(runtime, canvas, turned, view, { signal, say });
     return turned.tooSlow(whole);
   } finally {
