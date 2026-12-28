@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { kept } from './kept.ts';
-import { wholeLibrary } from './link.ts';
+import { wholeLibrary, wholeLinks, wholeRules } from './library-files.ts';
 import { POINTS, type Point } from './points.ts';
 import { checked, type Take } from './take.ts';
 
@@ -149,8 +149,8 @@ export async function show(words: string[]): Promise<void> {
     '/style.css': ['text/css', () => fs.readFileSync(here('page/style.css'))],
     '/main.js': ['text/javascript', () => script.contents],
     '/body.bin': ['application/octet-stream', () => fs.readFileSync(here('../phylomorph-body/body.bin'))],
-    '/links.json': ['application/json', () => fs.readFileSync(here('library/links.json'))],
-    '/rules.json': ['application/json', () => fs.readFileSync(here('library/rules.json'))],
+    '/links.json': ['application/json', () => JSON.stringify(wholeLinks())],
+    '/rules.json': ['application/json', () => JSON.stringify(wholeRules())],
     '/blendshapes.json': ['application/json', () => fs.readFileSync(here('library/blendshapes.json'))],
     '/poses.json': ['application/json', () => JSON.stringify(wholeLibrary())],
     '/takes.json': ['application/json', () => JSON.stringify(takes())],

@@ -9,6 +9,13 @@ Copyright ©2026 Shawn Vincent <svincent@svincent.com>
 Phylomorph (the library, its source code, and the documents
 in this repository) is the Work, offered under the terms below.
 
+Some files in this repository are made from other people's works, whose
+licenses ask that what is made from them be offered under the same terms.
+Those files are not part of the Work. Each is a separate work under its own
+license, and is kept beside the Work as part of a Collection. They are
+listed, with their licenses, in scripts/movement/library/LICENSES.md, and
+nothing below applies to them or limits what their own licenses allow.
+
 THE WORK (AS DEFINED BELOW) IS PROVIDED UNDER THE TERMS OF THIS COPYFARLEFT
 PUBLIC LICENSE ("LICENSE"). THE WORK IS PROTECTED BY COPYRIGHT AND ALL OTHER
 APPLICABLE LAWS. ANY USE OF THE WORK OTHER THAN AS AUTHORIZED UNDER THIS

@@ -9,6 +9,7 @@ import { moving } from './contacts.ts';
 import { takeFiles } from './index.ts';
 import { holdsIn, onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
+import { alike, type RulesOfSource, write } from './library-files.ts';
 import { movesIn } from './moves.ts';
 import { pointsOf, SIDES } from './points.ts';
 import { body } from './rig.ts';
@@ -24,7 +25,6 @@ const DIRECT = 1.6;
 /** the most takes of one person that are learned from, and of one source that are tried */
 const OF_ONE = 120;
 const TRIES = 360;
-const RULES = new URL('library/rules.json', import.meta.url);
 
 /** a made move beside a person's, degrees apart at each look, by way of making it */
 interface Tried {
@@ -156,16 +156,30 @@ async function inParts(files: readonly string[], rules?: Rules[]): Promise<Made>
     shown: parts.flatMap((part) => part.shown),
   };
 }
-/** who a take is of, from its first words: the rest of it is long */
-function personOf(file: string): string {
+/** who a take is of or what its licence is, from its first words: the rest of it is long */
+function saidOf(file: string, key: 'person' | 'licence'): string {
   const start = Buffer.alloc(4096);
   const open = fs.openSync(kept('takes', file), 'r');
   fs.readSync(open, start);
   fs.closeSync(open);
-  const found = /"person":("(?:[^"\\]|\\.)*")/.exec(start.toString('utf8'))?.[1];
-  if (!found) throw new Error(`${file} does not say near its start who it is of. Read it again.`);
+  const found = new RegExp(`"${key}":("(?:[^"\\\\]|\\\\.)*")`).exec(start.toString('utf8'))?.[1];
+  if (!found) throw new Error(`${file} does not say near its start what its ${key} is. Read it again.`);
   return JSON.parse(found) as string;
 }
+/** a list of numbers to a line */
+const lined = (rules: Rules | RulesOfSource): string =>
+  `${JSON.stringify(rules, null, 1).replace(/\n\s+(?=[-\d\]])/g, ' ')}\n`;
+/** What the moves teach. Those whose licence asks for the same terms teach how the people of their own source go, and nothing of how
+ * everybody does, as that would put it under their terms. */
+function learned(own: readonly Seen[], apart: readonly Seen[]): { rules: Rules; ofSource: Record<string, Way> } {
+  const ofSource: Record<string, Way> = {};
+  for (const source of new Set(apart.map((move) => move.source))) {
+    const way = rulesFrom([...own, ...apart.filter((move) => move.source === source)]).sources[source];
+    if (way) ofSource[source] = way;
+  }
+  return { rules: rulesFrom(own), ofSource };
+}
+
 /** at most so many of each group, evenly through it */
 function someOf(list: readonly string[], of: (file: string) => string, most: number): string[] {
   const groups = new Map<string, string[]>();
@@ -189,14 +203,20 @@ function yardstick(tried: readonly Tried[]): { apart: number; pairs: number } {
 export async function learnAll(): Promise<void> {
   const began = performance.now();
   // (each person counts once however many they are, so that more than this of one of them teach little)
-  const files = someOf(takeFiles(), personOf, OF_ONE);
-  const { seen } = await inParts(files);
+  const files = someOf(takeFiles(), (file) => saidOf(file, 'person'), OF_ONE);
+  const licences = new Map(files.map((file) => [file, saidOf(file, 'licence')]));
+  const asks = (file: string): boolean => alike(licences.get(file) as string);
+  const { seen: own } = await inParts(files.filter((file) => !asks(file)));
+  const { seen: apart } = await inParts(files.filter(asks));
+  const seen = [...own, ...apart];
   const people = new Set(seen.map(({ person }) => person));
   const say = (words: string): void => void process.stdout.write(`${words}\n`);
   say(`${seen.length} direct moves by ${people.size} people`);
-  const rules = Array.from({ length: FOLDS }, (_, fold) =>
-    rulesFrom(seen.filter(({ person }) => foldOf(person) !== fold)),
-  );
+  const rules = Array.from({ length: FOLDS }, (_, fold) => {
+    const others = ({ person }: Seen): boolean => foldOf(person) !== fold;
+    const made = learned(own.filter(others), apart.filter(others));
+    return { ...made.rules, sources: { ...made.rules.sources, ...made.ofSource } };
+  });
   // (so many takes of each source say as much as all of them)
   const some = someOf(files, (file) => file.split('/')[0] as string, TRIES);
   const { tried, shown } = await inParts(some, rules);
@@ -207,7 +227,7 @@ export async function learnAll(): Promise<void> {
   for (const [name, list] of [['all', tried] as const, ...by]) {
     if (list.length < 10) continue;
     const ways = Object.keys((list[0] as Tried).apart);
-    const { apart, pairs } = yardstick(list);
+    const { apart: others, pairs } = yardstick(list);
     const off = share(
       list.map((one) => Math.abs(Math.log2(one.seconds / one.said))),
       0.5,
@@ -222,7 +242,7 @@ export async function learnAll(): Promise<void> {
             ).toFixed(1)}`,
         )
         .join(', ')}; ` +
-        `another person ${apart.toFixed(1)} (${pairs} pairs); time off by ×${(2 ** off).toFixed(2)}; hips ${ways
+        `another person ${others.toFixed(1)} (${pairs} pairs); time off by ×${(2 ** off).toFixed(2)}; hips ${ways
           .map((way) =>
             (
               100 *
@@ -253,9 +273,14 @@ export async function learnAll(): Promise<void> {
       `unevenness ${beside(({ variation }) => Object.values(variation.spread))}`,
   );
   // (what is kept is learned from everybody, now that it has been tried)
-  const whole = rulesFrom(seen);
-  // (a list of numbers to a line)
-  fs.writeFileSync(RULES, `${JSON.stringify(whole, null, 1).replace(/\n\s+(?=[-\d\]])/g, ' ')}\n`);
+  const { rules: whole, ofSource } = learned(own, apart);
+  write('rules.json', lined(whole));
+  for (const [source, way] of Object.entries(ofSource)) {
+    const file = files.find((name) => name.startsWith(`${source}/`) && asks(name)) as string;
+    const licence = licences.get(file) as string;
+    write(`rules-${source}.json`, lined({ format: 'rules of a source 1', licence, sources: { [source]: way } }));
+    say(`library/rules-${source}.json: ${licence}`);
+  }
   say(
     `library/rules.json: ${JSON.stringify({ time: whole.time, step: whole.step, variation: whole.variation, sources: Object.keys(whole.sources) })}`,
   );

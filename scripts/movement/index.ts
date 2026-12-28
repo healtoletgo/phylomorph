@@ -10,6 +10,7 @@ import { moving } from './contacts.ts';
 import { type Group, grouped, type Hold, holdsIn, onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
 import { checkedPoses, type Entry, type From, poseOf } from './library.ts';
+import { alike } from './library-files.ts';
 import { middle, type Point, type Points, pointsOf } from './points.ts';
 import { yogaEntries } from './read-yoga.ts';
 import { body } from './rig.ts';
@@ -19,9 +20,6 @@ import { believable, checked, type Take } from './take.ts';
 import { told } from './told.ts';
 import { weigher } from './weight.ts';
 
-/** a licence that asks for the same terms on what is made of it. Such poses are found by themselves, and are a file of their own
- * for each source, so that no other pose comes under its terms */
-const ALIKE = /-SA\b/;
 /** one person's pose is kept if they held it this long, seconds, or came back to it */
 const HELD = 0.5;
 
@@ -171,7 +169,7 @@ export async function indexAll(): Promise<void> {
     const licence = licences.get(hold.take);
     if (!licence)
       throw new Error(`${hold.take} has no licence, so it is not known on which terms its poses are. Read it again.`);
-    const file = ALIKE.test(licence) ? `poses-${hold.source}.json` : 'poses.json';
+    const file = alike(licence) ? `poses-${hold.source}.json` : 'poses.json';
     apart.set(file, [...(apart.get(file) ?? []), hold]);
   }
   for (const [file, mine] of [...apart].sort(([a], [b]) => a.localeCompare(b))) {
