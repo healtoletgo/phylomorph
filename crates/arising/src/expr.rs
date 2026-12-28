@@ -594,7 +594,7 @@ impl Plan {
     /// The graph is lazy: a pixel's node belongs to the innermost scope that holds everything that reads it, so that what
     /// one side of a `when` alone needs is not worked out on the other. Readers come after what they read, so the last goes first.
     fn sink(&mut self, home: &mut [Option<ScopeId>]) {
-        let outsides: Vec<_> = self.scopes.iter().cloned().collect();
+        let outsides = self.scopes.clone();
         self.scopes
             .extend(outsides.into_iter().map(|s| Scope { runs: false, ..s }));
         let mut read = vec![false; self.nodes.len()];

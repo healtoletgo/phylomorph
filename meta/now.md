@@ -2,11 +2,11 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. Not on main: branch `mudra-show` (`637d09f7`: webcam fingers and face, filters, sources, smoother tai chi) passed `quick`; **the lead merges it**. In `../phylomorph-mudra` a helper is reading in new collections. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-28, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. `mudra-show` is merged; in `../phylomorph-mudra` a helper reads in new collections. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 6fb1893b:** whole picture 300 ms; a kept screen 15.6 (people and what else is live 5.5 of it); a turn 71 screens/s; a picture in pieces 3.8 s, for each piece was charged with the screen's own work: mended, not yet measured there. **iPhone:** 18 ms whole, 1.1 kept, but it draws whole (`SLOW`, 60 ms): keep there too once water moves by itself. It freezes up to 1.7 s on a first load; the report now says when, and in which call. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** **Next:** a kept screen under 8 ms there (the benchmark now splits it), water, patches; the four bark programs, 2 to 5 s each there, could be made at compile. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
+**A14, build 6fb1893b:** a kept screen 15.6 ms (what is live 5.5 of it), a turn 71 screens/s, a picture in pieces 3.8 s: cut too fine, mended, not yet measured there. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`, 60 ms) until water moves by itself. A first load freezes up to 1.7 s; the report now says in which call. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** **Next:** a kept screen under 8 ms there (the benchmark now splits it), water, patches; the four bark programs, 2 to 5 s each there, could be made at compile. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
@@ -16,9 +16,8 @@ The review of 27 December is the seventh entry of `meta/vision-log.md`. Its othe
 
 ## The plan, unless he chooses otherwise
 
-[`clearing-and-tour.md`](design/clearing-and-tour.md): steps 1 (one breath), 2 (the clearing) and 5 (the tour, third cut, `score-as-film.md`) are live.
+[`clearing-and-tour.md`](design/clearing-and-tour.md): steps 1, 2, 3 and 5 (the tour, `score-as-film.md`) are live.
 
-- **Step 3, no more `seed`:** done, with `menu`.
 - **Step 4, how thoughts look.** The tour has captions; the design isn't settled.
 - **The rest of the unification:** the end of that page. Also `painted-waves.md`, `grasses.md`, `meadow.md`, `glow-and-lines.md`.
 - **To mend, needing no choice:** sound that stops without a word (`sounds.js`); a person who stands still if `motion.bin` fails; no
@@ -41,7 +40,7 @@ The sliders with a real trackpad or finger; the view slider at a phone's width, 
 
 ## Settled
 
-The old demos are frozen, and Arising shares no code with them. TypeScript is decided; the working Rust stays. What stands or appears is a **form**,
+TypeScript is decided; the working Rust stays. What stands or appears is a **form**,
 never a “thing”, in words to Shawn.
 
 ## Messages
@@ -52,7 +51,7 @@ None.
 
 - A failed `npm run build` leaves the site without `host.js`: run `npm run arising`, then build, before a picture.
 - **Don't wake Codex** (Shawn, 2026-12-25). `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
-- `npm run quick` takes 7 s of its 10; a busy machine can still push it over. `npm run smoke` for all pages needs `-- --budget 25000`.
+- `npm run smoke` for all pages needs `-- --budget 25000`.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
 - A change to what all programs share (`light.wgsl`, group 0) makes Safari build every one anew.
 - If a `gpuEvent` report newer than 2026-12-24-084343 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung again.
