@@ -56,7 +56,8 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
      smaller. The shaders that read their pixel's place then need the window's corner. This is the smaller step, so it comes first; the store of patches after it.
      **Built, 28 December** (`parts.js`): eight parts, 169 pieces where there were 143, and on the Mac no faster (between 6 ms less and 2 more). 
      **On the A14 (7ac611c2) no faster either:** made in one go 693 ms, where it was 673, and the whole picture drawn at once 287. So fetching and putting back is not what makes
-     pieces dear, as was thought here. The likely cause, not yet measured: every band and part works out all corners of the grass, the flowers and the plants again. **Next: each part is
+     pieces dear, as was thought here. The cause, counted on the Mac: every band and part works out all corners again, 20.3 million a picture where one drawn whole has 2.6, and the grass and flowers eight times
+     besides (36 ms there against 11). **Next: each part is
      given only what stands in it;** if that does not pay either, the parts go.
 5. **What else moves by itself:** water and touches, clouds, a person's shade, mist.
 6. **Relighting,** and then patches are the only way.

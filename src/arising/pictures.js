@@ -28,27 +28,48 @@ function pass(encoder, texture, level, layer, pipeline, group) {
   });
   const p = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] });
   p.setPipeline(pipeline);
-  if (group) p.setBindGroup(0, group);
+  p.setBindGroup(0, group);
   p.draw(3);
   p.end();
 }
 
-/** Paint every picture of `texture` once with `code`'s fragment stage `fs`, which reads its own number in the override `which`. */
-export async function paint(device, label, texture, code) {
-  const module = await compileWGSL(device, label, code + FULL);
-  const pipelines = await Promise.all(
-    Array.from({ length: texture.depthOrArrayLayers }, (_, which) =>
-      device.createRenderPipelineAsync({
-        label,
-        layout: 'auto',
-        vertex: { module, entryPoint: 'full' },
-        fragment: { module, entryPoint: 'fs', targets: [{ format: FORMAT }], constants: { which } },
-      }),
-    ),
-  );
+/** Paint every picture of `texture`, in two steps: `made` works out two numbers a pixel, and `finish` what they give, from a
+ * pixel's own and its neighbours'. One small program each does it for all of them: worked out in one step the first was in the
+ * program five times, and there was one for each picture, 4 to 12 s of building on a slow phone (the A14, 2026-12-28).
+ * @param {GPUDevice} device @param {string} label @param {GPUTexture} texture
+ * @param {{code: string, entry: string}} made @param {{code: string, entry: string}} finish */
+export async function paint(device, label, texture, made, finish) {
+  const program = async ({ code, entry }, format) => {
+    const module = await compileWGSL(device, label, code);
+    return device.createRenderPipelineAsync({
+      label: `${label}, ${entry}`,
+      layout: 'auto',
+      vertex: { module, entryPoint: 'whole' },
+      fragment: { module, entryPoint: entry, targets: [{ format }] },
+    });
+  };
+  const [first, second] = await Promise.all([program(made, 'rg32float'), program(finish, FORMAT)]);
+  const { width, height, depthOrArrayLayers: count } = texture;
+  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
+  const between = device.createTexture({ label, size: [width, height], format: 'rg32float', usage });
   const encoder = device.createCommandEncoder({ label });
-  for (const [layer, pipeline] of pipelines.entries()) pass(encoder, texture, 0, layer, pipeline);
+  const view = between.createView();
+  const layout = second.getBindGroupLayout(0);
+  const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: view }] });
+  const drawn = (to, pipeline, which, read) => {
+    const p = encoder.beginRenderPass({ colorAttachments: [{ view: to, loadOp: 'clear', storeOp: 'store' }] });
+    p.setPipeline(pipeline);
+    if (read) p.setBindGroup(0, read);
+    p.draw(3, 1, 0, which);
+    p.end();
+  };
+  for (let which = 0; which < count; which++) {
+    drawn(view, first, which);
+    const only = { mipLevelCount: 1, baseArrayLayer: which, arrayLayerCount: 1 };
+    drawn(texture.createView({ dimension: '2d', ...only }), second, which, group);
+  }
   device.queue.submit([encoder.finish()]);
+  between.destroy();
 }
 
 /** @type {WeakMap<GPUDevice, Promise<(encoder: GPUCommandEncoder, texture: GPUTexture) => void>>} */

@@ -10,7 +10,7 @@ export const BARKS = 4;
 export const BARK_M = [0.8, 1.6];
 
 export const BARK = /* wgsl */ `${NOISE}
-override which: u32 = 0;
+var<private> which: u32 = 0; // the one being painted
 struct Kind { ridges: vec4f, plates: vec4f, flakes: vec3f, grain: vec2f }
 fn kindOf() -> Kind {
   if which == 0u { return Kind(vec4f(8, 3, 1.0, 0.2), vec4f(18, 19, 1.2, 0.26), vec3f(38, 44, 0.5), vec2f(60, 20)); }
@@ -122,11 +122,30 @@ fn surface(uv: vec2f) -> vec2f {
     + 0.10 * (noiseAt(uv, kind.grain, 8u) - 0.5) + 0.10 * (noiseAt(uv, vec2f(150.0, 170.0), 9u) - 0.5);
   return vec2f(clamp(h * 1.12, 0.0, 1.0), 0.4 * plate.y + 0.35 * flake.y + 0.25 * rough);
 }
-@fragment fn fs(@builtin(position) at: vec4f) -> @location(0) vec4f {
-  let uv = at.xy / ${BARK_SIDE}.0;
+struct Painted { @builtin(position) at: vec4f, @location(0) @interpolate(flat) which: u32 }
+@vertex fn whole(@builtin(vertex_index) i: u32, @builtin(instance_index) one: u32) -> Painted {
+  let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return Painted(vec4f(xy[i], 0, 1), one);
+}
+/** how high, and its colour's number, once a pixel: which way it faces is read from its neighbours after (BARK_FACING) */
+@fragment fn surface_fs(p: Painted) -> @location(0) vec2f {
+  which = p.which;
+  return surface(p.at.xy / ${BARK_SIDE}.0);
+}`;
+
+export const BARK_FACING = /* wgsl */ `
+@group(0) @binding(0) var made: texture_2d<f32>;
+struct Painted { @builtin(position) at: vec4f, @location(0) @interpolate(flat) which: u32 }
+@vertex fn whole(@builtin(vertex_index) i: u32, @builtin(instance_index) one: u32) -> Painted {
+  let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  return Painted(vec4f(xy[i], 0, 1), one);
+}
+// (it repeats, so beyond an edge is the other side)
+fn high(at: vec2i) -> f32 { return textureLoad(made, (at + ${BARK_SIDE}) % ${BARK_SIDE}, 0).x; }
+@fragment fn facing_fs(p: Painted) -> @location(0) vec4f {
+  let at = vec2i(p.at.xy);
   let e = 1.0 / ${BARK_SIDE}.0;
-  let rise = vec2f(surface(uv + vec2f(e, 0.0)).x - surface(uv - vec2f(e, 0.0)).x,
-    surface(uv + vec2f(0.0, e)).x - surface(uv - vec2f(0.0, e)).x);
-  let slope = rise * array(0.03, 0.03, 0.016, 0.004)[which] / (2.0 * e * vec2f(${BARK_M[0]}, ${BARK_M[1]}));   // (how deep the cracks go, metres)
-  return vec4f(0.5 - 0.5 * slope / sqrt(1.0 + dot(slope, slope)), surface(uv));
+  let rise = vec2f(high(at + vec2i(1, 0)) - high(at - vec2i(1, 0)), high(at + vec2i(0, 1)) - high(at - vec2i(0, 1)));
+  let slope = rise * array(0.03, 0.03, 0.016, 0.004)[p.which] / (2.0 * e * vec2f(${BARK_M[0]}, ${BARK_M[1]}));   // (how deep the cracks go, metres)
+  return vec4f(0.5 - 0.5 * slope / sqrt(1.0 + dot(slope, slope)), textureLoad(made, at, 0).xy);
 }`;

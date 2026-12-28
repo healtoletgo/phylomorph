@@ -1,6 +1,6 @@
 // The plants of the estuary: trees, ferns and shrubs, as Landfall makes and draws them.
 
-import { BARK, BARK_SIDE, BARKS } from './bark-wgsl.js';
+import { BARK, BARK_FACING, BARK_SIDE, BARKS } from './bark-wgsl.js';
 import { LAID } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { clockIn } from './light.js';
@@ -303,7 +303,8 @@ function drawnLayout(device) {
 
 /** Paints the bark's pictures. @param {GPUDevice} device @param {GPUTexture} bark */
 async function skin(device, bark) {
-  await paint(device, 'Arising bark', bark, BARK);
+  const facing = { code: BARK_FACING, entry: 'facing_fs' };
+  await paint(device, 'Arising bark', bark, { code: BARK, entry: 'surface_fs' }, facing);
   await shrink(device, bark);
 }
 /** The leaves' pictures, on the graphics card. @param {GPUDevice} device @param {ReturnType<typeof allocator>} gpu @param {ImageBitmap[]} shoots */
