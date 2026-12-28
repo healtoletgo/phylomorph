@@ -205,6 +205,40 @@ export function frustum(view, margin) {
   };
 }
 
+/** The most a thing reaches past its box on the screen, pixels: the thin are drawn wider, a leaf's outline is let out. */
+const PAST_BOX = 64;
+/**
+ * A test of whether what lies in a box (metres from the Eye) may show in a picture's rows [from, to): not, if every
+ * corner is over the plane through the Eye of the first row, or under that of the last, `PAST_BOX` pixels wider (as
+ * `frustum` tests the canvas's sides, so a box may reach behind the Eye). With no rows, or another lens, it may.
+ * @returns {(rows: number[] | undefined, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => boolean}
+ */
+export function inRows(view) {
+  if (!(view[14] < 0.5)) return () => true;
+  const focal = 1 / Math.hypot(view[4], view[5], view[6]);
+  const [ux, uy, uz] = [view[8] * focal, view[9] * focal, view[10] * focal];
+  const [f0, f1, f2] = view;
+  const cy = view[13];
+  return (rows, x0, x1, y0, y1, z0, z1) => {
+    if (!rows) return true;
+    const first = cy - rows[0] + PAST_BOX;
+    const last = cy - rows[1] - PAST_BOX;
+    let over = true;
+    let under = true;
+    for (let n = 0; n < 8; n++) {
+      const x = n & 1 ? x1 : x0;
+      const y = n & 2 ? y1 : y0;
+      const z = n & 4 ? z1 : z0;
+      const b = focal * (ux * x + uy * y + uz * z);
+      const c = f0 * x + f1 * y + f2 * z;
+      if (first * c - b >= 0) over = false;
+      if (last * c - b <= 0) under = false;
+      if (!(over || under)) return true;
+    }
+    return false;
+  };
+}
+
 // What a far block's ground is does not change with the view: its grid's heights, how much it faces the Eye, its lowest
 // and highest, and whether a ridge hides it. They are kept between listings (until the terrain changes, or this many are kept), so a moving view works out only what it projects.
 const BLOCKS_KEPT = 300000;

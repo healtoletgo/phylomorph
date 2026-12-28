@@ -20,10 +20,11 @@ import { RING_NUMBERS } from './ring.js';
  * `sways` says that what is solid of it goes with the wind, apart from the land.
  * `lights` says that what it blends is light on whatever is there, and so on each picture of a world kept in several.
  * `moving` says whether it changes by itself now, so that a view without any land needs pictures; none: it does not.
+ * `rows` are those of the picture being drawn, where it is a part (parts.js): what cannot show in them need not be drawn.
  * `setLand` is given the land (ground.js), the same one for every layer, each time it changes.
  * @typedef {{surface?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
- *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
- *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void, everywhere?: boolean, lights?: boolean, sways?: boolean, live?: boolean,
+ *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat, rows?: number[]) => void,
+ *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat, rows?: number[]) => void, everywhere?: boolean, lights?: boolean, sways?: boolean, live?: boolean,
  *   reads?: () => boolean, onSolids?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
  *   wanted?: () => boolean, under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
  *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,

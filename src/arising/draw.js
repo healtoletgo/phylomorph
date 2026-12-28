@@ -379,14 +379,15 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     const bandsOf = (label, most) =>
       room ? rowsOf(rows, cut(label, Math.ceil((most ?? PARTS * 4) / PARTS))) : bands(label, most);
     /** a part of the picture: apart, in as many bands as keep the chip free for turning. One that draws nothing now is no piece:
-     * a phone would fetch the whole target and put it back for it */
+     * a phone would fetch the whole target and put it back for it. In a kept picture `paint` is told the band's rows of the
+     * whole picture, and draws what may show in them */
     function* banded(label, held, paint, most) {
       if (!cut) return paint();
       for (const [from, high] of bandsOf(label, most)) {
         pass.setScissorRect(0, from, width, high);
         const before = draws;
-        paint();
-        if (draws === before) break;
+        paint(part ? [part.top + from, part.top + from + high] : undefined);
+        if (draws === before) continue;
         yield* piece(label, held);
       }
       pass.setScissorRect(0, 0, width, room ? room.high : height);
@@ -409,7 +410,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     }
     function* solids(held, those) {
       for (const layer of those)
-        if (layer.solid) yield* banded(`${layer.name}, solid`, held, () => layer.solid(pass, targetFormat), PART_BANDS);
+        if (layer.solid)
+          yield* banded(`${layer.name}, solid`, held, (band) => layer.solid(pass, targetFormat, band), PART_BANDS);
     }
     /** light on what is there: on each of the three */
     const onAll = (held, paint) => {
@@ -479,7 +481,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       }
       for (const layer of standing) {
         if (!layer.blended) continue;
-        const paint = () => layer.blended(pass, targetFormat);
+        const paint = (band) => layer.blended(pass, targetFormat, band);
         if (part && layer.lights) onAll(last, paint);
         else yield* banded(`${layer.name}, blended`, last, paint, layer.everywhere ? undefined : PART_BANDS);
       }

@@ -1,5 +1,5 @@
 import { formChance } from '../language/hash.ts';
-import { frustum } from './blades.js';
+import { frustum, inRows } from './blades.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { NOISE, STREAM } from './noise.js';
 import { programAt, programsIn, SOLID_PAINTED_WGSL, withMore } from './painted.ts';
@@ -692,7 +692,7 @@ export async function createRocks(
     ground = land;
     for (const lot of lots) lot.settle(land);
   }
-  function solid(pass, format) {
+  function solid(pass, format, rows) {
     if (!ground) throw new Error('Rocks: set the land (setLand) before drawing them.');
     pass.setPipeline(pipelines.get(format));
     pass.setBindGroup(0, group);
@@ -700,12 +700,13 @@ export async function createRocks(
     const camera = pictureValues();
     const pixel = Math.hypot(camera[4], camera[5], camera[6]);
     const outside = camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
+    const shows = inRows(camera);
     for (const lot of lots) {
       pass.setVertexBuffer(0, lot.forms);
       pass.setVertexBuffer(1, lot.instances);
       pass.setIndexBuffer(lot.indexBuffer, 'uint16');
       for (const { r, draw, parts, box, angle } of lot.standing())
-        if (angle >= pixel && !outside(...box)) {
+        if (angle >= pixel && !outside(...box) && shows(rows, ...box)) {
           const goes = leaving?.has(r);
           if (goes) pass.setBindGroup(1, away);
           const size = angle / pixel / Math.max(r.width, r.height);
