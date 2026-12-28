@@ -635,6 +635,27 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       together = on;
       target.redraw();
     },
+    /** The wind's test (wind.html): a view kept, and moved. Its `draw` says which way: all of it pushed, or the nearest grass drawn. */
+    async swaying() {
+      const { createSwayed } = await import('./swayed.js');
+      const { swaying } = target;
+      const swayed = await createSwayed(swaying.context(), swaying.format, swaying.depth, () => made.plants.table());
+      const encoded = (v, to, nearest) => {
+        prepare(v, canvas.width, canvas.height);
+        const encoder = target.device.createCommandEncoder({ label: 'Arising swayed' });
+        swayed.encode(encoder, to, nearest ? swaying.nearest : null);
+        swaying.submit(encoder);
+      };
+      return {
+        keep(v, nearest) {
+          const kept = swaying.keep(prepare(v, canvas.width, canvas.height), canvas.width, canvas.height, nearest);
+          swayed.take(kept.encoder, kept);
+          swaying.submit(kept.encoder);
+        },
+        draw: (v, nearest) => encoded(v, swaying.screen(), nearest),
+        encoded,
+      };
+    },
     /** whether the screen's picture is turned while the next is made, and what the pieces take */
     apart: () => (together ? null : apart),
     draw(v) {

@@ -438,6 +438,69 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     return made;
   }
 
+  /** which shapes of grass and flowers stand nearest, about 6 m: [kind, shape] (blades.js, KINDS) */
+  const NEAREST = [
+    [0, 0],
+    [0, 1],
+    [1, 0],
+  ];
+  /**
+   * The picture in three, for the wind to move (swayed.js): the land, the sky and what is hard; the grass, without the nearest if
+   * that is to be drawn anew; what has leaves, and all that is blended. With the depth before the grass, after it, and of all.
+   */
+  function keep(values, width, height, nearest) {
+    apart?.drop();
+    const encoder = device.createCommandEncoder({ label: 'Arising kept' });
+    const standing = [...drawn];
+    shadow.encode(encoder, layers);
+    if (hits.begin(width, height)) hits.band(encoder, [0, height]);
+    blades.pick(encoder, retained[0]);
+    for (const layer of standing) layer.prepare?.(encoder);
+    const { pipeline, bindings } = pipelines.get(format);
+    device.queue.writeBuffer(uniformBuffer, 0, values);
+    const { RENDER_ATTACHMENT, TEXTURE_BINDING, COPY_SRC, COPY_DST } = GPUTextureUsage;
+    const usage = RENDER_ATTACHMENT | TEXTURE_BINDING | COPY_SRC | COPY_DST;
+    const made = (of) => gpu.texture({ label: 'Arising kept', size: [width, height], format: of, usage });
+    const kept = [made(format), made(format), made(format)];
+    const deep = [made(FORMAT), made(FORMAT), made(FORMAT)];
+    const begin = (to, clear, held, on) =>
+      encoder.beginRenderPass({
+        colorAttachments: [
+          { view: to.createView(), loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: clear ?? undefined },
+        ],
+        depthStencilAttachment: {
+          ...{ view: held.createView(), depthClearValue: 1, depthLoadOp: on ? 'load' : 'clear', depthStoreOp: 'store' },
+        },
+      });
+    const [bare, grass, leaves] = kept;
+    const [without, grown, all] = deep;
+    const next = (from, to) => encoder.copyTextureToTexture({ texture: from }, { texture: to }, [width, height]);
+    let pass = begin(bare, [0, 0, 0, 1], without, false);
+    floor(pass, format, retained[0]);
+    for (const layer of standing) if (layer.name !== 'plants') layer.solid?.(pass, format);
+    pass.end();
+    pass = begin(bare, null, depthFor('mask', width, height), false);
+    mask(pass, format, 'mask', retained[0], without.createView());
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bindings);
+    pass.draw(3);
+    for (const layer of standing) layer.surface?.(pass, format);
+    pass.end();
+    next(without, grown);
+    pass = begin(grass, [0, 0, 0, 0], grown, true);
+    for (const [kind, { corners }] of blades.kinds.entries())
+      for (const shape of corners.keys())
+        if (!nearest || !NEAREST.some(([k, s]) => k === kind && s === shape)) blades.encode(pass, format, kind, shape);
+    pass.end();
+    next(grown, all);
+    pass = begin(leaves, [0, 0, 0, 0], all, true);
+    for (const layer of standing) if (layer.name === 'plants') layer.solid?.(pass, format);
+    for (const layer of standing) layer.blended?.(pass, format);
+    pass.end();
+    lastWidth = 0;
+    return { encoder, pictures: kept, depths: deep };
+  }
+
   function destroy() {
     apart?.destroy();
     hits?.destroy();
@@ -457,6 +520,15 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   return {
     draw,
     goApart,
+    /** what the wind's test needs (swayed.js) */
+    swaying: {
+      ...{ keep, submit, format, depth: FORMAT },
+      context: () => light.context,
+      screen: () => context.getCurrentTexture().createView(),
+      nearest: (pass) => {
+        for (const [kind, shape] of NEAREST) blades.encode(pass, format, kind, shape);
+      },
+    },
     ...createReadback(device, format, stats, encode, submit),
     /** A picture to read: its colours as the screen has them, four bytes a pixel, and how far what each pixel shows is,
      * metres (Infinity: the sky). @returns {Promise<{colours: Uint8Array, far: Float32Array}>} */

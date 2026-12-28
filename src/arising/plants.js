@@ -482,8 +482,8 @@ export async function createPlants(context, { things, land, river }) {
       shade.renew();
       return shows;
     },
-    ...{ leave: stand.leave, broad: stand.broad, leafAlong: stand.leafAlong },
-    /** what moves the limbs (plants-wgsl.js, CARRY), others whenever plants are added */
+    ...{ table: () => stand.now.table, leave: stand.leave, broad: stand.broad, leafAlong: stand.leafAlong },
+    /** the table of them (plants-wgsl.js, Plant); what moves the limbs (CARRY), others whenever plants are added */
     moves: () => [stand.held.limbs, stand.now.sway.winds, stand.now.sway.swings],
     prepare(encoder) {
       const values = context.pictureValues(); // (light.wgsl, seasonNow and grownNow)

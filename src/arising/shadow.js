@@ -17,11 +17,20 @@ const DARK = -0.04;
  * whose last channel a layer writes in a pass of its own each picture, the map having been made before; `group` is bind
  * group 0 for it. `people` is the light's picture of each person, which people.js draws.
  * @typedef {{code: string, layout: GPUBindGroupLayout, group: GPUBindGroup, solid: Casting, veil: Casting,
+ *   heights: GPUBindingResource[],
  *   over: {view: GPUTextureView, target: GPUColorTargetState}, people: PeopleLight, renew: () => void}} ShadeContext
  * @typedef {{target: GPUColorTargetState, depthStencil: GPUDepthStencilState}} Casting
  */
 
 // (functions: the grid is known only once the kernel has loaded)
+/** how high the surface is over the ground at the Eye: given its map, `heights`, and a smooth sampler, `between` */
+export const HEIGHT_AT = () => /* wgsl */ `
+fn heightAt(p: vec2f) -> f32 {
+  let row = min(log(1.0 + length(p) / ${r0}.0) / ${du}, ${rings}.0);
+  let column = atan2(-p.y, p.x) / ${du};
+  return textureSampleLevel(heights, between, vec2f((row + 0.5) / ${rings + 1}.0, (column + 0.5) / ${columns}.0), 0.0).x;
+}
+`;
 const code = () => /* wgsl */ `
 const RINGS = ${rings}.0;
 const COLUMNS = ${columns}.0;
@@ -40,12 +49,7 @@ fn onMap(texel: vec2f) -> vec4f {
   let at = 2.0 * texel / vec2f(RINGS + 1.0, COLUMNS) - 1.0;
   return vec4f(at.x, -at.y, 0.0, 1.0);
 }
-fn heightAt(p: vec2f) -> f32 {
-  let row = min(log(1.0 + length(p) / R0) / DU, RINGS);
-  let column = atan2(-p.y, p.x) / DU;
-  return textureSampleLevel(heights, between, vec2f((row + 0.5) / (RINGS + 1.0), (column + 0.5) / COLUMNS), 0.0).x;
-}
-// the sun's ray over the ground: the way it goes toward the sun, and how far it climbs a metre
+${HEIGHT_AT()}// the sun's ray over the ground: the way it goes toward the sun, and how far it climbs a metre
 struct Ray { way: vec2f, rise: f32 }
 fn sunRay() -> Ray {
   let level = max(length(sun.xz), 1e-3);
@@ -313,6 +317,7 @@ export async function createShadow(device, stats) {
         made = false;
       },
       code: code(),
+      heights: [height.createView(), filter],
       layout,
       group,
       over,

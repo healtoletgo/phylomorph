@@ -6,9 +6,9 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-Step 1 of [the plan](history/2026-12-28-android-baseline.md) is live, agreed by Shawn: where five pictures in a row take over 60 ms, `turning.js` turns the finished
-one at the screen's rate and makes the next in pieces behind it. `?eye&apart` forces it. His first report (`7454decb`): it switched on, but the land went in 2 pieces of 79 ms (timing fixed since). **Waiting
-for Shawn:** turn about there, then Copy report: “while turning” says how smooth. **Next, step 2:** faster drawing: ground kept, mist in one go, blades listed with less work.
+Turning apart from drawing is live (`turning.js`, `?eye&apart`), untried on the A14 since its fix. Shawn wants radical speed, on every device, and agreed to drop
+step 2 for **a kept world that is only moved**: [the test](history/2026-12-28-kept-world.md) is live at `/arising/wind.html`, on its own (`swayed.js`, `wind.js`, `keep` in `draw.js`).
+**Waiting for Shawn:** how its wind looks, and its Copy report from the A14 (and the iPhone). **Next, if both are good:** turning and zooming in it, water, clouds and people, then Arising itself.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
