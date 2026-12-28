@@ -1,20 +1,23 @@
-# Licences of these files
+# The movement data's licence
 
-Phylomorph is under the Peer Production License ([LICENSE](../../../LICENSE)). Some files here are not, because they are made from works whose licences ask for the same terms on what is made from them. Each of those is a work of its own, under the terms below, and no other file is.
+Everything in this folder is under [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) ([LICENSE](LICENSE)). Use it for anything, sale included. Say where it is from, and if you share a changed version, share it on the same terms.
 
-| File                                                       | Licence         | Made from                                                                                                      |
-| ---------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------- |
-| `poses-umons.json`, `rules-umons.json`, `links-umons.json` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) | [UMONS-TAICHI](https://github.com/numediart/UMONS-TAICHI), and for the rules and links also what `rules.json` and `poses.json` are made from |
-| `poses-yoga.json`, `links-yoga.json`                       | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)       | [Open Yoga Poses](https://github.com/syntithenai/open-yoga-poses), © Steve Ryan and contributors, and for the links also what `poses.json` is made from |
-| `poses.json`, `rules.json`, `links.json`                   | Peer Production License | recordings under CC BY, CC0, the public domain and CMU's own terms. Their credits are in `poses.json`, under `from` |
-| `blendshapes.json`                                         | Peer Production License | MakeHuman's pose units (CC0)                                                                                   |
+**To credit it:** “Movement data from Phylomorph (https://github.com/healtoletgo/phylomorph), CC BY-SA 4.0”, with the sources that `poses.json` names under `from`.
 
-We changed all of them: recordings were put on our body, and poses were found, averaged and named.
+The rest of Phylomorph is under the Peer Production License ([its LICENSE](../../../LICENSE)). The two are works of their own, side by side.
 
-- **UMONS-TAICHI** is offered twice. Its record at Zenodo says CC BY 4.0, and its authors' README says CC BY-NC-SA 4.0. We follow the stricter one until its authors say which they mean.
-- **No link goes between a tai chi pose of UMONS and a yoga pose.** Each licence would ask for the link to be under it, and one file cannot be under both.
-- **`rules.json` is learned without any recording whose licence asks for the same terms**, videos included.
-- **CMU** asks that its recordings not be sold by themselves, even converted. They are not here.
-- To use Phylomorph without these terms, leave out the files of the first two rows. The library still works with those of the third.
+## What it is made from
 
-[library-files.ts](../library-files.ts) reads them as one, and `index`, `learn` and `link` write each to its own file by the licence that every recording carries.
+We changed all of it: recordings were put on our body, and poses, rules of movement and links between poses were found in them. The recordings are not here. `poses.json` gives each source's page, licence and credit.
+
+| Their terms                                     | Sources                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| CC BY 3.0 or 4.0                                | ACCAD, HOLD, Korean acted feelings, MPI, 100STYLE, UMONS-TAICHI, Oslo standstill |
+| Apache License 2.0                              | BEAT                                                                          |
+| CC BY-SA 4.0                                    | Open Yoga Poses, © Steve Ryan and contributors                                |
+| CC0 or the public domain                        | Karate stances, Kyokushin, Sign Language Mocap Archive, some videos, MakeHuman's pose units                |
+| CC BY 2.0, CC BY-SA 3.0 and 4.0                 | the other videos                                                              |
+| CMU's own: free, but the data may not be resold | CMU                                                                           |
+
+- **UMONS-TAICHI** is used as it was published at [Zenodo](https://zenodo.org/records/2784581), under CC BY 4.0. Its README on GitHub names CC BY-NC-SA 4.0 instead. If its authors say that Zenodo's is a mistake, what is made of it comes out.
+- `index` and `learn` refuse a recording whose licence forbids sale or change, as this licence could not take it (`fits` in [library-files.ts](../library-files.ts)).

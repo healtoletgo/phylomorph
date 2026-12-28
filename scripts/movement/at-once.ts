@@ -17,12 +17,17 @@ export async function atOnce<T>(self: string, items: readonly unknown[], data: o
             workerData: { ...data, mine },
             resourceLimits: { maxOldGenerationSizeMb: ROOM },
           });
+          let answered = false;
           run.on('message', (made: T[]) => {
+            answered = true;
             if (made.length === mine.length) done(made);
             else fail(new Error(`A worker of ${self} was given ${mine.length} things to do and did ${made.length}.`));
           });
           run.on('error', fail);
-          run.on('exit', (code) => code && fail(new Error(`A worker of ${self} ended with ${code}.`)));
+          run.on('exit', (code) => {
+            if (code || !answered)
+              fail(new Error(`A worker of ${self} ended with ${code}${answered ? '' : ' and gave no answer'}.`));
+          });
         }),
     ),
   );

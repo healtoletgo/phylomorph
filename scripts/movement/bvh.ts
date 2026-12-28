@@ -11,6 +11,8 @@ export interface Bvh {
   joints: Joint[];
   /** seconds from one frame to the next */
   step: number;
+  /** how many frames it says that it has and has not, at its end */
+  lacks: number;
   rows: Float64Array[];
 }
 export interface Placed {
@@ -20,6 +22,8 @@ export interface Placed {
 const AXES: Record<string, V> = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
 
 /** @param name what to call the file in an error */
+/** a file may end this share of its frames before it says, as some of BEAT's do */
+const SHORT = 0.02;
 export function readBvh(text: string, name: string): Bvh {
   const wrong = (line: number, what: string): never => {
     throw new Error(`${name}, line ${line}: ${what}`);
@@ -73,8 +77,9 @@ export function readBvh(text: string, name: string): Bvh {
       wrong(k + 1, `expected ${wide} numbers, found ${row.length}`);
     rows.push(row);
   }
-  if (rows.length !== frames) wrong(lines.length, `it says ${frames} frames and has ${rows.length}`);
-  return { joints, step, rows };
+  const lacks = frames - rows.length;
+  if (lacks < 0 || lacks > SHORT * frames) wrong(lines.length, `it says ${frames} frames and has ${rows.length}`);
+  return { joints, step, rows, lacks };
 }
 /** where each joint is in a row, in the file's own units */
 export function placed(bvh: Bvh, row: Float64Array): Placed {

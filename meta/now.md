@@ -2,11 +2,11 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-28, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead merges. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-28, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead merges. Ten rounds on the transitions didn't make them human; Shawn is choosing what next. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 7ac611c2:** a kept screen 10 ms (was 14 to 15), 71 to 73 screens/s; a picture in one go 0.69 s, drawn whole 0.29. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`, 60 ms) until water moves by itself. A first load freezes up to 1.7 s. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** Since then: parts draw only the plants and rocks in them, and a piece holds several steps (142 to 25 on the Mac): **his next A14 report judges the parts.** Grass by part waits on branch `window`. **Next:** water; the opening's programs (the bark's are made small). Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**.
+**A14, build 7ac611c2:** a kept screen 10 ms (was 14 to 15), 71 to 73 screens/s; a picture in one go 0.69 s, drawn whole 0.29. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`, 60 ms) until water moves by itself. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** Since then: parts draw only the plants and rocks in them, and a piece holds several steps (142 to 25 on the Mac): **his next A14 report judges the parts.** Grass by part waits on branch `window`. **Next:** water; the opening's programs (the bark's are made small). Known: a live person shows through nearer soft leaves; their shade follows once a picture. He wants **just the benchmark**.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
@@ -27,7 +27,7 @@ The person: stop there unless asked. **Paused:** new features, the standing loop
 
 ## Waiting for Shawn
 
-- Not judged yet: the new glowing stone, and the light that glowing rocks now have round them by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
+- Not judged yet: the glowing stone, and the light glowing rocks have round them by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).
 - Stirs and a touch's rings on his iPhone.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?

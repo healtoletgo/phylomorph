@@ -1,7 +1,7 @@
 // Where each kind of motion capture file has the points of a body.
 import { cross, dot, plus, times, type V } from '../../src/arising/turns.ts';
 import type { Point } from './points.ts';
-import { SIDES } from './points.ts';
+import { fingersOf, SIDES } from './points.ts';
 
 /** a joint of the file, or a place carried by one: so far from it, in the file's units, as it stands at rest */
 type Place = string | { by: string; off: readonly [number, number, number] };
@@ -74,16 +74,34 @@ const [METRES, CENTIMETRES] = [
   { unit: 1, up: 'z', skip: 0 },
   { unit: 0.01, up: 'y', skip: 0 },
 ] as const;
+/** with every finger, thumb first, by the file's words for a side's finger and the number of its joint from the hand outward
+ * @param tips whether it says where they end */
+function fingered(layout: Layout, joint: (word: string, finger: string, k: number) => string, tips: boolean): Layout {
+  const at = { ...layout.at };
+  for (const side of SIDES)
+    fingersOf(side).forEach((points, finger) => {
+      const name = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'][finger] as string;
+      points.slice(0, tips ? 4 : 3).forEach((point, k) => {
+        at[point] = joint(side === 'L' ? 'Left' : 'Right', name, k + 1);
+      });
+    });
+  return { ...layout, at };
+}
 export const LAYOUTS = {
   cmu: cmu(),
   // (HOLD has two skeletons, which stand at rest with their backs to each other)
   hold: named(METRES, USUAL, [0, 1, 0], [-0.09, 0, 0], [0, 0.03, 0]),
   holdFingers: named(METRES, USUAL, [0, -1, 0], [0.09, 0, 0], [0, -0.03, 0]),
   accad: named(CENTIMETRES, USUAL, [0, 0, 1], [0.09, 0, 0], [0, 0, 0.03]),
-  // (its arms hang at rest, the thumbs ahead)
-  style: named(CENTIMETRES, ANKLE, [0, 0, 1], [0, -0.09, 0], [0, 0, 0.03]),
+  // (its arms are straight out at rest, the palms down)
+  style: named(CENTIMETRES, ANKLE, [0, 0, 1], [0.09, 0, 0], [0, 0, 0.03]),
   // (and its first row is the body at rest, where nobody stood)
   mpi: named({ ...CENTIMETRES, skip: 1 }, ANKLE, [0, 0, 1], [0, -0.09, 0], [0, 0, 0.03]),
+  beat: fingered(
+    named(CENTIMETRES, USUAL, [0, 0, 1], [0.09, 0, 0], [0, 0, 0.03]),
+    (word, finger, k) => `${word}Hand${finger}${k}`,
+    true,
+  ),
 } satisfies Record<string, Layout>;
 
 /** Where labelled places (markers, or segments and the tips of their axes: c3d.py) have the points of a body. */
@@ -202,4 +220,39 @@ function gait(): Marks {
   const worked = SIDES.flatMap((side): Point[] => [`ear.${side}`, `knuckle.index.${side}`, `knuckle.little.${side}`]);
   return { up: 'z', at, worked: ['head', 'nose', ...worked] };
 }
-export const MARKS = { theia: theia(), umons: umons(), gait: gait() } satisfies Record<string, Marks>;
+/** The standstill's 20, on the skin. The shoulder and the hip are set in from theirs as UMONS's are. */
+function still(): Marks {
+  const at: Marks['at'] = { head: half('HL', 'HR'), neck: half('BU', 'CH') };
+  for (const side of SIDES) {
+    const other = side === 'L' ? 'R' : 'L';
+    Object.assign(at, {
+      [`shoulder.${side}`]: [
+        [`SH${side}`, 6 / 7],
+        [`EL${side}`, 1 / 7],
+      ],
+      [`elbow.${side}`]: [[`EL${side}`, 1]],
+      [`wrist.${side}`]: [[`HAND${side}`, 1]],
+      [`hip.${side}`]: [
+        [`HIP${side}`, 0.7],
+        [`HIP${other}`, 0.3],
+      ],
+      [`knee.${side}`]: [[`KN${side}`, 1]],
+      [`heel.${side}`]: [[`HEEL${side}`, 1]],
+      [`toe.${side}`]: [[`TOE${side}`, 1]],
+      // (an ankle has no marker: it is a quarter of the way to the toes, and over that by a tenth of the way to the knee)
+      [`ankle.${side}`]: mixed(
+        [
+          [
+            [`HEEL${side}`, 0.72],
+            [`TOE${side}`, 0.28],
+          ],
+          0.88,
+        ],
+        [[[`KN${side}`, 1]], 0.12],
+      ),
+    });
+  }
+  const worked = SIDES.flatMap((side): Point[] => [`shoulder.${side}`, `hip.${side}`, `ankle.${side}`]);
+  return { up: 'z', at, worked };
+}
+export const MARKS = { theia: theia(), umons: umons(), gait: gait(), still: still() } satisfies Record<string, Marks>;

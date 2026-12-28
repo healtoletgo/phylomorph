@@ -49,7 +49,9 @@ webcam ────────────────────────�
   that is published is the middle of all that belong. A pose counts the takes and people it was seen in.
 - **Route** takes the body from where it is to any pose in the library: by a made move, which
   takes its time, order, path and weight from what was learned of moves like it, and steps the feet that must move one at a time.
-  Recorded moves are what it is compared with; they are not played. Where it
+  Where two people or more were recorded going from the one pose to the other, it goes by the middle of
+  what they did (Shawn, 28 December: “real transitions”), with the planted feet still held. What one person alone did is never
+  published. Where it
   finds no believable way it says which two poses have none.
 
 ## Names

@@ -10,7 +10,10 @@ import { LAYOUTS, type Layout, MARKS } from './layouts.ts';
 import { takeOfBvh } from './read-bvh.ts';
 import { takesOfC3d } from './read-c3d.ts';
 import { takeOfCsv } from './read-csv.ts';
+import { takeOfSign } from './read-signs.ts';
+import { takeOfStill } from './read-still.ts';
 import { middleOf, styleSays } from './read-style.ts';
+import { takeOfTalk, talkSays } from './read-talk.ts';
 import { takeOfVideo } from './read-video.ts';
 import { accadSays, acted, holdSays } from './says.ts';
 import { DATABASES } from './sources.ts';
@@ -92,6 +95,72 @@ function hold(): Reader {
         },
       ),
   };
+}
+/** takes made one at a time, each file by itself */
+function each(names: () => string[], one: (name: string) => Take): Reader {
+  return {
+    names,
+    *read(mine) {
+      for (const name of mine)
+        try {
+          yield { name, take: one(name) };
+        } catch (error) {
+          yield { name, error: error as Error };
+        }
+    },
+  };
+}
+function beat(): Reader {
+  const { page, licence, credit, files } = DATABASES.beat;
+  return each(
+    () => files.map((file) => file.name).filter((name) => name.endsWith('.bvh')),
+    (file) => {
+      const name = file.replace('.bvh', '');
+      return takeOfTalk(fs.readFileSync(kept('beat', file)), fs.readFileSync(kept('beat', `${name}.json`), 'utf8'), {
+        ...{ name: `beat ${name}`, person: `beat ${name.split('_')[0]}`, says: talkSays(name) },
+        source: { url: page, licence, credit },
+      });
+    },
+  );
+}
+/** of the words so many are taken, evenly through them, and every letter and number */
+const WORDS = 300;
+function signs(): Reader {
+  const { page, licence, credit } = DATABASES.signs;
+  const zip = kept('signs', 'signs.zip');
+  const all = inside(zip).filter((name) => name.endsWith('.json'));
+  const letters = all.filter((name) => name.includes('/Fingerspelling/'));
+  const words = all.filter((name) => !letters.includes(name));
+  const some = words.filter((_, i) => i % Math.ceil(words.length / WORDS) === 0);
+  const saysOf = (name: string): string =>
+    path
+      .basename(name, '.json')
+      .replace(/^SG ASL /, '')
+      .replace(/ \d{4}-\d+-\d+ .*$/, '');
+  return each(
+    () => [...letters, ...some],
+    (file) => {
+      const kind = letters.includes(file) ? 'spells' : 'signs';
+      return takeOfSign(execFileSync('unzip', ['-p', zip, file.replace(/[[\]*?]/g, '\\$&')], { maxBuffer: 1 << 28 }), {
+        ...{ name: `signs ${path.basename(file, '.json').replace(' No Mesh Mixamo', '')}`, person: 'signs' },
+        ...{ says: `${kind} “${saysOf(file)}” in American Sign Language`, source: { url: page, licence, credit } },
+      });
+    },
+  );
+}
+function still(): Reader {
+  const { page, licence, credit } = DATABASES.still;
+  const zip = kept('still', 'HpSp.zip');
+  return each(
+    () => inside(zip).filter((name) => /mocap_data\/S\d+ (headphones|speakers)\d+\.tsv$/.test(name)),
+    (file) => {
+      const name = path.basename(file, '.tsv');
+      return takeOfStill(execFileSync('unzip', ['-p', zip, file], { encoding: 'utf8', maxBuffer: 1 << 28 }), {
+        ...{ name: `still ${name}`, person: `still ${name.split(' ')[0]}`, says: 'stands and listens to music' },
+        source: { url: page, licence, credit, sha256: sumOf('still', 'HpSp.zip') },
+      });
+    },
+  );
 }
 function accad(): Reader {
   const { page, licence, credit, files } = DATABASES.accad;
@@ -297,7 +366,7 @@ function videos(): Reader {
   };
 }
 const READERS: Record<string, () => Reader> = {
-  ...{ cmu, stances, umons, kyokushin, videos, hold, accad, mpi, korean, style },
+  ...{ cmu, stances, umons, kyokushin, videos, hold, accad, mpi, korean, style, beat, signs, still },
 };
 export const takeFile = (source: string, name: string): string =>
   kept('takes', source, `${name.replace(/\.\w+$/, '').replaceAll('/', ' ')}.json`);

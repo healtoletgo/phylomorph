@@ -1,6 +1,8 @@
 // Where recorded movement comes from: what each source is, on what terms, and how to fetch it. The files themselves are never
 // committed (meta/design/movement-library.md).
 
+import fs from 'node:fs';
+
 export interface File {
   /** its name on this machine */
   name: string;
@@ -9,6 +11,7 @@ export interface File {
   bytes?: number;
   md5?: string;
   sha1?: string;
+  sha256?: string;
   /** for a file with terms, a performer and a subject of its own */
   own?: { page: string; licence: string; credit: string; person: string; says: string };
 }
@@ -166,7 +169,55 @@ export const YOGA_PAGE =
 const YOGA_AT =
   'https://raw.githubusercontent.com/syntithenai/open-yoga-poses/36b699fb4c7b05d707094539077a7270bc07f11e';
 
+/** Of BEAT's 2,508 recordings, 120: from each of its 30 people one talk and one conversation, both plain, and two of the seven
+ * feelings, by turns. Path there, bytes and SHA-256. */
+const BEAT = JSON.parse(fs.readFileSync(new URL('beat.json', import.meta.url), 'utf8')) as [string, number, string][];
+
 export const DATABASES = {
+  beat: {
+    title: 'BEAT: Body-Expression-Audio-Text',
+    page: 'https://huggingface.co/datasets/H-Liu1997/BEAT',
+    licence: 'Apache License 2.0',
+    credit:
+      'Liu, H., Zhu, Z., Iwamoto, N., Peng, Y., Li, Z., Zhou, Y., Bozkurt, E., & Zheng, B. (2022). BEAT: A Large-Scale Semantic and Emotional Multi-Modal Dataset for Conversational Gestures Synthesis. ECCV.',
+    shares: 'freely',
+    holds: '30 people who talk, plainly and with seven feelings: the body, every finger, and the face as ARKit has it.',
+    files: BEAT.map(([path, bytes, sha256]) => ({
+      ...{ name: path.split('/').at(-1) as string, bytes, sha256 },
+      url: `https://huggingface.co/datasets/H-Liu1997/BEAT/resolve/main/beat_english_v0.2.1/beat_english_v0.2.1/${path}`,
+    })),
+  },
+  still: {
+    title: 'Headphones–Speakers: human standstill and micromotion to music',
+    page: 'https://zenodo.org/records/22040643',
+    licence: 'Creative Commons Attribution 4.0 International',
+    credit:
+      'Zelechowska, A., Gonzalez-Sanchez, V. E., & Jensenius, A. R. Headphones–Speakers. fourMs Lab, University of Oslo.',
+    shares: 'freely',
+    holds: '42 people who only stand, for eight minutes twice: 20 markers, and a belt that follows the breath.',
+    files: [
+      {
+        ...{ name: 'HpSp.zip', bytes: 1801477521, md5: '4a3b8404ba7934c1e838845b37ddc665' },
+        url: 'https://zenodo.org/api/records/22040643/files/HpSp.zip/content',
+      },
+    ],
+  },
+  signs: {
+    title: 'Sign Language Mocap Archive',
+    page: 'https://github.com/StudioGalt/Sign-Language-Mocap-Archive',
+    licence: 'CC0 1.0',
+    credit: 'Studio Galt, Sign Language Mocap Archive. https://doi.org/10.5281/zenodo.24378054',
+    shares: 'freely',
+    holds:
+      'About 2,700 signs of American Sign Language, its letters and numbers, by one signer: the arms and every finger.',
+    files: [
+      {
+        ...{ name: 'signs.zip', bytes: 144556398 },
+        sha256: '5c775c941d31710fcccaa69743451b94ff0de09641a398615f3465cef61aaff3',
+        url: 'https://huggingface.co/datasets/StudioGaltMocap/sign-language-mocap-archive/resolve/main/packs/SLMA-2026-12-01-json.zip',
+      },
+    ],
+  },
   cmu: {
     title: 'CMU Graphics Lab Motion Capture Database, as BVH by Bruce Hahne',
     page: 'http://mocap.cs.cmu.edu',
@@ -189,10 +240,10 @@ export const DATABASES = {
   umons: {
     title: 'UMONS-TAICHI',
     page: 'https://zenodo.org/records/2784581',
-    licence: 'Zenodo: CC BY 4.0. The authors’ README: CC BY-NC-SA 4.0. The stricter is followed.',
+    licence: 'Creative Commons Attribution 4.0 International, as published at Zenodo',
     credit:
       'Tits, M., Laraba, S., Caulier, E., Tilmanne, J., & Dutoit, T. (2018). UMONS-TAICHI: A Multimodal Motion Capture Dataset of Expertise in Taijiquan Gestures. Data in Brief. https://doi.org/10.1016/j.dib.2018.05.088',
-    shares: 'with credit, not for sale, on the same terms',
+    shares: 'freely',
     holds: '13 techniques of tai chi by 12 people, about 2200 samples: 68 markers, and a Kinect at the same time.',
     files: [
       zenodo('Labels.zip', 42456, '35de96a035c9d3b41619ac1f9932f946'),

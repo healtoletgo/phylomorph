@@ -50,11 +50,30 @@ class Refused extends Error {
   }
 }
 
-const listed = new Map<string, { at: number; listed: Listed }>();
+/** What each take says of itself, and when its file was last changed. It is kept between runs, as to read them all takes ten seconds. */
+const LISTED = kept('index', 'listed.json');
+const listed = new Map<string, { at: number; listed: Listed }>(listedBefore());
+function listedBefore(): [string, { at: number; listed: Listed }][] {
+  if (!fs.existsSync(LISTED)) return [];
+  try {
+    const was = JSON.parse(fs.readFileSync(LISTED, 'utf8')) as [string, { at: number; listed: Listed }][];
+    const whole = ([full, one]: (typeof was)[number]): boolean =>
+      typeof full === 'string' &&
+      Number.isFinite(one.at) &&
+      Number.isFinite(one.listed.seconds) &&
+      [one.listed.source, one.listed.file, one.listed.name, one.listed.says].every((x) => typeof x === 'string');
+    if (!Array.isArray(was) || !was.every(whole)) throw new Error('it is not a list of takes');
+    return was;
+  } catch (error) {
+    process.stderr.write(`show: ${LISTED} cannot be used, so every take is read again: ${(error as Error).stack}\n`);
+    return [];
+  }
+}
 /** every take there is now; one that cannot be read is named on stderr and left out, and the page is told */
 function takes(): { takes: Listed[]; broken: string[] } {
   const out: Listed[] = [];
   const broken: string[] = [];
+  const fresh: string[] = [];
   const root = kept('takes');
   if (!fs.existsSync(root)) return { takes: out, broken };
   for (const source of fs.readdirSync(root, { withFileTypes: true })) {
@@ -70,12 +89,21 @@ function takes(): { takes: Listed[]; broken: string[] } {
           const seconds = take.times.at(-1) ?? 0;
           entry = { at, listed: { source: source.name, file, name: take.name, says: take.says, seconds } };
           listed.set(full, entry);
+          fresh.push(full);
         }
         out.push(entry.listed);
       } catch (error) {
         process.stderr.write(`show: ${full}: ${(error as Error).stack}\n`);
         broken.push(`${source.name}/${file}: ${(error as Error).message}`);
       }
+    }
+  }
+  if (fresh.length) {
+    try {
+      fs.mkdirSync(path.dirname(LISTED), { recursive: true });
+      fs.writeFileSync(LISTED, JSON.stringify([...listed]));
+    } catch (error) {
+      process.stderr.write(`show: ${LISTED} was not kept, so the next start is slow: ${(error as Error).stack}\n`);
     }
   }
   return { takes: out, broken };
@@ -144,15 +172,20 @@ export async function show(words: string[]): Promise<void> {
   });
   const script = bundled.outputFiles[0];
   if (!script) throw new Error('esbuild made no script for the page.');
+  // (read once, all of one time: the library may be made anew while the page is open, a file at a time)
+  const once =
+    <T extends Buffer | string | Uint8Array>(now: T) =>
+    (): T =>
+      now;
   const fixed: Record<string, [type: string, read: () => Buffer | string | Uint8Array]> = {
-    '/': ['text/html; charset=utf-8', () => fs.readFileSync(here('page/index.html'))],
-    '/style.css': ['text/css', () => fs.readFileSync(here('page/style.css'))],
+    '/': ['text/html; charset=utf-8', once(fs.readFileSync(here('page/index.html')))],
+    '/style.css': ['text/css', once(fs.readFileSync(here('page/style.css')))],
     '/main.js': ['text/javascript', () => script.contents],
-    '/body.bin': ['application/octet-stream', () => fs.readFileSync(here('../phylomorph-body/body.bin'))],
-    '/links.json': ['application/json', () => JSON.stringify(wholeLinks())],
-    '/rules.json': ['application/json', () => JSON.stringify(wholeRules())],
-    '/blendshapes.json': ['application/json', () => fs.readFileSync(here('library/blendshapes.json'))],
-    '/poses.json': ['application/json', () => JSON.stringify(wholeLibrary())],
+    '/body.bin': ['application/octet-stream', once(fs.readFileSync(here('../phylomorph-body/body.bin')))],
+    '/links.json': ['application/json', once(JSON.stringify(wholeLinks()))],
+    '/rules.json': ['application/json', once(JSON.stringify(wholeRules()))],
+    '/blendshapes.json': ['application/json', once(fs.readFileSync(here('library/blendshapes.json')))],
+    '/poses.json': ['application/json', once(JSON.stringify(wholeLibrary()))],
     '/takes.json': ['application/json', () => JSON.stringify(takes())],
   };
   let address = '';

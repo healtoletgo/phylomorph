@@ -1,11 +1,17 @@
 // The library as the body uses it: each entry a pose of our body, any of them found by words, and a way to it from wherever the
 // body is. The page and the scene both read it.
 import { type Body, fk, type Pose } from '../../src/arising/body.ts';
-import { less, long, type V } from '../../src/arising/turns.ts';
+import { ease, less, long, type Q, slerp, type V } from '../../src/arising/turns.ts';
 import { hash3 } from '../../src/language/hash.ts';
-import { beside, type Route, type Rules, router } from './route.ts';
-import { between, type Shape, shaper } from './shape.ts';
+import { clearing } from './clear.ts';
+import { lifted } from './contacts.ts';
+import { kneeing } from './knees.ts';
+import { ranging } from './ranges.ts';
+import { limbsOf, standing } from './reach.ts';
+import { beside, moved, planter, type Route, type Rules, router } from './route.ts';
+import { between, facing, type Shape, shaper } from './shape.ts';
 import { weigher } from './weight.ts';
+import { endOf, mirroredWay, type Went } from './went.ts';
 
 /** one pose of the library */
 export interface Entry {
@@ -71,6 +77,23 @@ export function checkedPoses(poses: Poses, name: string): Poses {
   }
   return poses;
 }
+/** Puts right what the middle of many holds can have wrong: a knee read the wrong way round, a joint past where one goes, a toe under
+ * the floor. The same is asked of every moment on the way, so that a move begins just as its pose is. */
+const SETTLES_IN = 6;
+const SETTLES = new WeakMap<Body, (pose: Pose) => void>();
+function settling(body: Body): (pose: Pose) => void {
+  const known = SETTLES.get(body);
+  if (known) return known;
+  const [knees, range, limbs] = [kneeing(body), ranging(body), limbsOf(body, standing(body).wp)];
+  const settle = (pose: Pose): void => {
+    knees(pose);
+    // (a joint put in its range by one of its turns can be out by another: 434 of 2,109 poses had one after once, 57 after this)
+    for (let k = 0; k < SETTLES_IN; k++) range(pose);
+    lifted(body, [pose], limbs, [0]);
+  };
+  SETTLES.set(body, settle);
+  return settle;
+}
 /** an entry's pose on our body, or its other side: left for right */
 export function poseOf(body: Body, entry: Entry, mirrored = false): Pose {
   const q = new Float32Array(body.h.bones.length * 4);
@@ -87,7 +110,9 @@ export function poseOf(body: Body, entry: Entry, mirrored = false): Pose {
     );
   }
   const [x, y, z] = entry.root;
-  return { p: [mirrored ? -x : x, y, z], q };
+  const pose: Pose = { p: [mirrored ? -x : x, y, z], q };
+  settling(body)(pose);
+  return pose;
 }
 /** how far, degrees, one goes in one move: past it people go by way of something, as from standing to lying */
 const REACH = 60;
@@ -101,6 +126,13 @@ const LEANS = 0.11;
 /** how much a further metre costs, squared: at 0.3 outside as much as a long move */
 const FALLS = 60;
 
+/** Hips over the first of these are up, and under the second down, metres: between them the legs bear most. Whoever goes from the one to
+ * the other does it on two feet, or a foot and a hand, and few can on one: what that costs, for each that is missing. */
+const [HIPS_UP, HIPS_DOWN] = [0.55, 0.32];
+const STRAINS = 1.2;
+/** a foot or a hand this low is there to bear the body, metres */
+const [FOOT_BEARS, HAND_BEARS] = [0.06, 0.12];
+
 /** how fast a knee, a foot or an elbow may go, metres in the time of the whole move, and in how many looks that is seen */
 const WHIPS = 8;
 /** and in a way that is drawn: 99 of 100 usual ways are slower */
@@ -110,30 +142,53 @@ const WHIP_LOOKS = 40;
 /** Which poses each pose goes to well, found beforehand (link.ts), as every pair is too many to ask while someone waits: for
  * each entry, others by twice their place in the list, and one more for their other side, each with its cost. */
 export interface Links {
-  format: 'links 1';
-  /** for those of a source that asks for its own terms */
-  licence?: string;
+  format: 'links 2';
   /** the names of the entries, in the order the numbers mean */
   poses: string[];
   links: [to: number, cost: number][][];
+  /** the ways that people were recorded going: for each entry, to others numbered in the same way. They go one way only */
+  went: [to: number, Went][][];
+  /** the bones that those are told by */
+  bones: string[];
 }
 /** the other side of a pose, and of its other side the pose */
 const across = (i: number): number => i ^ 1;
 
+/** what is seen of a pose to say how hard it is to get to */
+interface Looks {
+  shape: Shape;
+  high: number;
+  feet: boolean[];
+  hands: boolean[];
+}
 /** what it costs to go from one pose straight to another */
 export function coster(body: Body, rules: Rules) {
   const shape = shaper(body);
   const route = router(body, rules);
   const weight = weigher(body);
   const root = body.h.parents.indexOf(-1);
+  const [toes, wrists] = ['toe2-1', 'wrist'].map((bone) =>
+    ['L', 'R'].map((side) => body.h.bones.indexOf(`${bone}.${side}`)),
+  ) as [number[], number[]];
   const bends = body.h.bones.flatMap((bone, k) => (/^(lower(leg|arm)01|foot)/.test(bone) ? [k] : []));
   return {
-    seen(pose: Pose): { shape: Shape; high: number } {
+    seen(pose: Pose): Looks {
       const sk = fk(body, pose);
-      return { shape: shape(sk), high: (sk.wp[root] as V)[1] };
+      const low = (list: readonly number[], under: number): boolean[] => list.map((i) => (sk.wp[i] as V)[1] < under);
+      return {
+        ...{ shape: shape(sk), high: (sk.wp[root] as V)[1] },
+        ...{ feet: low(toes, FOOT_BEARS), hands: low(wrists, HAND_BEARS) },
+      };
+    },
+    /** what it costs to go down, or up, on fewer than two of one's feet and hands */
+    strains(a: Looks, b: Looks): number {
+      const [low, high] = a.high < b.high ? [a, b] : [b, a];
+      if (high.high < HIPS_DOWN || low.high > HIPS_UP || high.high - low.high < 0.08) return 0;
+      const bear = [...low.feet.map((down, k) => down && high.feet[k]), ...low.hands].filter(Boolean).length;
+      return STRAINS * Math.max(0, 2 - bear);
     },
     /** how hard it is by how far: further is worse than in proportion, and up or down is far as well */
-    far: (a: { shape: Shape; high: number }, b: { shape: Shape; high: number }): number =>
+    far: (a: Looks, b: Looks): number =>
       (Math.hypot(between(a.shape, b.shape), UPWARD * (a.high - b.high)) / REACH) ** 2.2,
     /** and by how far the weight goes outside what bears it on the way */
     falls(from: Pose, to: Pose): number {
@@ -159,10 +214,18 @@ export function coster(body: Body, rules: Rules) {
     },
   };
 }
+/** what a way that people were seen to go costs, beside a made one as far; and each leg of it, so that few are gone through */
+const SEEN = 0.4;
+const LEG = 0.05;
+/** what it costs to go by a pose that one person was seen in, or nobody: few would go that way */
+const RARE = 0.25;
 /** how many ways are drawn for a move before it goes the usual one */
 const DRAWS = 6;
 /** how many of the nearest poses are asked for a first step from where the body is */
 const NEAREST = 24;
+
+/** within how many seconds of either end of a way the joints come to be kept in their ranges */
+const RANGES_IN = 0.25;
 
 /** Ways from where the body is to any pose, by way of others where that is better. */
 export function traveller(body: Body, rules: Rules, entries: readonly Entry[], links: Links) {
@@ -170,8 +233,13 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
     throw new Error('The links are of another library than these poses. Run movement.ts link.');
   const route = router(body, rules);
   const cost = coster(body, rules);
+  const range = ranging(body);
+  const limbs = limbsOf(body, standing(body).wp);
+  const planted = planter(body);
+  const clear = clearing(body);
   const all = entries.flatMap((entry) => [poseOf(body, entry), poseOf(body, entry, true)]);
   const seen = all.map(cost.seen);
+  const strain = (a: number, b: number): number => cost.strains(seen[a] as Looks, seen[b] as Looks);
   // (each link goes both ways, and between the other sides of both as well)
   const from: [number, number][][] = all.map(() => []);
   links.links.forEach((list, k) => {
@@ -180,10 +248,26 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
         [2 * k, to],
         [across(2 * k), across(to)],
       ] as const) {
-        from[a]?.push([b, c]);
-        from[b]?.push([a, c]);
+        const whole = c + strain(a, b);
+        from[a]?.push([b, whole]);
+        from[b]?.push([a, whole]);
       }
   });
+
+  // (what people did is the better way: it costs a share of what a made one does, and is no stop)
+  const went = new Map<number, Went>();
+  links.went.forEach((list, k) => {
+    for (const [to, one] of list)
+      for (const [a, b, way] of [
+        [2 * k, to, one],
+        [across(2 * k), across(to), mirroredWay(one, links.bones)],
+      ] as const) {
+        went.set(a * all.length + b, way);
+        from[a]?.push([b, SEEN * cost.far(seen[a] as Looks, seen[b] as Looks) + LEG]);
+      }
+  });
+  const rare = (i: number): number => ((entries[i >> 1] as Entry).people < 2 ? RARE : 0);
+  const wentTo = (a: number, b: number): Went | undefined => went.get(a * all.length + b);
 
   /** which of the library's poses to go by, the last of them where it goes: the cheapest way */
   function by(start: Pose, to: number): number[] {
@@ -192,7 +276,8 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
     const least = all.map(() => Infinity);
     const before = all.map(() => -1);
     for (const [i, c] of near.slice(0, NEAREST))
-      least[i] = c + cost.falls(start, all[i] as Pose) + (i === to ? 0 : STOP);
+      least[i] =
+        c + cost.strains(here, seen[i] as Looks) + cost.falls(start, all[i] as Pose) + (i === to ? 0 : STOP + rare(i));
     const done = new Set<number>();
     while (!done.has(to)) {
       let next = -1;
@@ -206,13 +291,48 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
       }
       done.add(next);
       for (const [i, c] of from[next] as [number, number][]) {
-        const through = (least[next] as number) + c + (i === to ? 0 : STOP);
+        const through =
+          (least[next] as number) + c + (i === to || wentTo(next, i) ? 0 : STOP) + (i === to ? 0 : rare(i));
         if (through < (least[i] as number)) [least[i], before[i]] = [through, next];
       }
     }
     const way = [to];
     while ((before[way[0] as number] as number) >= 0) way.unshift(before[way[0] as number] as number);
-    return way;
+    return fewest(start, way);
+  }
+  /** The same way by as few of its poses as will do. Links lead only to what is near (link.ts), so that a way by them has many that the
+   * body would do as well without. */
+  function fewest(start: Pose, way: readonly number[]): number[] {
+    const poses = [start, ...way.map((i) => all[i] as Pose)];
+    const looks = poses.map(cost.seen);
+    const least = [0, ...way.map(() => Infinity)];
+    const before = poses.map(() => 0);
+    for (let till = 1; till < poses.length; till++)
+      for (let since = till - 1; since >= 0; since--) {
+        const recorded = since > 0 && since === till - 1 && wentTo(way[since - 1] as number, way[till - 1] as number);
+        const [a, b] = [poses[since], poses[till]] as [Pose, Pose];
+        const [here, there] = [looks[since], looks[till]] as [Looks, Looks];
+        const far = cost.far(here, there);
+        // (where people were seen to go on, it is no stop, as in the search: charged for one, hardly a recorded way was left)
+        const stops = till === poses.length - 1 ? 0 : (recorded ? 0 : STOP) + rare(way[till - 1] as number);
+        let through =
+          (least[since] as number) + stops + (recorded ? SEEN * far + LEG : far + cost.strains(here, there));
+        if (through >= (least[till] as number)) continue;
+        if (!recorded) through += cost.falls(a, b);
+        // (one step was asked beforehand; one that leaves some out has to be asked)
+        if (through >= (least[till] as number) || (since < till - 1 && cost.whips(a, b))) continue;
+        [least[till], before[till]] = [through, since];
+      }
+    const kept: number[] = [];
+    for (let k = poses.length - 1; k > 0; k = before[k] as number) kept.unshift(way[k - 1] as number);
+    return kept;
+  }
+  /** a pose set down where a body that goes to it as people went will be */
+  function standsAfter(way: Went, here: Pose, to: Pose): Pose {
+    const { yaw, hips } = endOf(body, way, links.bones, fk(body, here));
+    const sk = fk(body, to);
+    const at = sk.wp[body.h.parents.indexOf(-1)] as V;
+    return moved(body, to, yaw - facing(body, sk), at, [hips[0] - at[0], 0, hips[2] - at[2]]);
   }
   return {
     /** the way to an entry, or to its other side; a seed makes it one of the many ways a person might go */
@@ -226,10 +346,13 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
       const legs: Route[] = [];
       let here = start;
       way.forEach((i, k) => {
-        const there = beside(body, here, all[i] as Pose);
+        const seenGoing = k > 0 ? wentTo(way[k - 1] as number, i) : undefined;
+        const goal = all[i] as Pose;
+        const there = planted(here, seenGoing ? standsAfter(seenGoing, here, goal) : beside(body, here, goal));
         const going = {
           passes: { from: k > 0, to: k < way.length - 1 },
           sources: (entries[i >> 1] as Entry).sources,
+          ...{ went: seenGoing, toldBy: links.bones },
         };
         let leg: Route | null = null;
         // (nobody goes a way that whips a limb round: another is drawn, and if none will do it is the usual one)
@@ -241,16 +364,36 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
         here = there;
       });
       const seconds = legs.reduce((sum, leg) => sum + leg.seconds, 0);
+      const going = (time: number): Pose => {
+        let left = time;
+        const leg = legs.find((one) => {
+          if (left <= one.seconds || one === legs.at(-1)) return true;
+          left -= one.seconds;
+          return false;
+        }) as Route;
+        const pose = leg.at(left / leg.seconds);
+        const kept = { ...pose, q: pose.q.slice() };
+        return kept;
+      };
+      const clears = clear(going, seconds);
       return {
         seconds,
         by: way.map((i) => `${(entries[i >> 1] as Entry).name}${i % 2 ? ', other side' : ''}`),
         at(time) {
-          let left = time;
-          for (const leg of legs) {
-            if (left <= leg.seconds || leg === legs.at(-1)) return leg.at(left / leg.seconds);
-            left -= leg.seconds;
+          const pose = going(time);
+          clears?.(pose, time);
+          // (half way between two turns a wrist can make is not always one that it can; the ends stay as they are)
+          const rim = Math.min(RANGES_IN, seconds / 4);
+          const share = ease(0, rim, time) * ease(0, rim, seconds - time);
+          const was = pose.q.slice();
+          range(pose);
+          for (let k = 0; share < 1 && k < was.length; k += 4) {
+            const [out, kept] = [was, pose.q].map((q) => [...q.subarray(k, k + 4)] as unknown as Q) as [Q, Q];
+            pose.q.set(slerp(out, kept, share), k);
           }
-          return here;
+          // (and what that turned may have gone under the floor)
+          lifted(body, [pose], limbs, [0]);
+          return pose;
         },
       };
     },

@@ -20,7 +20,11 @@ import {
   unit,
   type V,
 } from '../../src/arising/turns.ts';
+import { kneeing } from './knees.ts';
 import { fingerPointsOf, fingersOf, middle, type Point, type Points, pointsOf, SIDES, type Side } from './points.ts';
+import { apart, ranging } from './ranges.ts';
+
+export { apart };
 
 const NONE: Q = [0, 0, 0, 1];
 const X: V = [1, 0, 0];
@@ -36,6 +40,8 @@ const FARTHEST = 4.2;
 const ROLLS = 0.52;
 /** and the most a hand or foot turns on its limb while it is caught up with after it was not seen, radians */
 const CATCHES = 0.35;
+/** how much of the middle joint's bend a finger's last one has, where it is not seen */
+const LAST = 0.65;
 const SPINE = ['spine05', 'spine04', 'spine03', 'spine02', 'spine01'];
 const NECK = ['neck01', 'neck02', 'neck03'];
 
@@ -105,14 +111,27 @@ function resting(body: Body) {
   const rest = { ...pointsOf(body, atRest), ...fingerPointsOf(body, atRest) } as Required<Points>;
   return { bone, rest };
 }
+/** the turn that takes a hand to another, each by its first and last knuckles and its wrist */
+function palmTo([index, little, wrist]: [V, V, V], [toIndex, toLittle, toWrist]: [V, V, V]): Q {
+  return frameTo(
+    ...([unit(less(mix(index, little, 0.5), wrist)), less(index, little)] as const),
+    ...([unit(less(mix(toIndex, toLittle, 0.5), toWrist)), less(toIndex, toLittle)] as const),
+  );
+}
 /** each finger's bones the way its joints go, carried by the bone before; those that are not seen are as the hand has them */
 function* fingers(points: Points, rest: Required<Points>, side: Side, hand: Q): Generator<[string, Q]> {
   for (const [finger, joints] of fingersOf(side).entries()) {
     let turn = hand;
+    let before = hand;
     for (let k = 0; k < 3; k++) {
       const [from, to] = [joints[k] as Point, joints[k + 1] as Point];
       const [a, b] = [points[from], points[to]];
+      if (a && !b && k === 2 && finger > 0) {
+        // (nobody bends the middle joint of a finger and keeps the last one straight)
+        yield [`finger${finger + 1}-3.${side}`, qmul(turn, slerp(NONE, qmul(undo(before), turn), LAST))];
+      }
       if (!a || !b) break;
+      before = turn;
       turn = qmul(turnTo(turned(turn, unit(less(rest[to], rest[from]))), unit(less(b, a))), turn);
       yield [`finger${finger + 1}-${k + 1}.${side}`, turn];
     }
@@ -126,6 +145,8 @@ export function retargeter(body: Body) {
   const hingeOf = hinging();
   const rolls = new Map<Side, number>();
   const endOf = ending();
+  const range = ranging(body);
+  const knees = kneeing(body);
   let before: Map<number, Q> | null = null;
 
   return function retarget(points: Points): Retargeted {
@@ -242,16 +263,9 @@ export function retargeter(body: Body) {
         end(`wrist.${side}`, turn, null);
         return;
       }
-      const [restIndex, restLittle, restWrist] = [
-        rest[`knuckle.index.${side}`],
-        rest[`knuckle.little.${side}`],
-        rest[`wrist.${side}`],
-      ];
-      const palm = frameTo(
-        unit(less(mix(restIndex, restLittle, 0.5), restWrist)),
-        less(restIndex, restLittle),
-        unit(less(mix(index, little, 0.5), wrist)),
-        less(index, little),
+      const palm = palmTo(
+        [rest[`knuckle.index.${side}`], rest[`knuckle.little.${side}`], rest[`wrist.${side}`]],
+        [index, little, wrist],
       );
       end(`wrist.${side}`, turn, palm);
       // (the hand is rolled by the forearm's two bones, one over the other: the half of it by the wrist goes half way)
@@ -305,6 +319,8 @@ export function retargeter(body: Body) {
       q.set(parent < 0 ? of(i) : qmul(undo(of(parent)), of(i)), 4 * i);
     }
     before = whole;
+    knees({ p: [0, 0, 0], q });
+    range({ p: [0, 0, 0], q });
     // (the middle of the hips goes where it was seen: how big the performer was, and the ground, are for what comes after)
     const placed = fk(body, { p: [0, 0, 0], q });
     const at = hips ? less(hips, middle(pointsOf(body, placed), 'hip') as V) : ([0, body.rest[1] ?? 0, 0] as V);
@@ -312,9 +328,6 @@ export function retargeter(body: Body) {
   };
 }
 
-/** the angle between two ways, degrees */
-export const apart = (a: V, b: V): number =>
-  (Math.acos(Math.min(1, Math.max(-1, dot(unit(a), unit(b))))) * 180) / Math.PI;
 /** how far each limb of `is` goes another way than in `was`, degrees; only what both have */
 export function errors(was: Points, is: Points): Map<string, number> {
   const out = new Map<string, number>();
