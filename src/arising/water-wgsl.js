@@ -8,6 +8,12 @@ const GRAVITY = 9.81;
 /** metres a tile of the wave picture spans: the ripples', the waves', the rapids' (waves.ts) */
 const TILES = [7, 89, 11];
 export const WAVES_SIDE = 256;
+/** a kept picture says how its water's colour answers to a tilt at every so many pixels each way (water-kept.js) */
+export const EVERY = 4;
+/** what both are kept as */
+export const WET = 'rgba16float';
+/** the tilt each way, as a slope, by which that is found */
+const TILT = 0.08;
 /** the swell: metres from crest to crest in deep water, its height there, the way it goes (x, z); its second train */
 const SWELL = { length: 34, height: 0.42, way: [0.94, -0.34], second: 1.19 };
 const K0 = (2 * Math.PI) / SWELL.length;
@@ -180,10 +186,9 @@ fn standing(p: vec2f, id: vec2u, water: vec4f) -> vec4f {
   textureStore(made, id.xy, 1, standing(p, id.xy, water));
 }`;
 
-/** The surface, one pass over the picture: a pixel is water where its ray meets the ground under the water's level, as
- * the retained hits have it (hits.js). */
-export const SURFACE = () => /* wgsl */ `
-${NOISE}
+/** what the wave pictures and the place say of the surface's slope: the water's own pass reads it, and the screen, which
+ * moves the water of a kept picture by it (turning.js). Group 1, at the same numbers in both. */
+export const SLOPES = () => /* wgsl */ `
 struct Water {
   swell: vec4f,        // its way, its two trains' phases
   wind: vec4f,         // the mean wind's way (x, z) and speed; the ripples' clock
@@ -193,14 +198,11 @@ struct Water {
   seed: vec4u,
 }
 @group(1) @binding(0) var store: texture_2d<f32>;
-@group(1) @binding(1) var bed: texture_2d<f32>;   // the ground's height over the Eye (w)
 @group(1) @binding(2) var smoothly: sampler;
 @group(1) @binding(3) var placed: texture_2d_array<f32>;   // the swell, the standing waves
 @group(1) @binding(4) var waves: texture_2d_array<f32>;
 @group(1) @binding(5) var repeating: sampler;
 @group(1) @binding(6) var<uniform> water: Water;
-@group(1) @binding(7) var mirror: texture_2d_array<f32>;   // the land it mirrors (mirror.js)
-@group(2) @binding(0) var hits: texture_2d<f32>;
 ${grid()}
 fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
 fn north2(p: vec2f) -> vec2f { return vec2f(p.x, -p.y); }
@@ -293,6 +295,33 @@ fn surf(p: vec2f, px: vec2f, py: vec2f, fp: f32, gust: f32, flow: vec2f) -> vec3
   return vec3f(own.slope + a * s.x + b * s.y, max(0.5 * (all_.x + all_.y - dot(s, s)), 0.0) + own.unseen);
 }
 
+`;
+
+/** The surface's slope \`far\` along a ray, seen by pixels \`size\` wide at a metre: for a kept picture, and for the screen
+ * that moves it. Painted stirs are not in it, neither then nor now. */
+export const SLOPE_AT = () => /* wgsl */ `
+fn slopeAt(ray: vec3f, far: f32, gust: f32, size: f32) -> vec2f {
+  let xz = ray.xz * far;
+  let across = max(far * size, 0.002);
+  let fp = across / max(-ray.y, 0.004);
+  let ahead = normalize(ray.xz + vec2f(1e-6, 0.0));
+  let place = polarOf(xz);
+  let run = select(vec4f(0.0), waterAt(place), place.x < RINGS * DU);
+  return surf(xz, vec2f(-ahead.y, ahead.x) * across, ahead * fp, fp, gust, run.yz).xy;
+}`;
+
+/** The surface, one pass over the picture: a pixel is water where its ray meets the ground under the water's level, as
+ * the retained hits have it (hits.js). */
+export const SURFACE = () => /* wgsl */ `
+${NOISE}
+${SLOPES()}
+@group(1) @binding(1) var bed: texture_2d<f32>;   // the ground's height over the Eye (w)
+@group(1) @binding(7) var mirror: texture_2d_array<f32>;   // the land it mirrors (mirror.js)
+@group(2) @binding(0) var hits: texture_2d<f32>;
+// cat's paws: the ripples rise and fall with the gusts (the one wind)
+fn gustAt(here: vec3f, fp: f32) -> f32 {
+  return clamp(0.25 + 0.75 * length(windAt(here, fp)) / max(water.wind.z, 1e-3), 0.3, 1.8);
+}
 const WR1 = mat2x2f(0.8, -0.6, 0.6, 0.8);
 const WR2 = mat2x2f(0.28, -0.96, 0.96, 0.28);
 // The sun's image in the water: its drawn disc seen by the reflected ray r. What the pixel cannot see of the waves
@@ -336,17 +365,16 @@ const BED = vec3f(0.078, 0.127, 0.0176);
  * water's own scattered light; what it turns back: the land and its trees, the sky and the sun.
  */
 fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, flow: vec2f, albedo: vec3f,
-    clear: f32, wrough: f32, past: f32, painted: f32) -> vec3f {
+    clear: f32, wrough: f32, past: f32, painted: f32, tilt: vec2f) -> vec3f {
   let v = -rd;
   let t = clock();
   let here = north(vec3f(xz.x, level, xz.y));
-  // cat's paws: the ripples rise and fall with the gusts (the one wind)
-  let gust = clamp(0.25 + 0.75 * length(windAt(here, fp)) / max(water.wind.z, 1e-3), 0.3, 1.8);
+  let gust = gustAt(here, fp);
   // what is painted there (stirs.wgsl) carries the ripples as the current does, tilts the surface, and calms its own waves
   let stirred = stirredAt(here.xz, fp);
   let own = surf(xz, fx, fy, fp, gust, flow + north2(stirred.flow));
   let moved = vec3f(own.xy * stirred.left + north2(stirred.slope), own.z * stirred.left * stirred.left + stirred.unseen);
-  let slope = moved.xy;
+  let slope = moved.xy + tilt;
   let rough = moved.z + wrough * wrough;
   let sd = sqrt(rough);
   var n = normalize(vec3f(-slope.x, 1.0, -slope.y));
@@ -441,11 +469,12 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
   return vec4f(xy[i], 0, 1);
 }
-@fragment fn water_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let onIt = pictureAt(pixel.xy);
+/** what a pixel of the picture finds of the surface: whether it is water at all (\`far\`, along its ray, is 0 where not) */
+struct Surfaced { far: f32, ray: vec3f, xz: vec2f, level: f32, over: f32, fx: vec2f, fy: vec2f, fp: f32, run: vec4f, salt: f32, at: vec3f }
+fn surfacedAt(onIt: vec2f) -> Surfaced {
+  var none: Surfaced;
   let hit = textureLoad(hits, vec2i(onIt), 0).x;   // under 0 the land's distance, over 0 the sea's, 0 the sky
-  // (a discard alone does not end the work: the pixel goes on to its return and is thrown away there)
-  if (hit == 0.0) { discard; return vec4f(0.0); }
+  if (hit == 0.0) { return none; }
   let ray = north(rayOf(onIt));
   let met = ray * abs(hit);
   let ocean = water.clear.z;
@@ -453,16 +482,13 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   var over = 0.0;   // the surface's height over the ground
   let inRiver = hit < 0.0;
   if (inRiver) {
-    if (water.seed.z != 0u && crest(ray) > bitcast<f32>(water.seed.y)) { discard; return vec4f(0.0); }
+    if (water.seed.z != 0u && crest(ray) > bitcast<f32>(water.seed.y)) { return none; }
     let q = polarOf(met.xz);
     // (far from the river, one reading tells)
-    if (storeAt(i32(round(q.x / DU)), i32(round(q.y / DU))).x < -1e4) {
-      discard;
-      return vec4f(0.0);
-    }
+    if (storeAt(i32(round(q.x / DU)), i32(round(q.y / DU))).x < -1e4) { return none; }
     level = waterAt(q).x - water.clear.w;
     over = level - met.y;
-    if (over <= 0.0 || level < -1e4) { discard; return vec4f(0.0); }
+    if (over <= 0.0 || level < -1e4) { return none; }
   }
   // where the ray meets the surface, never past the ground it is over
   let t = select(abs(hit), clamp(level / ray.y, 0.0, abs(hit)), ray.y < -1e-4);
@@ -473,11 +499,49 @@ fn waterShade(rd: vec3f, xz: vec2f, level: f32, fx: vec2f, fy: vec2f, fp: f32, f
   let ahead = normalize(ray.xz + vec2f(1e-6, 0.0));
   // a river becomes the sea over the last metre and a half it falls: its colour and its clearness
   let salt = select(1.0, 1.0 - smoothstep(0.0, 1.5, level - ocean), inRiver);
-  let own = mix(water.river, water.ocean, salt);
-  let at = north(vec3f(xz.x, level, xz.y));
   let q = polarOf(xz);
   let run = select(vec4f(0.0), waterAt(q), q.x < RINGS * DU);
-  let colour = waterShade(ray, xz, level, vec2f(-ahead.y, ahead.x) * across, ahead * fp, fp, run.yz, own.rgb,
-    mix(water.clear.x, water.clear.y, salt), own.a, groundPast(at, over), max(run.w, 0.0));
-  return vec4f(shown(weathered(colour, at)), 1.0);
+  return Surfaced(t, ray, xz, level, over, vec2f(-ahead.y, ahead.x) * across, ahead * fp, fp, run, salt,
+    north(vec3f(xz.x, level, xz.y)));
+}
+fn colourOf(m: Surfaced, tilt: vec2f) -> vec3f {
+  let own = mix(water.river, water.ocean, m.salt);
+  let colour = waterShade(m.ray, m.xz, m.level, m.fx, m.fy, m.fp, m.run.yz, own.rgb,
+    mix(water.clear.x, water.clear.y, m.salt), own.a, groundPast(m.at, m.over), max(m.run.w, 0.0), tilt);
+  return shown(weathered(colour, m.at));
+}
+@fragment fn water_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let m = surfacedAt(pictureAt(pixel.xy));
+  // (a discard alone does not end the work: the pixel goes on to its return and is thrown away there)
+  if (m.far == 0.0) { discard; return vec4f(0.0); }
+  return vec4f(colourOf(m, vec2f(0.0)), 1.0);
+}`;
+
+/** For a kept picture, what moves its water at every screen (water-kept.js): at each of its pixels the slope it was drawn
+ * with, how far the surface is and the wind's share there; and at every fourth, how its colour answers to a tilt. */
+export const KEPT = () => /* wgsl */ `
+${SLOPE_AT()}
+// (its depth is that of the floor, depth.js, so that nothing is left where something solid stands before the water)
+struct Wet { @location(0) left: vec4f, @builtin(frag_depth) depth: f32 }
+@fragment fn wet_fs(@builtin(position) pixel: vec4f) -> Wet {
+  let m = surfacedAt(pixel.xy);
+  if (m.far == 0.0) { discard; return Wet(vec4f(0.0), 0.0); }
+  let d = abs(textureLoad(hits, vec2i(pixel.xy), 0).x);
+  // (all from the values as they are kept, half floats, so that the screen finds the very slope again)
+  let far = halved(m.far);
+  let gust = halved(gustAt(m.at, m.fp));
+  return Wet(vec4f(slopeAt(m.ray, far, gust, pixelSize()), far, gust), d / (d + 50.0) - 2.4e-7);
+}
+/** a number with no more bits than a half float holds, so that it is kept as it is, however the chip rounds */
+fn halved(x: f32) -> f32 { return bitcast<f32>(bitcast<u32>(x) & 0xffffe000u); }
+struct Answers { @location(0) across: vec4f, @location(1) along: vec4f }
+@fragment fn answers_fs(@builtin(position) pixel: vec4f) -> Answers {
+  let m = surfacedAt(pixel.xy * ${EVERY}.0);
+  if (m.far == 0.0) { discard; return Answers(vec4f(0.0), vec4f(0.0)); }
+  var colour: array<vec3f, 4>;
+  for (var k = 0; k < 4; k++) {
+    let way = select(vec2f(1.0, 0.0), vec2f(0.0, 1.0), k > 1) * select(1.0, -1.0, (k & 1) == 1);
+    colour[k] = colourOf(m, ${TILT} * way);
+  }
+  return Answers(vec4f((colour[0] - colour[1]) / (2.0 * ${TILT}), 1.0), vec4f((colour[2] - colour[3]) / (2.0 * ${TILT}), 1.0));
 }`;

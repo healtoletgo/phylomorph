@@ -6,10 +6,13 @@
 import { FORMAT } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { boundedTilt, focal, lenses, maxField, zoom } from './lens.js';
+import { NOISE } from './noise.js';
 import { EVERY } from './swayed.js';
+import { movingLayout, noWater } from './water-kept.js';
+import { EVERY as ANSWERED, SLOPE_AT, SLOPES } from './water-wgsl.js';
 
 // (the checker's own list of what a browser has lacks these two)
-const { GPUBufferUsage, GPUTextureUsage } = /** @type {any} */ (globalThis);
+const { GPUBufferUsage, GPUTextureUsage, GPUShaderStage } = /** @type {any} */ (globalThis);
 
 /** ms of a screen's time that the pieces may take */
 const ROOM = 7;
@@ -39,18 +42,27 @@ const HALVES = [0, 180];
 /** what a piece of those is called after */
 const ROUND = ', all round';
 
-const TURN = /* wgsl */ `
+// (a function: the grid is known only once the kernel has loaded)
+const TURN = () => /* wgsl */ `
+${NOISE}
+${SLOPES()}
+${SLOPE_AT()}
 struct Look { right: vec4f, up: vec4f, forward: vec4f, frame: vec4f, turned: vec4f } // frame: its size, the focal length, the lens
-struct Both { now: Look, had: Look, how: vec4f } // how.x: 1, both are one view; .y: 1, there is a picture of every direction; .z: 1, it is kept in three
+struct Both { now: Look, had: Look, how: vec4f } // how.x: 1, both are one view; .y: 1, there is a picture of every direction; .z: 1, it is kept in three;
+// .w: 1, its water is to be moved: time has passed since it was drawn
 @group(0) @binding(0) var<uniform> both: Both;
 @group(0) @binding(1) var had: texture_2d<f32>;
 @group(0) @binding(2) var ahead: texture_2d<f32>;
 @group(0) @binding(3) var behind: texture_2d<f32>;
-@group(0) @binding(4) var smoothly: sampler;
+@group(0) @binding(4) var softly: sampler;
 @group(0) @binding(5) var grass: texture_2d<f32>;
 @group(0) @binding(6) var leaves: texture_2d<f32>;
 @group(0) @binding(7) var push: texture_2d<f32>;
 @group(0) @binding(8) var far: texture_depth_2d;
+// what moves the water (water-kept.js): at each pixel the slope it was drawn with (xy), how far it is (z; 0: no water) and
+// the wind's share (w); and how its colour answers to a tilt each way
+@group(0) @binding(9) var wet: texture_2d<f32>;
+@group(0) @binding(10) var answers: texture_2d_array<f32>;
 /** with how far what shows is (light.wgsl, clipOf), for what is drawn over it: 1, the farthest, where nobody knows */
 struct Turned { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
 const PI = 3.14159265;
@@ -92,28 +104,44 @@ fn placeOf(look: Look, way: vec3f) -> vec3f {
   let at = vec2f(0.5 * look.frame.x + off.x * look.frame.z, 0.5 * look.frame.y - off.y * look.frame.z);
   return vec3f(at, select(0.0, 1.0, all(at >= vec2f(0.0)) && all(at <= look.frame.xy)));
 }
+/** the colour there as the water under it now lies: the same wave pictures at the clock of now */
+fn movedWater(at: vec2f, colour: vec3f) -> vec3f {
+  let size = both.had.frame.xy;
+  let q = min(vec2i(at * size), vec2i(size) - 1);
+  let drawn = textureLoad(wet, q, 0);
+  if drawn.z <= 0.0 { return colour; }
+  let ray = north(normalize(wayOf(both.had, vec2f(q) + 0.5)));
+  let tilt = slopeAt(ray, drawn.z, drawn.w, 1.0 / both.had.frame.z) - drawn.xy;
+  let uv = at * size / (${ANSWERED}.0 * vec2f(textureDimensions(answers)));
+  let a = textureSampleLevel(answers, softly, uv, 0, 0.0);
+  let b = textureSampleLevel(answers, softly, uv, 1, 0.0);
+  // (alpha: how much of what was read is water)
+  if a.a <= 0.0 { return colour; }
+  return clamp(colour + (a.rgb * tilt.x + b.rgb * tilt.y) / a.a, vec3f(0.0), vec3f(1.0));
+}
 /** what the finished picture shows at a place in it, 0 to 1, each of its three from where the wind has pushed it from */
 fn shownAt(at: vec2f) -> vec4f {
-  let land = textureSampleLevel(had, smoothly, at, 0.0);
+  var land = textureSampleLevel(had, softly, at, 0.0);
   if both.how.z == 0.0 { return land; }
+  if both.how.w == 1.0 { land = vec4f(movedWater(at, land.rgb), land.a); }
   let size = both.had.frame.xy;
   // where what is here now was (swayed.js, FROM)
   let to_map = size / (${EVERY}.0 * vec2f(textureDimensions(push)));
-  let pushed = textureSampleLevel(push, smoothly, at * to_map, 0.0) / size.xyxy;
+  let pushed = textureSampleLevel(push, softly, at * to_map, 0.0) / size.xyxy;
   let g = at - pushed.xy;
   let t = at - pushed.zw;
   // (alpha: how much of what is behind comes through, depth.js LAID)
-  let blades = textureSampleLevel(grass, smoothly, g, 0.0);
-  let over = textureSampleLevel(leaves, smoothly, t, 0.0);
+  let blades = textureSampleLevel(grass, softly, g, 0.0);
+  let over = textureSampleLevel(leaves, softly, t, 0.0);
   return vec4f((land.rgb * blades.a + blades.rgb) * over.a + over.rgb, 1.0);
 }
 fn beyond(way: vec3f) -> vec4f {
-  if both.how.y == 0.0 { return textureSampleLevel(had, smoothly, vec2f(0.5, clamp(0.5 - way.y, 0.0, 1.0)), 0.0); }
+  if both.how.y == 0.0 { return textureSampleLevel(had, softly, vec2f(0.5, clamp(0.5 - way.y, 0.0, 1.0)), 0.0); }
   let round = atan2(way.x, way.z);
   let up = 0.5 - asin(clamp(way.y, -1.0, 1.0)) / PI;
-  if abs(round) <= 0.5 * PI { return textureSampleLevel(ahead, smoothly, vec2f(round / PI + 0.5, up), 0.0); }
+  if abs(round) <= 0.5 * PI { return textureSampleLevel(ahead, softly, vec2f(round / PI + 0.5, up), 0.0); }
   let back = round - PI * sign(round);
-  return textureSampleLevel(behind, smoothly, vec2f(back / PI + 0.5, up), 0.0);
+  return textureSampleLevel(behind, softly, vec2f(back / PI + 0.5, up), 0.0);
 }
 @fragment fn turn_fs(@builtin(position) p: vec4f) -> Turned {
   let way = wayOf(both.now, p.xy);
@@ -334,14 +362,19 @@ function createWay() {
 const sizeOf = (/** @type {Room} */ { all: [land] }) => /** @type {GPUTexture} */ (land);
 const inThree = (/** @type {Room} */ one) => ('stands' in one ? one : null);
 /** What the turning pass reads, in the order of its bindings. @param {GPUDevice} device @param {GPUBindGroupLayout} layout
- * @param {GPUBuffer} uniform @param {GPUTextureView} none the depth of a picture that has none */
-function binder(device, layout, uniform, none) {
+ * @param {GPUBuffer} uniform @param {GPUTextureView} none the depth of a picture that has none
+ * @param {{wet: GPUTextureView, answers: GPUTextureView}} still the water of one that has none */
+function binder(device, layout, uniform, none, still) {
   const smoothly = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
   return (/** @type {Room} */ of, /** @type {(Picture | null)[]} */ halves) => {
     const [{ land }, kept] = [of, inThree(of)];
     const others = halves.map((one) => one?.of.land ?? land);
     const three = kept ? [kept.grass, kept.leaves, kept.push] : [land, land, land];
-    const resources = [{ buffer: uniform }, land, ...others, smoothly, ...three, kept?.depth.createView() ?? none];
+    const water = kept
+      ? [kept.wet.createView(), kept.answers.createView({ dimension: '2d-array' })]
+      : [still.wet, still.answers];
+    const depth = kept?.depth.createView() ?? none;
+    const resources = [{ buffer: uniform }, land, ...others, smoothly, ...three, depth, ...water];
     return device.createBindGroup({ layout, entries: resources.map((resource, binding) => ({ binding, resource })) });
   };
 }
@@ -375,12 +408,28 @@ function createRooms(gpu, format, swayed) {
 }
 
 /** Puts on the screen what is kept, turned to where one looks, and over it what is live. @param {GPUDevice} device
- * @param {ReturnType<typeof allocator>} gpu @param {GPUTextureFormat} format @param {any} stats @param {Over} over */
-async function createTurned(device, gpu, format, stats, over) {
-  const module = await compileWGSL(device, 'Arising turning', TURN);
+ * @param {ReturnType<typeof allocator>} gpu @param {GPUTextureFormat} format @param {any} stats @param {Over} over
+ * @param {() => import('./light.js').Layer['kept']} waterNow what moves the water of a kept picture, where there is any */
+async function createTurned(device, gpu, format, stats, over, waterNow) {
+  const module = await compileWGSL(device, 'Arising turning', TURN());
+  const { FRAGMENT } = GPUShaderStage;
+  const seen = { visibility: FRAGMENT, texture: {} };
+  const unfiltered = { visibility: FRAGMENT, texture: { sampleType: /** @type {const} */ ('unfilterable-float') } };
+  const own = device.createBindGroupLayout({
+    label: 'Arising turning',
+    entries: [
+      { visibility: FRAGMENT, buffer: {} },
+      ...[seen, seen, seen],
+      { visibility: FRAGMENT, sampler: {} },
+      ...[seen, seen, seen],
+      { visibility: FRAGMENT, texture: { sampleType: /** @type {const} */ ('depth') } },
+      unfiltered,
+      { visibility: FRAGMENT, texture: { viewDimension: /** @type {const} */ ('2d-array') } },
+    ].map((entry, binding) => ({ binding, ...entry })),
+  });
   const pipeline = await device.createRenderPipelineAsync({
     label: 'Arising turning',
-    layout: 'auto',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [own, movingLayout(device)] }),
     vertex: { module, entryPoint: 'whole' },
     fragment: { module, entryPoint: 'turn_fs', targets: [{ format }] },
     depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: 'always' },
@@ -397,7 +446,14 @@ async function createTurned(device, gpu, format, stats, over) {
     });
   /** how far what the screen shows is */
   let depth = deep('screen', 1, 1);
-  const boundTo = binder(device, pipeline.getBindGroupLayout(0), uniform, deep('none', 1, 1).createView());
+  const usage = TEXTURE_BINDING;
+  const blank = gpu.texture({ label: 'Arising no kept water', size: [1, 1, 2], format: 'rgba16float', usage });
+  const still = {
+    wet: gpu.texture({ label: 'Arising no kept water', size: [1, 1], format: 'rgba16float', usage }).createView(),
+    answers: blank.createView({ dimension: '2d-array' }),
+  };
+  const boundTo = binder(device, own, uniform, deep('none', 1, 1).createView(), still);
+  const dry = noWater(device, gpu);
   let bound = /** @type {GPUBindGroup | null} */ (null);
   return {
     /** other pictures are kept now */
@@ -411,7 +467,11 @@ async function createTurned(device, gpu, format, stats, over) {
       const all = halves.every(Boolean);
       const same = whereOf(view) === whereOf(had.view) && wide === width && high === height;
       values.set([...lookOf(view, width, height), ...lookOf(had.view, wide, high)]);
-      values.set([Number(same), Number(all), Number(!!kept), 0], 40);
+      // (with no time passed since it was drawn, the picture is left as it is, to the bit)
+      const water = waterNow();
+      const at = water?.time() ?? null;
+      const moved = !!kept && at !== null && at !== kept.clock;
+      values.set([Number(same), Number(all), Number(!!kept), Number(moved)], 40);
       device.queue.writeBuffer(uniform, 0, values);
       bound ??= boundTo(of, halves);
       if (depth.width !== width || depth.height !== height) {
@@ -430,6 +490,7 @@ async function createTurned(device, gpu, format, stats, over) {
       });
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bound);
+      pass.setBindGroup(1, water?.group() ?? dry);
       pass.draw(3);
       live?.paint(pass);
       pass.end();
@@ -447,13 +508,14 @@ async function createTurned(device, gpu, format, stats, over) {
  * @param {Awaited<ReturnType<typeof import('./swayed.js').createSwayed>>} swayed
  * @param {{begin: (view: any, roomFor: (three: boolean) => Room, width: number, height: number, how: import('./piece.js').Cutting,
  *   open: () => GPUCommandEncoder) => {steps: Generator<import('./piece.js').Piece>, of: Room} | null, stale: () => boolean, forget: () => void,
- *   moves: (view: any, width: number, height: number) => GPUBindGroup,
- *   over: Over}} drawing what makes a picture: nothing, if it
+ *   moves: (view: any, width: number, height: number, encoder: GPUCommandEncoder) => GPUBindGroup,
+ *   over: Over, water: () => import('./light.js').Layer['kept']}} drawing what makes a picture: nothing, if it
  *   would be as the last one was
  */
-export async function createApart(device, context, format, stats, swayed, { begin, stale, forget, moves, over }) {
+export async function createApart(device, context, format, stats, swayed, drawing) {
+  const { begin, stale, forget, moves, over, water } = drawing;
   const gpu = allocator(device, stats);
-  const screen = await createTurned(device, gpu, format, stats, over);
+  const screen = await createTurned(device, gpu, format, stats, over, water);
   const { room, spare, free } = createRooms(gpu, format, swayed);
   let had = /** @type {Picture | null} */ (null);
   /** every direction, in two halves: north, and south */
@@ -562,7 +624,7 @@ export async function createApart(device, context, format, stats, swayed, { begi
     if (kept && wind) {
       const { pan, tilt, fov, lens } = had.view;
       const { width: wide, height: high } = sizeOf(had.of);
-      swayed.push(open(), kept, moves({ ...view, pan, tilt, fov, lens }, wide, high));
+      swayed.push(open(), kept, moves({ ...view, pan, tilt, fov, lens }, wide, high, open()));
     }
     screen.draw(open(), { had, halves, view, width, height, to: to() });
     return submit();
