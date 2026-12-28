@@ -1,6 +1,6 @@
 # The first Android phone
 
-Shawn's, build `ddc16897`, 28 December 2026: Chrome 131, an Arm Valhall chip (model not known yet), 1080 × 2053. It gives no GPU timer, so these are
+Shawn's Galaxy A14 5G, build `ddc16897`, 28 December 2026: Chrome 131, an Arm Valhall chip, 1080 × 2053. It is to be smooth (Shawn). It gives no GPU timer, so these are
 milliseconds from asking to done, 20 frames queued at once, blades off unless said. The iPhone's are its GPU's own, of 26 December (`d9868714`,
 2026-12-26-lean-and-loud/iphone-baseline.md), 1179 × 2013: compare them roughly.
 

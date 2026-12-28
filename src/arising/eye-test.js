@@ -68,6 +68,9 @@ async function checkTranslation(runtime, view, signal) {
 const BUDGET_S = 30;
 const FRAMES = 20;
 const WARM = 6;
+/** a slow phone's rows would take minutes: each has as many frames as fit in so many ms, and 2 at the least */
+const ROW_MS = 500;
+const framesIn = (/** @type {number} */ first) => Math.min(FRAMES, Math.max(2, Math.round(ROW_MS / first)));
 // a row with the blades off is compared with others, so the GPU must run at one speed for all of them: waiting for each
 // frame let its clock fall, the lighter the row the lower (2026-12-24: one picture read 0.95 and 2.20 ms). Its frames are
 // all queued at once, and the row is the whole span over their number; a first lot, not counted, brings the clock up.
@@ -79,7 +82,10 @@ const WARM = 6;
 // Only what draws in the view they are timed in has a row: the others read 0 there (2026-12-24, the phone: 0.24 ms or
 // less) and took the run past its budget.
 const LAYERS = ['water', 'plants', 'rocks', 'stones', 'clouds', 'people'];
-const SWITCHES = ['grassCode', ...LAYERS];
+// `detail`: the ground's own detail (off: its means alone). `standing`: every layer, and all shadows. `finding`: how far the
+// land is at each pixel (off: the view is held still, so that it is not found again). `pixels`: off, a quarter of them.
+const WHOLE = ['detail', 'standing', 'finding', 'pixels'];
+const SWITCHES = ['grassCode', ...WHOLE, ...LAYERS];
 const switched = (blades, off) => ({ blades, ...Object.fromEntries(SWITCHES.map((s) => [s, s !== off])) });
 /** everything on, with the blades and without */
 const BOTH = [switched(true), switched(false)];
@@ -149,20 +155,38 @@ function nextFrame(signal) {
 function apply(runtime, row) {
   runtime.target.showBlades(row.blades);
   runtime.showPicture(row.grassCode);
-  runtime.target.leaveOut(LAYERS.find((name) => !row[name]) ?? null);
+  runtime.model.setDetail(row.detail);
+  runtime.target.showLayers(row.standing);
+  if (row.standing) runtime.target.leaveOut(LAYERS.find((name) => !row[name]) ?? null);
+}
+/** the canvas at its own size, or at half of it each way @param {HTMLCanvasElement} canvas @param {number[]} size */
+function sized(canvas, [width, height], whole) {
+  [canvas.width, canvas.height] = whole ? [width, height] : [Math.round(width / 2), Math.round(height / 2)];
 }
 
-/** A row's cost with the GPU kept busy: WARM frames, then FRAMES frames queued at once and timed as one span. */
+/** What one frame takes, waited for, ms. */
+async function once(runtime, patch, signal) {
+  const start = performance.now();
+  if (!runtime.draw({ ...runtime.opening, ...patch(0.005) })) throw new Error('Missing benchmark frame');
+  await runtime.idle();
+  signal?.throwIfAborted();
+  return performance.now() - start;
+}
+/** A row's cost with the GPU kept busy: WARM frames, then FRAMES frames queued at once and timed as one span; fewer, where
+ * they are slow. */
 async function load(runtime, patch, { signal, sample }) {
   const { target } = runtime;
   let cpu = 0;
   let span = null;
-  for (const [lot, frames] of [WARM, FRAMES].entries()) {
+  const many = framesIn(await once(runtime, patch, signal));
+  for (const [lot, frames] of [Math.min(WARM, many - 2), many].entries()) {
+    if (!frames) continue; // (the one that was waited for has warmed it)
     signal?.throwIfAborted();
     if (target.timestamp) target.startTiming(frames);
     const start = performance.now();
     for (let i = 0; i < frames; i++)
-      if (!runtime.draw({ ...runtime.opening, ...patch(i + 0.01 * lot) })) throw new Error('Missing benchmark frame');
+      if (!runtime.draw({ ...runtime.opening, ...patch((i * FRAMES) / frames + 0.01 * lot) }))
+        throw new Error('Missing benchmark frame');
     cpu = (performance.now() - start) / frames;
     if (target.timestamp) {
       const measured = await target.finishTiming();
@@ -178,7 +202,7 @@ async function load(runtime, patch, { signal, sample }) {
     sample?.(0, cpu);
     await nextFrame(signal);
   }
-  return { n: FRAMES, gpu: target.timestamp ? { median: span } : null, cpu, interval: span };
+  return { n: many, gpu: target.timestamp ? { median: span } : null, cpu, interval: span };
 }
 
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
@@ -187,19 +211,17 @@ async function segment(runtime, patch, { signal, sample }) {
   const draw = (i) => {
     if (!runtime.draw({ ...runtime.opening, ...patch(i) })) throw new Error('Missing benchmark frame');
   };
-  draw(-1);
-  await runtime.idle();
-  signal?.throwIfAborted();
-  if (target.timestamp) target.startTiming(FRAMES);
+  const many = framesIn(await once(runtime, patch, signal));
+  if (target.timestamp) target.startTiming(many);
   const host = [],
     listing = [],
     writing = [],
     interval = [];
   let last = null;
-  for (let i = 0; i < FRAMES; i++) {
+  for (let i = 0; i < many; i++) {
     signal?.throwIfAborted();
     const start = performance.now();
-    draw(i);
+    draw((i * FRAMES) / many);
     host.push(performance.now() - start);
     listing.push(target.bladeStats?.listMs ?? null);
     writing.push(target.bladeStats?.writeMs ?? null);
@@ -220,7 +242,7 @@ async function segment(runtime, patch, { signal, sample }) {
       0.5,
     );
   return {
-    n: FRAMES,
+    n: many,
     gpu: gpu && {
       median: percentile(gpu, 0.5),
       p10: percentile(gpu, 0.1),
@@ -271,7 +293,8 @@ export async function measure(runtime, canvas, view, run = {}) {
         progress(results.length + 1, total);
         signal?.throwIfAborted();
         apply(runtime, row);
-        const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(i), hour: 10 });
+        sized(canvas, [width, height], row.pixels);
+        const patch = (i) => ({ ...view, lens, ...VIEWS[v].patch(row.finding ? i : FRAMES / 2), hour: 10 });
         const result = {
           ...(await (row.blades ? segment : load)(runtime, patch, run)),
           ...{ row, view: v, at: seconds() },
@@ -297,10 +320,12 @@ export async function measure(runtime, canvas, view, run = {}) {
     runtime.target.cancelTiming();
     runtime.target.showBlades(true);
     runtime.showPicture(true);
-    runtime.target.leaveOut(null);
+    runtime.model.setDetail(true);
+    runtime.target.showLayers(true);
+    sized(canvas, [width, height], true);
   }
   const lines = [
-    `${width} × ${height} · GPU ms a frame by switch, blades off, ${FRAMES} frames queued at once, each switch against the rows beside it; blades on, the median of ${FRAMES} waited for`,
+    `${width} × ${height} · GPU ms a frame by switch, blades off, up to ${FRAMES} frames queued at once, each switch against the rows beside it; blades on, the median of as many waited for`,
   ];
   // each switch's cost: (all on, the mean of the rows beside it) - (that one off)
   const costs = [];
@@ -381,7 +406,8 @@ export async function measure(runtime, canvas, view, run = {}) {
   signal?.throwIfAborted();
   const before = stats.hits.builds;
   const builtByNow = stats.pipelineBuilds;
-  const light = await timed(runtime, 24, (i) => ({ ...view, hour: (view.hour + i + 0.5) % 24 }), run);
+  const hours = intervals.length ? Math.max(4, framesIn(percentile(intervals, 0.5))) : FRAMES;
+  const light = await timed(runtime, hours, (i) => ({ ...view, hour: (view.hour + (24 * i) / hours + 0.5) % 24 }), run);
   signal?.throwIfAborted();
   const rebuilds = stats.hits.builds - before;
   if (stats.revision !== revision || stats.pipelineBuilds !== builtByNow || rebuilds)

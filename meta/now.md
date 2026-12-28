@@ -4,11 +4,14 @@
 
 **Written by** Claude, 2026-12-27, on `main`. **Mudra** (Claude, `../phylomorph-mudra`): `scripts/movement/`, `tests/movement.test.js`; its recordings are in `refs/mocap/`: leave them.
 
-## Next: the other names the evaluator knows (Shawn, 27 December: start removing them)
+## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-`seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), all cuts live). Any plant's broad
-leaves can have words and answer a touch, and a definition can include what it replaces: `contents = [contents, …]`. That page lists the
-known faults. The practices were next: [`leaves-made-of-less.md`](design/leaves-made-of-less.md), from Bell & Silence's scores, which Shawn pointed to. The rules of time are Bell & Silence's own (Shawn's choice): `score-laid.js` is its layout. **For Shawn to judge:** the drop now comes in the first breath and closes after the last. `attending` (a breath, `attention`) and `walking` (`footprints`) are library scores too: no practice is known by name. **For Shawn:** a selection now takes the light and leaves the breath going; it used to end an attending. **Next:** [`names-left.md`](design/names-left.md), reviewed by Orin, not built: `flowers` goes, `circle` is a strand. It waits for Shawn’s word.
+It draws since `ddc16897`, at 2.6 frames a second ([numbers](history/2026-12-28-android-baseline.md)). The benchmark now times the ground's detail, all that
+stands, finding the land, and a quarter of the pixels. **Next:** his run of `?eye&benchmark`; then work the ground out once and use it again as one turns.
+
+## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
+
+`seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), which lists the known faults). The practices: [`leaves-made-of-less.md`](design/leaves-made-of-less.md); the rules of time are Bell & Silence's own (Shawn's choice). **For Shawn to judge:** the drop now comes in the first breath and closes after the last. `attending` (a breath, `attention`) and `walking` (`footprints`) are library scores too: no practice is known by name. **For Shawn:** a selection now takes the light and leaves the breath going; it used to end an attending. **Next:** [`names-left.md`](design/names-left.md), reviewed by Orin, not built: `flowers` goes, `circle` is a strand. It waits for Shawn’s word.
 
 The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower
 since `bf1fedfe`, and a body of one's own.
@@ -27,7 +30,6 @@ The person: stop there unless he asks. **Paused:** other new features, and the s
 
 ## Waiting for Shawn
 
-- **His Android** draws since `ddc16897`, at 2.6 frames a second ([numbers](history/2026-12-28-android-baseline.md)): how far to go for it?
 - Not judged yet: the new glowing stone, and the light that glowing rocks now have round them by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).
 - Stirs and a touch's rings on his iPhone, and his benchmark: no slower.
