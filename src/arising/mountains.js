@@ -475,6 +475,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     );
   }
   const asked = new URLSearchParams(location.search).has('apart');
+  /** what moves a kept picture (swayed.js), once it is asked for @type {ReturnType<typeof import('./swayed.js').createSwayed> | null} */
+  let moved = null;
   /** The bench's variant pictures already added to the target: a second run reuses them. */
   const built = new Set();
   return {
@@ -639,7 +641,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     async swaying() {
       const { createSwayed } = await import('./swayed.js');
       const { swaying } = target;
-      const swayed = await createSwayed(swaying.context(), swaying.format, swaying.depth, () => made.plants.table());
+      moved ??= createSwayed(swaying.context(), swaying.format, swaying.depth, () => made.plants.table());
+      const swayed = await moved;
       const encoded = (v, to, nearest) => {
         prepare(v, canvas.width, canvas.height);
         const encoder = target.device.createCommandEncoder({ label: 'Arising swayed' });
@@ -654,6 +657,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         },
         draw: (v, nearest) => encoded(v, swaying.screen(), nearest),
         encoded,
+        /** lets the kept pictures go */
+        end: swayed.destroy,
       };
     },
     /** whether the screen's picture is turned while the next is made, and what the pieces take */

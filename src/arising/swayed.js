@@ -276,12 +276,13 @@ export async function createSwayed({ device, code, layout, group, shade, stats }
       };
     },
     /** One screen. `nearest` draws the grass at one's feet into the pass, over the rest.
-     * @param {GPUCommandEncoder} encoder @param {GPUTextureView} to @param {((pass: GPURenderPassEncoder) => void) | null} nearest */
+     * @param {GPUCommandEncoder} encoder @param {GPUTextureView | null} to nowhere: only the maps are made, to time them @param {((pass: GPURenderPassEncoder) => void) | null} nearest */
     encode(encoder, to, nearest) {
       if (!held) throw new Error('Swayed: take the pictures of a view before moving them.');
       draw(encoder, [held.push], pushes, [group, held.pushed]);
       draw(encoder, [held.half], across, [held.smoothed[0]]);
       draw(encoder, [held.whole], down, [held.smoothed[1]]);
+      if (!to) return;
       if (nearest) encoder.copyTextureToTexture({ texture: held.depth }, { texture: held.live }, held.size);
       const pass = encoder.beginRenderPass({
         colorAttachments: [{ view: to, loadOp: 'clear', storeOp: 'store' }],

@@ -3,10 +3,10 @@
 // it looks, and what it costs on the device in hand.
 import init, { terrainLayout } from './arising.js';
 import { messages, reported, storyOf, waitFor } from './messages.js';
+import { costOf, measureMoved } from './moved-test.js';
 import { readLayout } from './radial.js';
 import { readScene } from './scenes.js';
 
-const { GPUTextureUsage } = /** @type {any} */ (globalThis);
 /** a part of this page, not of index.html (scripts/arising-controls.ts checks that one's) */
 const part = (/** @type {string} */ name) => /** @type {HTMLElement} */ (document.querySelector(`#${name}`));
 const canvas = /** @type {HTMLCanvasElement} */ (document.querySelector('canvas'));
@@ -35,7 +35,7 @@ const report = () =>
     `The wind, two ways · ${new Date().toISOString()} · build BUILD_ID`,
     navigator.userAgent,
     `canvas ${canvas.width} × ${canvas.height}`,
-    ...['', 'ONE PICTURE, MS', ...costs, '', 'SCREENS', ...paces.values()],
+    ...['', 'COSTS', ...costs, '', 'SCREENS', ...paces.values()],
     ...['', `WRONG (${wrong.length})`, ...wrong, '', 'MESSAGES', ...messages.map(reported)],
   ].join('\n');
 function show() {
@@ -60,38 +60,15 @@ async function start() {
   const swaying = await runtime.swaying();
   await runtime.idle();
 
-  /** ms one picture takes, by many given to the chip at once: its word may come late, but only once */
-  async function costOf(/** @type {number} */ many, /** @type {() => void} */ one) {
-    one();
-    await runtime.idle();
-    const from = performance.now();
-    for (let i = 0; i < many; i++) one();
-    await runtime.idle();
-    return (performance.now() - from) / many;
-  }
-  const aside = runtime.target.device.createTexture({
-    ...{
-      label: 'Arising wind, timed',
-      size: [canvas.width, canvas.height],
-      format: navigator.gpu.getPreferredCanvasFormat(),
-    },
-    usage: GPUTextureUsage.RENDER_ATTACHMENT,
-  });
   async function measure() {
-    for (const { label, kept, nearest } of WAYS) {
-      part('status').textContent = `Timing: ${label}…`;
-      await new Promise((done) => setTimeout(done, 30));
-      if (kept) swaying.keep(view, nearest);
-      const to = aside.createView();
-      const ms = kept
-        ? await costOf(40, () => swaying.encoded(view, to, nearest))
-        : await costOf(3, () => {
-            runtime.target.redraw();
-            runtime.draw(view);
-          });
-      costs.push(`${label}: ${ms.toFixed(ms < 20 ? 2 : 0)} (one in ${kept ? 40 : 3})`);
-    }
-    aside.destroy();
+    part('status').textContent = 'Timing what is moved…';
+    await measureMoved(runtime, canvas, view, { say: (line) => costs.push(line) });
+    part('status').textContent = 'Timing all drawn…';
+    const { many, ms } = await costOf(runtime, () => {
+      runtime.target.redraw();
+      runtime.draw(view);
+    });
+    costs.push(`All drawn, as now · ${ms.toFixed(0)} ms a picture (of ${many} at once)`);
   }
   runtime.drawTogether(true);
   await measure();
@@ -138,8 +115,7 @@ async function start() {
     const worst = sorted[Math.floor(0.95 * (sorted.length - 1))];
     const text = `${way.label}: ${(1000 / mean).toFixed(0)} screens a second, one in twenty over ${worst.toFixed(0)} ms apart`;
     paces.set(way.label, `${text}; the page’s own work ${busy.toFixed(1)} ms`);
-    part('status').textContent =
-      `${text}. ${costs[WAYS.indexOf(way)].replace(/.*: /, 'One picture: ').replace(/ \(.*/, ' ms')}.`;
+    part('status').textContent = `${text}.`;
   }
   let told = 0;
   function screen(/** @type {number} */ now) {

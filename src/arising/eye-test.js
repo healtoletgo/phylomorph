@@ -1,5 +1,6 @@
 import { boundedTilt, project } from './lens.js';
 import { message } from './messages.js';
+import { measureMoved } from './moved-test.js';
 
 const w = 320,
   h = 200;
@@ -265,10 +266,23 @@ export async function measure(runtime, canvas, view, run = {}) {
   signal?.throwIfAborted();
   const { stats } = runtime;
   const { revision } = stats;
-  const buildsBefore = stats.pipelineBuilds;
   const { width, height } = canvas;
   const started = performance.now();
   const seconds = () => (performance.now() - started) / 1000;
+  const total = VIEWS.reduce((n, v) => n + v.rows.length, 0) + 3;
+  // first the kept picture that is only moved, in the view of the first rows: to be set beside `blades` there
+  progress(1, total);
+  const same = { ...view, lens: VIEWS[0].lens, ...VIEWS[0].patch(FRAMES / 2), hour: 10 };
+  /** @type {string[]} */
+  const moved = [];
+  await measureMoved(runtime, canvas, same, {
+    signal,
+    say(line) {
+      moved.push(line);
+      message(`${VIEWS[0].name} · ${line}`);
+    },
+  });
+  const buildsBefore = stats.pipelineBuilds;
   // every picture the rows need is built here, before the first timed row (the terrain and the device are shared)
   const built = performance.now();
   const wanted = new Set(ROWS.map((row) => row.grassCode));
@@ -284,13 +298,12 @@ export async function measure(runtime, canvas, view, run = {}) {
   message(
     `Picture WGSL lines: ${lines0.shipped} shipped, ${lines0.noGrass} with no grass code (blades' shader ${lines0.blades})`,
   );
-  const total = VIEWS.reduce((n, v) => n + v.rows.length, 0) + 2;
   const results = [];
   try {
     for (const [v, { lens, rows }] of VIEWS.entries()) {
       for (const row of rows) {
         signal?.throwIfAborted();
-        progress(results.length + 1, total);
+        progress(results.length + 2, total);
         signal?.throwIfAborted();
         apply(runtime, row);
         sized(canvas, [width, height], row.pixels);
@@ -486,6 +499,7 @@ export async function measure(runtime, canvas, view, run = {}) {
   const time = `${took.toFixed(1)} s${over ? ` · over the ${BUDGET_S} s budget` : ''}`;
   message(`Eye benchmark took ${time}`);
   const summary = [
+    ...moved,
     ...lines,
     `24 h relight · ${light.gpu ? ms(light.gpu.medianMs) : 'n/a'} ms · 0 terrain or pipeline rebuilds`,
     probeNote,

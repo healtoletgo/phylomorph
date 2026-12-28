@@ -26,6 +26,8 @@ flowers of the nearest metres drawn anew.
 - A second later grass and trees look alike in the crops I compared. Pixel by pixel it is hardly nearer to the drawn picture than one that isn't moved: every blade flutters
   in its own time, and here a patch goes together. Whether that shows in motion is for Shawn to judge.
 
+Arising's own benchmark times it too, before its other rows (`moved-test.js`), so one press on a phone tells all.
+
 ## Not there yet
 
 - Nothing is known of the A14 or the iPhone. The Mac's ratio needn't hold: this pass is all memory, and the drawn picture is much arithmetic.
