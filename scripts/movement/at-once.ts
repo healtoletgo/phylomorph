@@ -1,7 +1,7 @@
 // Long jobs shared among a few workers. This is the only place that says how many: the machine has other work to do.
 import { Worker } from 'node:worker_threads';
 
-export const AT_ONCE = 4;
+export const AT_ONCE = 3;
 /** what one worker may keep, MB: with no limit each lets several GB of what it is done with pile up before it clears any */
 const ROOM = 2048;
 /** Have the file `self` run as a worker on every item, and give what came of each, in the order of the items: how many workers there

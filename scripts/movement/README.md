@@ -8,11 +8,11 @@ One command, in this order. Recordings and what one person did stay in `refs/moc
 
 | Command                                                                                  | What it does                                                                                                                                     | Time                                                 |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin yoga videos webcam` | fetches sources, going on where it stopped, and checks each file against its published sum                                                       | the downloads: 13.6 GB in all, 9.9 of them Kyokushin |
-| `… read cmu stances umons kyokushin videos`                                              | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name                   | seconds; a video takes about a quarter of its length |
-| `… index`                                                                                | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                                  | 50 s                                                 |
-| `… learn`                                                                                | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 85 s                                                 |
-| `… link`                                                                                 | finds which poses go well to which, with the weight borne and no limb whipping, and writes `library/links.json`. Run it after `index` or `learn` | 35 s                                                 |
+| `node scripts/movement/movement.ts fetch cmu stances umons kyokushin hold style accad korean mpi yoga videos webcam` | fetches sources, going on where it stopped, and checks each file against its published sum                                                       | the downloads: 16 GB in all, 9.9 of them Kyokushin |
+| `… read cmu stances umons hold style accad korean mpi videos kyokushin`                                              | reads each file into a take: named points of a body over time. `read videos/Alex` reads only the files with that in their name                   | seconds; a video takes about a quarter of its length |
+| `… index`                                                                                | puts every take on our body, finds the poses that people hold, and writes `library/poses*.json`                                                  | 110 s                                                |
+| `… learn`                                                                                | learns how people move, tries it on people left out, and writes `library/rules.json`                                                             | 150 s                                                |
+| `… link`                                                                                 | finds which poses go well to which, with the weight borne and no limb whipping, and writes `library/links.json`. Run it after `index` or `learn` | 110 s                                                |
 | `… show`                                                                                 | the page, at this machine only: poses to go to, takes to play, and the webcam                                                                    |                                                      |
 
 It needs Node 22.18 or newer and `uv` (which gets Python and its packages by itself).
@@ -25,6 +25,11 @@ It needs Node 22.18 or newer and `uv` (which gets Python and its packages by its
 - **Karate stances**: 12 people, three stances and a reverse punch. C3D, made from video by Theia.
 - **UMONS-TAICHI**: 12 people, 13 techniques of tai chi, about 2,200 samples. C3D, 68 markers. Its authors ask for no sale and the same terms on what is made of it, so its poses are in a file of their own, `library/poses-umons.json`, under CC BY-NC-SA 4.0.
 - **Kyokushin**: 37 people, 3,229 punches and kicks. C3D, 39 markers, with the joints that Vicon worked out from them.
+- **HOLD**: one person lifting, carrying and pushing boxes, climbing on them, sitting on a chair, reaching, walking and running. BVH. Taken: 154 of its 276 originals, 0.5 GB, without its copies in a mirror and at four fifths the size. Most file names do not say what is done, and then neither does the take.
+- **100STYLE**: one person, a hundred put-on ways to stand and to walk (angry, old, on tiptoe). BVH. Taken: standing and walking forward in each, from 11 s to 31 s, less where the file is short. Running, walking backward and sideways are not taken.
+- **ACCAD**: three people, everyday movement; one of them also does martial arts. BVH.
+- **Korean acted feelings**: 29 people who are no actors, seven feelings. CSV, 19 joints, without hands, toes or face. Taken: the first trial of each of four blocks, 812 of 4,060. In its files the arms have each other's names ([read-csv.ts](read-csv.ts) says how that was seen), and an arm is taken to be of the side it hangs on.
+- **MPI emotional body expressions**: seated people who act feelings and tell stories. BVH. The zip that its site gives breaks off, though its size and sum are those published, so there are 287 takes of two people and not all of it. Its page shows no licence; the record of its DOI says CC BY 4.0.
 - **Open Yoga Poses**: 291 poses, fitted from photographs and refined by hand on the rig our body has. They are shared on the same terms, so they too are a file of their own, `library/poses-yoga.json`, under CC BY-SA 4.0. They need no `read`: `index` takes them as they are.
 
 What is recorded under a licence that asks for the same terms (its name has “-SA” in it) is found by itself and goes to a file of its own, `library/poses-SOURCE.json`. `index` sees to that by the licence that each take carries. Four of the videos are such, and no pose of theirs is held long enough to be kept, so there is no file of them.
@@ -34,7 +39,7 @@ What is recorded under a licence that asks for the same terms (its name has “-
 ### Bring in something new
 
 - **A video:** add it to `videos` in `sources.ts` with its page, licence, credit, person and what it shows. Then `fetch videos` and `read videos/name`. One person, all of them in the picture, and a camera that keeps still work best.
-- **BVH files:** say in `layouts.ts` which joint is which point (`LAYOUTS`), and add a reader to `read.ts`, as `cmu` is.
+- **BVH files:** say in `layouts.ts` which joint is which point and which way is up (`LAYOUTS`), and add a reader to `read.ts`, as `cmu` is.
 - **C3D files:** say in `layouts.ts` which markers make which point (`MARKS`), and add a reader, as `umons` is.
 - **Yourself:** `show`, then Webcam, then Record. The video is never saved; the points, what your face did and the time of day are kept in `refs/mocap/takes/webcam` and never go into the library.
 
@@ -54,7 +59,7 @@ It needs `fetch videos webcam` first, for its models, and `npm install` for Medi
 
 ### What is in the library
 
-1,272 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 355 from karate, stretching and everyday movement, 172 of them by two or more; 278 are yoga poses with their names. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
+1,871 poses, each with its other side. 639 are from tai chi, 518 of them held by two people or more; 954 from karate, stretching, everyday movement, put-on ways to stand and acted feelings, 420 of them by two or more; 278 are yoga poses with their names. A feeling is said to be `acted`, as nobody knows what was felt. A recorded pose is the middle of what people held and is named by what the body does. `people` says how many held it, and none means that it was made by hand.
 
 Each pose says what it was made from. `takes` names every recording that it is the middle of, and the seconds into each at which it was held; a pose made by hand has a `page` instead, that of its own file. `fromOf` in [library.ts](library.ts) gives the page, licence and credit of a take. A file with a pose that cannot say is refused.
 
@@ -62,9 +67,11 @@ To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body
 
 ### How well it moves
 
-`learn` compares our moves with those of people whose recordings the rules were not learned from. Over 1,831 moves ours are 5.3° from the person, all through the move, and two people doing the same are 12.1° apart. The plainest way, all parts together at one speed, is as near (5.3°), but its feet slide. Our time is off by 1.28 times, in the middle case.
+`learn` compares our moves with those of people whose recordings the rules were not learned from. Over 2,503 moves ours are 5.4° from the person, all through the move, and two people doing the same are 12.2° apart. The plainest way, all parts together at one speed, is as near (5.6°), but its feet slide. Our time is off by 1.31 times, in the middle case.
 
-`rules.json` holds how everybody goes, and under `sources` how the people of each source do, because the arts differ: over the same way tai chi takes about twice as long as karate, and strays about half as far. A pose is gone to as the people of its source go. Every source counts the same in what everybody does, and every person in it.
+`rules.json` holds how everybody goes, and under `sources` how the people of each source do, because the arts differ: over the same way tai chi takes about twice as long as karate, and strays about half as far. A pose is gone to as the people of its source go. Every source counts the same in what everybody does, and every person in it, but for a source of fewer than six people: each of them counts as one of six, so that one person's way of walking is no match for twelve people's. Of nobody are more than 120 takes learned from.
+
+How many jobs run at once is said in one place, [at-once.ts](at-once.ts), and changes nothing in what comes out.
 
 A move begins when the body stirs and ends when it is still. Before, it began once the body had left, and so ours set off at full speed.
 
@@ -88,7 +95,7 @@ Kicks and punches are never held, so they are not poses. They are learned from a
 
 `learn` ends with a blind test ([tell.ts](tell.ts), [tell.py](tell.py)). Each of a person's moves is made again by us, from the same start to the same end. Both are turned into the same numbers: when each part moves, how round its path is, how smooth it goes, where the weight is, what the feet do. A classifier learns from some people which moves are ours, and is then asked about people it has not seen. 50% right means that it cannot tell.
 
-On 28 December 2026 it was right 87 times in 100 (83 to 89), and 98 times for the usual way, without a seed. It tells one real person from another 66 times in 100, so that is the mark to come down to. By source it is 63 for the videos, 81 to 88 for karate and the CMU recordings, and 91 for tai chi, where moves were made smoother that day without the test being much less sure (93 before). The feet tell there too: a foot that comes down is on the floor for 69% of a person's move and 9% of ours, as when it leaves and lands is not learned yet. The day before, giving our moves the very strays of the person they are compared with, in place of drawn ones, was still told 87 times in 100 when drawn ones were told 92 times, so most of what is left is in how the body carries a move out and not in how it varies. What tells most is how round the ways are, and that ours are less smooth than people are. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
+On 28 December 2026 it was right 87 times in 100 (85 to 89), and 97 times for the usual way, without a seed. It tells one real person from another 68 times in 100, so that is the mark to come down to. By source it is 73 for the videos, 80 to 91 for the rest and 89 for tai chi, whose moves were made smoother that day. The five collections that came in that day did not change it: tried in the same way without them it is 84 (81 to 87), and karate and tai chi are as near to people in degrees with them as without. A few points either way are only which moves were tried. The feet tell there too: a foot that comes down is on the floor for 69% of a person's move and 9% of ours, as when it leaves and lands is not learned yet. The day before, giving our moves the very strays of the person they are compared with, in place of drawn ones, was still told 87 times in 100 when drawn ones were told 92 times, so most of what is left is in how the body carries a move out and not in how it varies. What tells most is how round the ways are, and that ours are less smooth than people are. The list under it says what gives us away, the furthest off first. As a check of the test itself, people's own moves are called ours at random, and it is right about 50 times in 100.
 
 These numbers judge. A rule may be learned to mend what they show, but from the recordings, never by trying values until the classifier is fooled.
 
