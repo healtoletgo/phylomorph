@@ -1,7 +1,6 @@
 // Go through every take: put it on our body, find its holds, group them into the poses recordings share, and write the library.
 // What one person did stays on this machine (refs/mocap/index); the library, the middle of what people hold, is committed.
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
 import { plus, times, type V } from '../../src/arising/turns.ts';
@@ -10,7 +9,7 @@ import { moving } from './contacts.ts';
 import { type Group, grouped, type Hold, holdsIn, onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
 import { checkedPoses, type Entry, type From, poseOf } from './library.ts';
-import { alike } from './library-files.ts';
+import { fits, write } from './library-files.ts';
 import { middle, type Point, type Points, pointsOf } from './points.ts';
 import { yogaEntries } from './read-yoga.ts';
 import { body } from './rig.ts';
@@ -136,7 +135,7 @@ function fromsOf(known: readonly Known[]): From[] {
     `${a.source} ${a.take ?? ''}`.localeCompare(`${b.source} ${b.take ?? ''}`),
   );
 }
-function written(file: string, from: From[], entries: Entry[]): void {
+function written(from: From[], entries: Entry[]): void {
   // (no two of one name)
   const nth = new Map<string, number>();
   for (const entry of entries) {
@@ -144,10 +143,10 @@ function written(file: string, from: From[], entries: Entry[]): void {
     nth.set(entry.name, n);
     if (n > 1) entry.name += ` (${n})`;
   }
-  checkedPoses({ format: 'poses 2', from, poses: entries }, `library/${file}`);
+  checkedPoses({ format: 'poses 2', from, poses: entries }, 'library/poses.json');
   const lines = entries.map((entry) => `    ${JSON.stringify(entry)}`).join(',\n');
-  fs.writeFileSync(
-    new URL(`library/${file}`, import.meta.url),
+  write(
+    'poses.json',
     `{\n  "format": "poses 2",\n  "from": [\n${from.map((one) => `    ${JSON.stringify(one)}`).join(',\n')}\n  ],\n  "poses": [\n${lines}\n  ]\n}\n`,
   );
 }
@@ -161,36 +160,21 @@ export async function indexAll(): Promise<void> {
   const short = (_: string, x: unknown) =>
     x instanceof Float32Array ? [...x].map((v) => round(v, 1e4)) : typeof x === 'number' ? round(x, 1e5) : x;
   fs.writeFileSync(kept('index', 'holds.json'), JSON.stringify(holds, short));
-  const folder = fileURLToPath(new URL('library/', import.meta.url));
-  fs.mkdirSync(folder, { recursive: true });
-  const licences = new Map(known.map(({ name, licence }) => [name, licence]));
-  const apart = new Map<string, Placed[]>();
-  for (const hold of holds) {
-    const licence = licences.get(hold.take);
-    if (!licence)
-      throw new Error(`${hold.take} has no licence, so it is not known on which terms its poses are. Read it again.`);
-    const file = alike(licence) ? `poses-${hold.source}.json` : 'poses.json';
-    apart.set(file, [...(apart.get(file) ?? []), hold]);
-  }
-  for (const [file, mine] of [...apart].sort(([a], [b]) => a.localeCompare(b))) {
-    const groups = grouped(mine);
-    const entries = groups.filter(stands).map(entryOf).filter(stays);
-    const used = new Set(groups.filter(stands).flatMap((group) => group.holds.map((hold) => hold.take)));
-    const from = fromsOf(known.filter((one) => used.has(one.name)));
-    if (entries.length) written(file, from, entries);
-    // (nor one left from before, whose poses are no longer found)
-    else fs.rmSync(new URL(`library/${file}`, import.meta.url), { force: true });
-    const many = entries.filter((entry) => entry.people > 1).length;
-    process.stdout.write(
-      `${file}: ${entries.length} poses, ${many} of them held by two people or more, out of ${mine.length} holds\n`,
-    );
-  }
-  if (fs.existsSync(kept('yoga', 'catalog.json'))) {
-    const { page, licence, credit } = DATABASES.yoga;
-    const entries = yogaEntries(body);
-    written('poses-yoga.json', [{ source: 'yoga', url: page, licence, credit }], entries);
-    process.stdout.write(`poses-yoga.json: ${entries.length} poses, made by hand\n`);
-  } else process.stdout.write('poses-yoga.json is left as it was: movement.ts fetch yoga has not been run here.\n');
+  for (const { name, licence } of known) fits(licence, name);
+  const groups = grouped(holds).filter(stands);
+  const entries = groups.map(entryOf).filter(stays);
+  const used = new Set(groups.flatMap((group) => group.holds.map((hold) => hold.take)));
+  const from = fromsOf(known.filter((one) => used.has(one.name)));
+  // (what was made by hand comes after what people held)
+  if (!fs.existsSync(kept('yoga', 'catalog.json')))
+    throw new Error('The yoga poses are not here, and the library would lose them. Run movement.ts fetch yoga.');
+  const { page, licence, credit } = DATABASES.yoga;
+  const yoga = yogaEntries(body);
+  written([...from, { source: 'yoga', url: page, licence, credit }], [...entries, ...yoga]);
+  const many = entries.filter((entry) => entry.people > 1).length;
+  process.stdout.write(
+    `poses.json: ${entries.length} poses, ${many} of them held by two people or more, out of ${holds.length} holds; and ${yoga.length} yoga poses made by hand\n`,
+  );
   process.stdout.write(`${files.length} takes in ${((performance.now() - began) / 1000).toFixed(1)} s\n`);
 }
 if (!isMainThread && (workerData as { index?: true }).index) {

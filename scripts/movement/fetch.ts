@@ -58,7 +58,7 @@ async function one(id: string, file: File): Promise<{ name: string; sha256: stri
     throw new Error(`${to} is ${size} bytes, and ${id} says ${file.bytes}. Move it away and fetch again.`);
   const sum = await sums(to);
   const known = readSums()[`${id}/${file.name}`];
-  for (const kind of ['md5', 'sha1'] as const)
+  for (const kind of ['md5', 'sha1', 'sha256'] as const)
     if (file[kind] && sum[kind] !== file[kind])
       throw new Error(
         `${to} has ${kind.toUpperCase()} ${sum[kind]}, and ${id} says ${file[kind]}. Move it away and fetch again.`,

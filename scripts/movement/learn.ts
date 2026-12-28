@@ -9,7 +9,7 @@ import { moving } from './contacts.ts';
 import { takeFiles } from './index.ts';
 import { holdsIn, onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
-import { alike, type RulesOfSource, write } from './library-files.ts';
+import { fits, write } from './library-files.ts';
 import { movesIn } from './moves.ts';
 import { pointsOf, SIDES } from './points.ts';
 import { body } from './rig.ts';
@@ -167,19 +167,7 @@ function saidOf(file: string, key: 'person' | 'licence'): string {
   return JSON.parse(found) as string;
 }
 /** a list of numbers to a line */
-const lined = (rules: Rules | RulesOfSource): string =>
-  `${JSON.stringify(rules, null, 1).replace(/\n\s+(?=[-\d\]])/g, ' ')}\n`;
-/** What the moves teach. Those whose licence asks for the same terms teach how the people of their own source go, and nothing of how
- * everybody does, as that would put it under their terms. */
-function learned(own: readonly Seen[], apart: readonly Seen[]): { rules: Rules; ofSource: Record<string, Way> } {
-  const ofSource: Record<string, Way> = {};
-  for (const source of new Set(apart.map((move) => move.source))) {
-    const way = rulesFrom([...own, ...apart.filter((move) => move.source === source)]).sources[source];
-    if (way) ofSource[source] = way;
-  }
-  return { rules: rulesFrom(own), ofSource };
-}
-
+const lined = (rules: Rules): string => `${JSON.stringify(rules, null, 1).replace(/\n\s+(?=[-\d\]])/g, ' ')}\n`;
 /** at most so many of each group, evenly through it */
 function someOf(list: readonly string[], of: (file: string) => string, most: number): string[] {
   const groups = new Map<string, string[]>();
@@ -204,19 +192,14 @@ export async function learnAll(): Promise<void> {
   const began = performance.now();
   // (each person counts once however many they are, so that more than this of one of them teach little)
   const files = someOf(takeFiles(), (file) => saidOf(file, 'person'), OF_ONE);
-  const licences = new Map(files.map((file) => [file, saidOf(file, 'licence')]));
-  const asks = (file: string): boolean => alike(licences.get(file) as string);
-  const { seen: own } = await inParts(files.filter((file) => !asks(file)));
-  const { seen: apart } = await inParts(files.filter(asks));
-  const seen = [...own, ...apart];
+  for (const file of files) fits(saidOf(file, 'licence'), file);
+  const { seen } = await inParts(files);
   const people = new Set(seen.map(({ person }) => person));
   const say = (words: string): void => void process.stdout.write(`${words}\n`);
   say(`${seen.length} direct moves by ${people.size} people`);
-  const rules = Array.from({ length: FOLDS }, (_, fold) => {
-    const others = ({ person }: Seen): boolean => foldOf(person) !== fold;
-    const made = learned(own.filter(others), apart.filter(others));
-    return { ...made.rules, sources: { ...made.rules.sources, ...made.ofSource } };
-  });
+  const rules = Array.from({ length: FOLDS }, (_, fold) =>
+    rulesFrom(seen.filter(({ person }) => foldOf(person) !== fold)),
+  );
   // (so many takes of each source say as much as all of them)
   const some = someOf(files, (file) => file.split('/')[0] as string, TRIES);
   const { tried, shown } = await inParts(some, rules);
@@ -273,14 +256,8 @@ export async function learnAll(): Promise<void> {
       `unevenness ${beside(({ variation }) => Object.values(variation.spread))}`,
   );
   // (what is kept is learned from everybody, now that it has been tried)
-  const { rules: whole, ofSource } = learned(own, apart);
+  const whole = rulesFrom(seen);
   write('rules.json', lined(whole));
-  for (const [source, way] of Object.entries(ofSource)) {
-    const file = files.find((name) => name.startsWith(`${source}/`) && asks(name)) as string;
-    const licence = licences.get(file) as string;
-    write(`rules-${source}.json`, lined({ format: 'rules of a source 1', licence, sources: { [source]: way } }));
-    say(`library/rules-${source}.json: ${licence}`);
-  }
   say(
     `library/rules.json: ${JSON.stringify({ time: whole.time, step: whole.step, variation: whole.variation, sources: Object.keys(whole.sources) })}`,
   );
