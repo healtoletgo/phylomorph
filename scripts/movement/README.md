@@ -90,6 +90,8 @@ How many jobs run at once is said in one place, [at-once.ts](at-once.ts), and ch
 
 A move begins when the body stirs and ends when it is still. Before, it began once the body had left, and so ours set off at full speed.
 
+To try one change, `node scripts/movement/review/judge.ts` asks the same classifier in 15 seconds, about moves that the last `learn` kept on this machine (`drawn` for ways with variation, `kept-back` for the people that no change is tried on).
+
 ### No two moves are the same
 
 The page goes the usual way, without this. Give `traveller.to` a seed, and it draws one of the many ways a person might go: the same way each time for the same seed. Without a seed it is the usual way. What is drawn was learned ([variation.ts](variation.ts), `variation` in the rules):

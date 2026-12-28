@@ -171,12 +171,19 @@ export interface Shown {
   theirs: Signs;
   made: Record<string, Signs>;
 }
-/** have the classifier try, and give its words */
-export function told(rows: readonly Shown[]): Promise<string> {
+/** Have the classifier try, and give its words. `quick`: without the check of the test itself and without telling people apart. */
+export function told(rows: readonly Shown[], quick = false): Promise<string> {
   return new Promise((done, fail) => {
     const run = spawn(
       'uv',
-      ['run', '--quiet', '--script', fileURLToPath(new URL('tell.py', import.meta.url)), String(AT_ONCE)],
+      [
+        'run',
+        '--quiet',
+        '--script',
+        fileURLToPath(new URL('tell.py', import.meta.url)),
+        String(AT_ONCE),
+        ...(quick ? ['quick'] : []),
+      ],
       {
         stdio: ['pipe', 'pipe', 'inherit'],
       },

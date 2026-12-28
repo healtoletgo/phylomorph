@@ -17,7 +17,7 @@ import { GROUPS, type Part, type Rules, router, STRAYS, trunkOf, type Way } from
 import { LOOKS, mean, rulesFrom, type Seen, share } from './rules-from.ts';
 import { between, facing, PARTS, type Shape, shaper } from './shape.ts';
 import { believable, checked, type Take } from './take.ts';
-import { type Shown, signer, told } from './tell.ts';
+import { type Shown, type Signs, signer, told } from './tell.ts';
 import { HARMONICS, harmonicsIn, NOWHERE, placesAside, turnsAside } from './variation.ts';
 
 /** a move whose way is longer than this for its ends went by way of something else, and does not teach how one goes there */
@@ -26,6 +26,21 @@ const DIRECT = 1.6;
 const OF_ONE = 120;
 const TRIES = 360;
 
+/** a person's move as it is kept for review/judge.ts, which makes it again and asks whether that can be told */
+export interface Judged {
+  person: string;
+  source: string;
+  take: string;
+  /** which of the rules were learned without this person */
+  fold: number;
+  seconds: number;
+  feet: string;
+  ends: [{ p: V; q: number[] }, { p: V; q: number[] }];
+  theirs: Signs;
+  /** where the hips are and the shape of the body, at even times */
+  hips: V[];
+  shape: number[][];
+}
 /** a made move beside a person's, degrees apart at each look, by way of making it */
 interface Tried {
   person: string;
@@ -42,6 +57,8 @@ interface Tried {
   /** what ours showed of itself, to learn from again */
   again: Seen;
   theirs: Seen;
+  /** what review/judge.ts needs of it; null for a move too short to say anything of */
+  judged: Judged | null;
   /** the person's own way */
   shape: Shape[];
 }
@@ -238,6 +255,11 @@ export async function learnAll(): Promise<void> {
           .join(', ')} cm`,
     );
   }
+  // (on this machine only, for review/judge.ts to try a change on without learning anew)
+  fs.writeFileSync(
+    kept('index', 'judged.json'),
+    JSON.stringify({ rules, moves: tried.flatMap(({ judged }) => judged ?? []) }),
+  );
   say((await told(shown)).trimEnd());
   // (a rule that is drawn as it was learned is learned again from what was drawn)
   const [drawn, first] = [rulesFrom(tried.map(({ again }) => again)), rulesFrom(tried.map(({ theirs }) => theirs))];
@@ -390,8 +412,16 @@ if (!isMainThread) {
       // (a move too short to say anything of, theirs or ours, is asked of nobody)
       if (theirs && Object.values(made).every(Boolean))
         out.shown.push({ person: take.person, source, take: take.name, theirs, made: made as Shown['made'] });
+      const kept3 = (list: ArrayLike<number>): number[] => Array.from(list, (x) => Math.round(x * 1e3) / 1e3);
+      const end = ({ p, q }: Pose) => ({ p, q: Array.from(q) });
+      const judged: Judged | null = theirs && {
+        ...{ person: take.person, source, take: take.name, fold: foldOf(take.person), seconds: move.seconds },
+        ...{ feet: feetIn(at), ends: [end(from), end(to)], theirs },
+        ...{ hips: at.map((sk) => sk.wp[root] as V), shape: now.map(kept3) },
+      };
       out.tried.push({
         ...about,
+        judged,
         said: route.seconds,
         theirs: seenIn(looks, about, unseen),
         again: seenIn(

@@ -137,9 +137,14 @@ const drawn = (seed: number, part: number, cell: number): number => {
   const [a, b] = [0, 1].map((k) => (hash3(seed, part, 2 * cell + k) + 0.5) / 2 ** 32) as [number, number];
   return Math.max(-OUTMOST, Math.min(OUTMOST, Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b)));
 };
+/** Each finer wave is this much less beside the one before it than was learned. Drawn as learned, the head, chest and hips jerk more than people's
+ * do, and it is easier told from them: 85 times in 100 where it is 82 with this (meta/reviews/transitions.md). */
+const CALMS = 0.6;
 /** The variation of one move. */
 export function varied<Part extends string>(rules: Variation<Part>, parts: readonly Part[], seed: number) {
-  const { timing, aside } = rules.harmonics;
+  const [timing, aside] = [rules.harmonics.timing, rules.harmonics.aside].map((sizes) =>
+    sizes.map((size, k) => size * CALMS ** k),
+  ) as [number[], number[]];
   /** how much more or less a part strays in this move than is usual: the parts from 0, and the joints from 100 */
   const uneven = (which: number): number =>
     Math.exp(rules.spread.move * drawn(seed, 0, 100) + rules.spread.part * drawn(seed, which, 100));
