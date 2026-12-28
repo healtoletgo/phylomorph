@@ -117,6 +117,7 @@ export async function createParts(device, format, stats) {
       encoder.copyBufferToBuffer(rowsAt, 4 * i, top, 4, 4);
       light.topFrom(encoder, rowsAt, 4 * i);
     };
+    let done = false;
     try {
       for (const [at, one] of of.parts.entries()) {
         turns(at);
@@ -129,10 +130,14 @@ export async function createParts(device, format, stats) {
         });
       }
       turns(of.parts.length);
+      done = true;
     } finally {
-      // (also of a picture let go half way: all else is drawn from the top)
-      device.queue.writeBuffer(top, 4, new Float32Array([0]));
-      light.top(0);
+      // (a picture let go half way, with nothing left to give to the chip: all else is drawn from the top. Never of one that
+      // is done, for this comes before the commands not yet given, and the last part's mist was lit as if at the top)
+      if (!done) {
+        device.queue.writeBuffer(top, 4, new Float32Array([0]));
+        light.top(0);
+      }
     }
     const [depth, grown] = [depthFor('picture', width, height), depthFor('mask', width, height)];
     yield* step("the parts' depth", () => layDepth(open(), of, 'depth', depth), 1);
