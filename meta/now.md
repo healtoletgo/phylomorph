@@ -2,7 +2,7 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
 
-**Written by** Claude, 2026-12-27, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. Not on main: `../phylomorph-mudra-show` has the webcam's fingers and face, filters and sources, with a merge of `mudra` uncommitted and its checks not run; `../phylomorph-mudra` has smoother tai chi, and new collections half read in. **Next:** finish that merge, then the lead merges. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-27, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. Not on main: branch `mudra-show` (`637d09f7`: webcam fingers and face, filters, sources, smoother tai chi) passed `quick`; **the lead merges it**. In `../phylomorph-mudra` a helper is reading in new collections. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
