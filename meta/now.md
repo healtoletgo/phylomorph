@@ -6,7 +6,7 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 7ac611c2:** a kept screen 10 ms (was 14 to 15), 71 to 73 screens/s; a picture in one go 0.69 s, drawn whole 0.29. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`, 60 ms) until water moves by itself. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** Since then: parts draw only the plants and rocks in them, and a piece holds several steps (142 to 25 on the Mac): **his next A14 report judges the parts.** Grass by part waits on branch `window`. **Next:** water; the opening's programs (the bark's are made small). Known: a live person shows through nearer soft leaves; their shade follows once a picture. He wants **just the benchmark**.
+**A14, build 7ac611c2:** a kept screen 10 ms (was 14 to 15), 71 to 73 screens/s; a picture in one go 0.69 s, drawn whole 0.29. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`) until water moves by itself. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** Since then: parts draw only the plants and rocks in them, and a piece holds several steps (142 to 25 on the Mac): **his next A14 report judges the parts.** Grass by part: branch `window`. **At work:** a builder, water (`../phylomorph-window`). **Next:** the opening's programs (the bark's are made small). Known: a live person shows through nearer soft leaves; their shade follows once a picture. He wants **just the benchmark**.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
