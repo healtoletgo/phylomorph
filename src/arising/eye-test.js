@@ -35,7 +35,7 @@ async function timed(runtime, count, patch, { signal, sample }) {
     for (let i = 0; i < count; i++) {
       signal?.throwIfAborted();
       const start = performance.now();
-      check(runtime.draw({ ...runtime.opening, ...patch(i) }), 'Missing benchmark frame');
+      drawn(runtime, patch(i));
       host.push(performance.now() - start);
       if (i % 3 === 2) await runtime.idle();
     }
@@ -165,10 +165,17 @@ function sized(canvas, [width, height], whole) {
   [canvas.width, canvas.height] = whole ? [width, height] : [Math.round(width / 2), Math.round(height / 2)];
 }
 
+/** Draws a frame, also one that is as the last was: where the view is held only the clock tells two apart, and Safari's
+ * moves once a millisecond. */
+function drawn(runtime, view) {
+  runtime.target.redraw();
+  check(runtime.draw({ ...runtime.opening, ...view }), 'Missing benchmark frame');
+}
+
 /** What one frame takes, waited for, ms. */
 async function once(runtime, patch, signal) {
   const start = performance.now();
-  if (!runtime.draw({ ...runtime.opening, ...patch(0.005) })) throw new Error('Missing benchmark frame');
+  drawn(runtime, patch(0.005));
   await runtime.idle();
   signal?.throwIfAborted();
   return performance.now() - start;
@@ -185,9 +192,7 @@ async function load(runtime, patch, { signal, sample }) {
     signal?.throwIfAborted();
     if (target.timestamp) target.startTiming(frames);
     const start = performance.now();
-    for (let i = 0; i < frames; i++)
-      if (!runtime.draw({ ...runtime.opening, ...patch((i * FRAMES) / frames + 0.01 * lot) }))
-        throw new Error('Missing benchmark frame');
+    for (let i = 0; i < frames; i++) drawn(runtime, patch((i * FRAMES) / frames + 0.01 * lot));
     cpu = (performance.now() - start) / frames;
     if (target.timestamp) {
       const measured = await target.finishTiming();
@@ -209,9 +214,6 @@ async function load(runtime, patch, { signal, sample }) {
 /** One timed segment: a warm draw, then FRAMES frames, each drawn, waited for, and shown (one animation frame). */
 async function segment(runtime, patch, { signal, sample }) {
   const { target } = runtime;
-  const draw = (i) => {
-    if (!runtime.draw({ ...runtime.opening, ...patch(i) })) throw new Error('Missing benchmark frame');
-  };
   const many = framesIn(await once(runtime, patch, signal));
   if (target.timestamp) target.startTiming(many);
   const host = [],
@@ -222,7 +224,7 @@ async function segment(runtime, patch, { signal, sample }) {
   for (let i = 0; i < many; i++) {
     signal?.throwIfAborted();
     const start = performance.now();
-    draw((i * FRAMES) / many);
+    drawn(runtime, patch((i * FRAMES) / many));
     host.push(performance.now() - start);
     listing.push(target.bladeStats?.listMs ?? null);
     writing.push(target.bladeStats?.writeMs ?? null);
