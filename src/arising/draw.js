@@ -11,6 +11,9 @@ import { createShadow } from './shadow.js';
 import { createStirs } from './stirs.js';
 import { createApart } from './turning.js';
 
+/** the most bands that what stands in the picture is cut into: its corners are worked out again for each */
+const PART_BANDS = 8;
+
 /** `landSpec`: the land and all that stands on it; without one the code draws the whole picture (design/live.js)
  * @param {{hits: string, values: Float32Array, format: string, gridBytes: number, blades: string,
  * light: {code: string, lengths: Uint32Array}} | null} [landSpec] */
@@ -212,12 +215,12 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   /**
    * The picture, step by step. All at once (`encode`) the steps are one piece of work; apart (turning.js) each is its own, given to
    * the chip by itself, and what covers the whole picture is cut into as many bands as `cut` says for its name.
-   * @param {{open: () => GPUCommandEncoder, writes?: any, cut?: ((label: string) => number) | null,
+   * @param {{open: () => GPUCommandEncoder, writes?: any, cut?: ((label: string, most?: number) => number) | null,
    *   placed?: ((way: number[]) => number[] | null) | null}} how
    */
   function* drawing(values, view, targetFormat, width, height, { open, writes, cut = null, placed = null }) {
-    const bands = (label) => {
-      const many = cut?.(label) ?? 1;
+    const bands = (label, most) => {
+      const many = cut?.(label, most) ?? 1;
       const from = Array.from({ length: many + 1 }, (_, i) => Math.round((i * height) / many));
       return from.slice(1).map((to, i) => [from[i], to - from[i]]);
     };
@@ -298,6 +301,14 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       yield label;
       begin(false, false, held, true);
     }
+    /** a part of the picture: apart, in as many bands as keep the chip free for turning */
+    function* part(label, held, paint, most) {
+      for (const [from, rows] of cut ? bands(label, most) : [[0, height]]) {
+        if (cut) pass.setScissorRect(0, from, width, rows);
+        paint();
+        yield* piece(label, held);
+      }
+    }
     const land = () => {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindings);
@@ -313,14 +324,16 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       if (blades && bladesOn && !cut) blades.encode(pass, targetFormat);
       if (blades && bladesOn && cut)
         for (const [kind, { label, corners }] of blades.kinds.entries())
-          for (const [shape, many] of corners.entries()) {
-            blades.encode(pass, targetFormat, kind, shape);
-            yield* piece(`${label} of ${many} corners`, depth);
-          }
+          for (const [shape, many] of corners.entries())
+            yield* part(
+              `${label} of ${many} corners`,
+              depth,
+              () => blades.encode(pass, targetFormat, kind, shape),
+              PART_BANDS,
+            );
       for (const layer of standing) {
         if (!layer.solid) continue;
-        layer.solid(pass, targetFormat);
-        yield* piece(`${layer.name}, solid`, depth);
+        yield* part(`${layer.name}, solid`, depth, () => layer.solid(pass, targetFormat), PART_BANDS);
       }
       pass.end();
       last = depthFor('mask', width, height);
@@ -351,12 +364,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     }
     for (const layer of standing) {
       if (!layer.blended) continue;
-      const label = `${layer.name}, blended`;
-      for (const [from, rows] of layer.everywhere ? bands(label) : [[0, height]]) {
-        if (cut) pass.setScissorRect(0, from, width, rows);
-        layer.blended(pass, targetFormat);
-        yield* piece(label, last);
-      }
+      const paint = () => layer.blended(pass, targetFormat);
+      yield* part(`${layer.name}, blended`, last, paint, layer.everywhere ? undefined : PART_BANDS);
     }
     pass.end();
     solidDepth = null;
@@ -433,6 +442,10 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
         return drawing(values, to, format, width, height, { open, cut, placed: seen });
       },
       stale: () => lastWidth === 0 || !!reach?.wanted(),
+      // (the picture begun last was never finished)
+      forget() {
+        lastWidth = 0;
+      },
     });
     apart = made;
     return made;

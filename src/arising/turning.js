@@ -4,7 +4,7 @@
 // (draw.js, drawing). Where a turn outruns the finished picture, a coarse one of every direction shows
 // (meta/history/2026-12-28-android-baseline.md).
 import { allocator, compileWGSL } from './gpu.js';
-import { focal, lenses } from './lens.js';
+import { boundedTilt, focal, lenses, maxField, zoom } from './lens.js';
 
 // (the checker's own list of what a browser has lacks these two)
 const { GPUBufferUsage, GPUTextureUsage } = /** @type {any} */ (globalThis);
@@ -19,10 +19,16 @@ const MOST_BANDS = 32;
 const FIRST_BANDS = 16;
 /** screens' worth of pieces the chip is given ahead: with more, turning would wait for them */
 const AHEAD = 2;
+/** while one turns, only one, or the turn would come late */
+const AHEAD_TURNING = 1;
+/** while one turns, a picture this many times as wide and high as the screen is made, ahead of where one is going */
+const WIDE = 1.4;
+/** ms without a turn until the view is at rest */
+const RESTS = 150;
 /** every so many screens one only turns, to time that */
 const ALONE = 90;
 /** pixels across a half of every direction: 180° of it */
-const HALF = 1024;
+const HALF = 2048;
 const HALVES = [0, 180];
 /** what a piece of those is called after */
 const ROUND = ', all round';
@@ -129,13 +135,13 @@ function createCosts(device) {
     return cost;
   }
   const expected = (/** @type {string} */ label) => costOf(label).each ?? ROOM;
-  /** @param {string} label */
-  function cut(label) {
+  /** @param {string} label @param {number} [most] */
+  function cut(label, most = MOST_BANDS) {
     const cost = costOf(label);
-    if (cost.each === null) cost.bands = FIRST_BANDS;
+    if (cost.each === null) cost.bands = Math.min(FIRST_BANDS, most);
     else {
       const all = cost.each * cost.bands;
-      const wanted = Math.min(MOST_BANDS, Math.max(1, Math.ceil(all / ROOM)));
+      const wanted = Math.min(most, Math.max(1, Math.ceil(all / ROOM)));
       // (fewer only when it is clearly so, or they would change with every picture)
       if (wanted > cost.bands || wanted < 0.7 * cost.bands) Object.assign(cost, { bands: wanted, each: all / wanted });
     }
@@ -224,13 +230,50 @@ function createPace() {
   };
 }
 
+/** Where one is turning to. */
+function createWay() {
+  let before = /** @type {{at: number, view: any} | null} */ (null);
+  let turnedAt = -Infinity;
+  /** degrees a ms */
+  let speed = [0, 0];
+  const turning = (/** @type {number} */ now) => now - turnedAt < RESTS;
+  return {
+    turning,
+    /** @param {number} at @param {any} view what this screen shows @returns {boolean} whether a turn begins with it */
+    screen(at, view) {
+      const rested = !turning(at);
+      if (before && whereOf(view) !== whereOf(before.view)) {
+        const gap = Math.max(1, at - before.at);
+        const pan = ((((view.pan - before.view.pan + 180) % 360) + 360) % 360) - 180;
+        const now = [pan / gap, (view.tilt - before.view.tilt) / gap];
+        speed = turning(at) ? speed.map((had, i) => had + 0.4 * (now[i] - had)) : now;
+        turnedAt = at;
+      }
+      before = { at, view };
+      return rested && turning(at);
+    },
+    /** The picture to make next: the screen's own at rest; while one turns a wider one, as sharp, and as far ahead as leaves
+     * what shows now in it. @param {any} view @param {number} width @param {number} height @param {number} ms it will take */
+    wide(view, width, height, ms) {
+      const fov = zoom(view, 1 / WIDE);
+      if (!turning(performance.now()) || fov > maxField(view.lens, width, height)) return { view, width, height };
+      const most = [width, height].map((size) => ((WIDE - 1) * size) / 2 / focal(view, width, height) / rad);
+      const [pan, tilt] = speed.map((one, i) => Math.max(-most[i], Math.min(most[i], one * ms)));
+      const wide = [width, height].map((size) => Math.round(size * WIDE));
+      const ahead = { ...view, fov, pan: view.pan + pan, tilt: view.tilt + tilt };
+      ahead.tilt = boundedTilt(ahead, wide[0], wide[1]);
+      return { view: ahead, width: wide[0], height: wide[1] };
+    },
+  };
+}
+
 /**
  * @param {GPUDevice} device @param {GPUCanvasContext} context @param {GPUTextureFormat} format @param {any} stats
- * @param {{begin: (view: any, to: GPUTextureView, width: number, height: number, cut: (label: string) => number,
- *   open: () => GPUCommandEncoder) => Generator<string> | null, stale: () => boolean}} drawing what makes a picture: nothing, if it
+ * @param {{begin: (view: any, to: GPUTextureView, width: number, height: number, cut: (label: string, most?: number) => number,
+ *   open: () => GPUCommandEncoder) => Generator<string> | null, stale: () => boolean, forget: () => void}} drawing what makes a picture: nothing, if it
  *   would be as the last one was
  */
-export async function createApart(device, context, format, stats, { begin, stale }) {
+export async function createApart(device, context, format, stats, { begin, stale, forget }) {
   const gpu = allocator(device, stats);
   const module = await compileWGSL(device, 'Arising turning', TURN);
   const pipeline = await device.createRenderPipelineAsync({
@@ -259,6 +302,7 @@ export async function createApart(device, context, format, stats, { begin, stale
   let bound = /** @type {GPUBindGroup | null} */ (null);
   const { expected, cut, given, ahead, turning, dearest } = createCosts(device);
   const pace = createPace();
+  const way = createWay();
   let screens = 0;
   let last = { ms: 0, pieces: 0 };
   let steady = '';
@@ -287,7 +331,14 @@ export async function createApart(device, context, format, stats, { begin, stale
       /** @type {number} */ half,
     ) => {
       const into = room(w, h);
-      const steps = begin(of, into.createView(), w, h, (label) => cut(half < 0 ? label : `${label}${ROUND}`), open);
+      const steps = begin(
+        of,
+        into.createView(),
+        w,
+        h,
+        (label, most) => cut(half < 0 ? label : `${label}${ROUND}`, most),
+        open,
+      );
       if (steps)
         making = { texture: into, view: of, key: stateIn(of), steps, half, began: performance.now(), pieces: 0 };
       else spare.push(into);
@@ -297,7 +348,10 @@ export async function createApart(device, context, format, stats, { begin, stale
     const old = halves.findIndex((one) => one?.key !== state);
     if (had && old >= 0 && (halves[old] === null || steady === state) && !making)
       start({ ...view, lens: 'canvas', fov: 180, tilt: 0, pan: HALVES[old] }, HALF, HALF, old);
-    else start(view, width, height, -1);
+    else {
+      const wide = way.wide(view, width, height, last.ms);
+      start(wide.view, wide.width, wide.height, -1);
+    }
     steady = state;
   }
   let encoder = /** @type {GPUCommandEncoder | null} */ (null);
@@ -376,7 +430,12 @@ export async function createApart(device, context, format, stats, { begin, stale
       const shown = turn(view, width, height);
       const alone = shown && (turning() === null || ++screens % ALONE === 0);
       let pieces = /** @type {string[]} */ ([]);
-      if (!alone && ahead() < AHEAD) {
+      // (what was being made for the place one has just left is let go, for what one is turning to)
+      if (way.screen(at, view) && had && making && making.half < 0) {
+        drop();
+        forget();
+      }
+      if (!alone && ahead() < (way.turning(at) ? AHEAD_TURNING : AHEAD)) {
         if (!making) next(view, width, height);
         pieces = work();
       }

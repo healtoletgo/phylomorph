@@ -30,6 +30,30 @@ Arising's own benchmark times it too, before its other rows (`moved-test.js`), s
 
 ## Not there yet
 
-- Nothing is known of the A14 or the iPhone. The Mac's ratio needn't hold: this pass is all memory, and the drawn picture is much arithmetic.
+- Nothing is known of the iPhone.
 - The clouds, the water, the person, the breath of the stone and shadows stand still. One can't turn or zoom.
 - The kept pictures cost a whole drawing, and about 60 MB at the A14's size. The hour or the season changing means drawing them again.
+
+## What the Galaxy A14 says (build 13cfb935, 1080 × 2050, 78°)
+
+| | ms | screens a second |
+|---|---|---|
+| All drawn, as now | 496 | 2 |
+| Moved | 8.4, of which the map of the push 4.3 | 79 |
+| Moved, the nearest grass drawn | 15.8 | 53 |
+
+Keeping the three pictures took 1.2 s. While one turned the finished picture, single pieces of the next held the chip 23 to 89 ms (flowers 54, blades 46, rocks
+38, trees 23 to 89), and past its edge the filler was 5 times coarser: Shawn felt the one and saw the other. Now all that stands is cut into up to 8 bands, a turn has one screen's pieces
+ahead of it and not two, the picture made while turning is 1.4 times as wide and high and aimed ahead, and the filler is twice as sharp.
+
+## Next: patches (not built)
+
+The Eye never moves, so the world round it can be kept in patches of directions, as a map keeps tiles, at the screen's own sharpness: turning looks them up, and only
+those never seen are drawn, the ones ahead first.
+
+- At 60° on the A14 a patch of 1024² spans 33°: about 33 of them for all within 50° of level, 4 MB each for one picture and three times that with the wind's three.
+  Only the nearest can be held.
+- All patches must be of one moment, or grass and clouds break at their edges, as clouds still do at the filler's. So what moves has to move by itself on top: wind (done, above),
+  then clouds, water, people.
+- For the wind's three pictures alpha should be how much of what is behind comes through. Clouds and a selection's light can't be laid over exactly without it.
+- Zooming needs finer patches.
