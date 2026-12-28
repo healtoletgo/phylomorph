@@ -648,11 +648,16 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       together = on;
       target.redraw();
     },
-    /** Bench only: what turns and moves a finished picture, though this device may draw fast enough without. `end` lets its
+    /** Bench only: what turns and moves a finished picture, though this device may draw fast enough without: `tooSlow` says whether
+     * the page would draw so where a whole picture takes so many ms. `end` lets its
      * pictures go. */
     async turned() {
       const one = await makeApart();
-      return { ...one, end: () => (apart ? apart.drop() : one.empty()) };
+      return {
+        ...one,
+        tooSlow: (/** @type {number} */ ms) => !!apart || ms > SLOW.ms,
+        end: () => (apart ? apart.drop() : one.empty()),
+      };
     },
     /** whether the screen's picture is turned while the next is made, and what the pieces take */
     apart: () => (together ? null : apart),

@@ -46,7 +46,8 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
 1. **Wind on the turned picture** (built, 28 December): 0.26 ms a screen on the Mac, turned.
 2. **People and all else that moves by itself and costs little, live** over the kept world, at every screen (built, 28 December): 0.38 ms a screen on the Mac with the wind.
    Not while mist lies over them: then they come with the picture, as before.
-3. **One combined test in the benchmark:** turning over patches with depth, sway, one person, water and light. Pass: under 8 ms on the A14, and beside today's picture nobody finds it softer.
+3. **One combined test in the benchmark.** The part for what there is now is built (28 December): one long turn with the pictures made behind it, and each piece's cost; 10 s where it took 47.
+   Still to come, with the patches: turning over patches with depth, sway, one person, water and light. Pass: under 8 ms on the A14, and beside today's picture nobody finds it softer.
 4. **Patches,** with levels and depth.
 5. **What else moves by itself:** water and touches, clouds, a person's shade, mist.
 6. **Relighting,** and then patches are the only way.

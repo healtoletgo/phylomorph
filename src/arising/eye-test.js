@@ -275,13 +275,22 @@ export async function measure(runtime, canvas, view, run = {}) {
   const same = { ...view, lens: VIEWS[0].lens, ...VIEWS[0].patch(FRAMES / 2), hour: 10 };
   /** @type {string[]} */
   const moved = [];
-  await measureMoved(runtime, canvas, same, {
+  const kept = await measureMoved(runtime, canvas, same, {
     signal,
     say(line) {
       moved.push(line);
       message(`${VIEWS[0].name} · ${line}`);
     },
   });
+  if (kept) {
+    // (this device never waits for a whole picture: what one costs, and each switch in it, is no longer what is felt)
+    const took = seconds();
+    moved.push(`Whole pictures not timed: here the page turns what is kept. Took ${took.toFixed(1)} s`);
+    message(moved.at(-1));
+    progress(total, total);
+    const nothing = { results: [], costs: [], light: null, translation: null, probes: 0, ownerErrors: 0, rebuilds: 0 };
+    return { summary: moved.join('\n'), ...nothing, seconds: took, over: took > BUDGET_S, stopped: null };
+  }
   const buildsBefore = stats.pipelineBuilds;
   // every picture the rows need is built here, before the first timed row (the terrain and the device are shared)
   const built = performance.now();

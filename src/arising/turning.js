@@ -239,15 +239,16 @@ function createCosts(device) {
 function createPace() {
   /** ms between two screens, and what the page itself did in them, of the last few hundred @type {{gap: number, busy: number}[]} */
   const turns = [];
-  let before = { at: 0, where: '' };
+  let before = { at: 0, where: '', turned: false };
   return {
     /** @param {number} at when this screen was begun @param {string} where */
     screen(at, where) {
       // (the first of a turn has waited for the finger)
       const gap = at - before.at;
       const turned = where !== before.where;
-      before = { at, where };
-      if (!turned || gap > 1500) return;
+      const goesOn = turned && before.turned;
+      before = { at, where, turned };
+      if (!goesOn) return;
       turns.push({ gap, busy: performance.now() - at });
       if (turns.length > 400) turns.shift();
     },
@@ -563,6 +564,8 @@ export async function createApart(device, context, format, stats, swayed, { begi
       whereOf(view) !== whereOf(had.view) ||
       halves.some((one) => one?.key !== stateIn(view)),
     drop,
+    /** whether there is a picture of every direction, for what a turn uncovers */
+    round: () => halves.every(Boolean),
     /** The benchmark's: makes a view's picture at once. @param {any} view @param {number} width @param {number} height */
     make(view, width, height) {
       drop();
