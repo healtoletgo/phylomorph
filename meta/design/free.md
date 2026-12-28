@@ -49,6 +49,10 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
 3. **One combined test in the benchmark.** The part for what there is now is built (28 December): one long turn with the pictures made behind it, and each piece's cost; 10 s where it took 47.
    Still to come, with the patches: turning over patches with depth, sway, one person, water and light. Pass: under 8 ms on the A14, and beside today's picture nobody finds it softer.
 4. **Patches,** with levels and depth. Each is painted whole in one pass of its own size: on the A14 a piece of a layer costs about 5 ms however little is in it, since the whole picture is fetched and put back for it (28 December).
+   A patch can be a small ordinary view with a direction of its own: no shader changes, where a part off the middle of a view would change a dozen of them.
+   But every view repeats some work however small it is (the Mac, the A14's canvas, 28 December): the whole picture takes 30 ms, and a view of 256 pixels a side 16 to 19, so
+   that 45 of them take 809, and 15 of 512 take 302. Without the grass such a view takes 9.8, without the grass and all layers 3.1; the plants are about 2.
+   So the order is: **the grass listed once for all directions,** then what else is repeated, then the patches. They are worth it when 15 of 512 cost no more than twice the whole.
 5. **What else moves by itself:** water and touches, clouds, a person's shade, mist.
 6. **Relighting,** and then patches are the only way.
 7. **Compile more,** beside the rest. The programs are what the opening waits for: on the A14 the plants were laid after 15.9 s and their programs built after 17.3 (measured). First those the
