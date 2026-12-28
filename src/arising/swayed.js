@@ -8,6 +8,7 @@ import { allocator, compileWGSL } from './gpu.js';
 import { PLANT } from './plant-looks.ts';
 import { clearance } from './radial.js';
 import { HEIGHT_AT } from './shadow.js';
+import { EVERY as ANSWERED, WET } from './water-wgsl.js';
 
 const { GPUTextureUsage, GPUShaderStage } = /** @type {any} */ (globalThis);
 /** screen pixels to one of the map's, each way */
@@ -196,6 +197,7 @@ const FROM = /* wgsl */ `${WHOLE}
 }`;
 
 /** @typedef {{land: GPUTextureView, grass: GPUTextureView, leaves: GPUTextureView, push: GPUTextureView, depth: GPUTexture, all: GPUTexture[], textures: GPUTexture[],
+ *   wet: GPUTexture, answers: GPUTexture, clock: number, watered: boolean, look: (() => Promise<void>) | null, asked: object | null,
  *   pushed: GPUBindGroup | null, stands: (encoder: GPUCommandEncoder, group: GPUBindGroup, without: GPUTexture, grown: GPUTexture) => void,
  *   maps: Record<'grasses' | 'trees' | 'shares' | 'drawn' | 'first' | 'half' | 'whole', GPUTextureView>, smoothed: GPUBindGroup[], from: GPUBindGroup, shared: GPUBindGroup, table: GPUBuffer | null}} Kept */
 /**
@@ -308,12 +310,18 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
       // (how far all that is solid in it is, for what is drawn over it at every screen)
       const depth = gpu.texture({ label: 'Arising kept depth', size: [width, height], format: FORMAT, usage });
       all.push(depth);
+      // (what moves its water, water-kept.js)
+      const wet = gpu.texture({ label: 'Arising kept water', size: [width, height], format: WET, usage });
+      const answered = [Math.ceil(width / ANSWERED), Math.ceil(height / ANSWERED), 2];
+      const answers = gpu.texture({ label: "Arising kept water's answers", size: answered, format: WET, usage });
+      all.push(wet, answers);
       const [grasses, trees] = [made('rgba32float', size), made('rgba32float', size)];
       const nearest = made(FORMAT, size);
       const shared = made('rg8unorm', size);
       const [drawn, first, half, whole, push] = [0, 1, 2, 3, 4].map(() => made('rgba16float', size));
       return {
-        ...{ land, grass, leaves, textures, push, depth, all, pushed: null, table: null },
+        ...{ land, grass, leaves, textures, push, depth, wet, answers, all, pushed: null, table: null },
+        ...{ clock: 0, watered: false, look: null, asked: null },
         maps: { grasses, trees, shares: shared, drawn, first, half, whole },
         shared: bind(two, [grasses, trees]),
         smoothed: [first, half].map((one) => bind(two, [one, shared])),

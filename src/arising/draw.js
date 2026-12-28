@@ -5,7 +5,7 @@ import { createFloor, createMask, createReach, DEPTH, FORMAT } from './depth.js'
 import { allocator, compileWGSL, readTexture } from './gpu.js';
 import { ground } from './ground.js';
 import { createHits } from './hits.js';
-import { createLight } from './light.js';
+import { clockIn, createLight } from './light.js';
 import { message } from './messages.js';
 import { createParts, PARTS } from './parts.js';
 import { createPiece } from './piece.js';
@@ -289,6 +289,15 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     }
   }
 
+  /** What is left to do when a kept picture is put together: what moves its water at every screen, and what is asked of it. */
+  function* finished(those, { step, open, kept, width, height, bands, placed, all }) {
+    kept.clock = clockIn(light.context.pictureValues());
+    const depth = depthFor('picture', width, height);
+    const how = { step, open, kept, depth, width, bands: (label) => bands(label) };
+    for (const layer of those) if (layer.kept) yield* layer.kept.draw(how);
+    if (all && reach) reach.encode(open(), kept.depth.createView(), width, height, placed);
+  }
+
   /**
    * The picture, step by step. All at once (`encode`) the steps are one piece of work; apart (turning.js) they are given to the chip
    * a piece at a time, each holding as much as `how` says it has room for (piece.js), and what covers the whole picture is cut
@@ -491,7 +500,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
         to = room.land;
         return region();
       });
-      if (all && reach) reach.encode(open(), kept.depth.createView(), width, height, placed);
+      yield* finished(standing, { step, open, kept, width, height, bands, placed, all });
     } else yield* region();
     const ends = writes && { querySet: writes.querySet, endOfPassWriteIndex: writes.index + 3 }; // (the last pass's)
     if (aside) yield* step('the look', () => look?.over?.(open(), view, targetFormat, ends), 1);
@@ -564,10 +573,15 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
    * with; `moveOn` gives this moment's wind to what is kept; `placed` says where a view shows a way; `plants` is the table of
    * what stands with leaves. */
   async function makeApart({ prepare, moveOn, placed, plants }) {
-    const swayed = await createSwayed(light.context, format, plants);
+    const [swayed] = await Promise.all([
+      createSwayed(light.context, format, plants),
+      ...layers.map((layer) => layer.kept?.build()),
+    ]);
     // (a look is drawn over the whole picture, which then is one)
     const whole = () => drawn.some((layer) => layer.under && layer.wanted?.());
+    const water = () => drawn.find((layer) => layer.kept)?.kept;
     apart = await createApart(device, context, format, stats, swayed, {
+      water,
       begin(view, roomFor, width, height, how, open) {
         const values = prepare(view, width, height);
         if (same(values, width, height)) return null;
@@ -584,10 +598,11 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
         };
       },
       /** the wind of this moment, where `view` looks @param {any} view */
-      moves(view, width, height) {
+      moves(view, width, height, encoder) {
         const { light: lit, stirs: all, at, touches } = moveOn(view, width, height);
         lightNow.write(lit);
         stirsNow.set(all, at, touches);
+        if (encoder) water()?.move(encoder, clockIn(lit));
         return lightNow.group;
       },
       /** What is live, over a screen that shows `view` from what is kept. @param {any} view */
@@ -693,6 +708,12 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       apart?.drop();
       layers.push(layer);
       if (layersOn) drawn.push(layer);
+      // (pictures kept before its programs are built have none of its water to move: they are made again)
+      if (apart)
+        layer.kept
+          ?.build()
+          .then(() => apart?.drop())
+          .catch((error) => fail(error, 'Building what moves water in a kept picture, which stands still until then'));
       if (land) layer.setLand?.(land);
       shadow.renew();
       lastWidth = 0;

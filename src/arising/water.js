@@ -5,6 +5,7 @@ import { PICTURED_ROW } from './plants-wgsl.js';
 import { columns, rings, sea } from './radial.js';
 import { CREST } from './regions.js';
 import { estuary } from './shape.js';
+import { createKept, createScreen } from './water-kept.js';
 import { PLACED, SURFACE, swellAt, WAVES, WAVES_SIDE } from './water-wgsl.js';
 
 // The water, Landfall's (src/landfall/water.ts): one surface, the sea at its level and the river at its own, a pass over
@@ -44,6 +45,46 @@ function samplersOf(device) {
     maxAnisotropy: 8, // (without it far waves are only a little smoother)
   });
   return { smoothly, repeating };
+}
+
+/** A wave picture with the values that go with it: the picture's own, and the screen's, which moves a kept one by it.
+ * `values` is shared, and written whole each time; `eyeNow` gives the ground's height at the Eye. */
+function waveSetOf({ device, stats, water, makeWaves, makeSmaller, mips, wavePicture, buffer }, values, eyeNow) {
+  const all = water.waves.flat();
+  const phases = new Float32Array(4 * all.length);
+  const waves = wavePicture();
+  const waveBuffer = buffer('Arising wave phases', phases.byteLength, GPUBufferUsage.STORAGE);
+  const uniform = buffer('Arising water', values.byteLength, GPUBufferUsage.UNIFORM);
+  const level = (baseMipLevel) => waves.createView({ dimension: '2d-array', baseMipLevel, mipLevelCount: 1 });
+  const first = device.createBindGroup({
+    layout: makeWaves.getBindGroupLayout(0),
+    entries: entries({ buffer: waveBuffer }, level(0)),
+  });
+  const smaller = smallerOf(device, makeSmaller, level, mips);
+  /** the waves' picture and the values at time `t`, with the wind `air` */
+  function make(encoder, t, air) {
+    setPhases(phases, all, t);
+    device.queue.writeBuffer(waveBuffer, 0, phases);
+    stats.uploadedBytes += phases.byteLength;
+    const pass = encoder.beginComputePass({ label: 'Arising waves' });
+    for (const [i, own] of [first, ...smaller].entries()) {
+      pass.setPipeline(i === 0 ? makeWaves : makeSmaller);
+      pass.setBindGroup(0, own);
+      const groups = Math.ceil(WAVES_SIDE / 2 ** i / 8);
+      pass.dispatchWorkgroups(groups, groups, water.waves.length);
+    }
+    pass.end();
+    values.set(swellAt(t));
+    // (the ripples' clock wraps, to stay exact for hours)
+    values.set([...air, t % 4096], 4);
+    values.set([...matter(water.river), ...matter(water.sea)], 8);
+    const eye = /** @type {number} */ (eyeNow());
+    values.set([water.river.clear, water.sea.clear, sea - eye, eye], 16);
+    new Uint32Array(values.buffer)[20] = estuary.meadow.seed;
+    device.queue.writeBuffer(uniform, 0, values);
+    stats.uploadedBytes += values.byteLength;
+  }
+  return { waves, uniform, make, held: [waves, waveBuffer, uniform] };
 }
 
 /** The water a way (east, up, north) meets, and how far its surface is; null: none
@@ -158,25 +199,26 @@ export async function createWater(context, { things: { water, rocks }, river: { 
   const bed = picture('Arising water bed', size);
   const placed = picture('Arising placed waves', [...size, 2]);
   const mips = Math.log2(WAVES_SIDE) + 1;
-  const waves = picture('Arising waves', [WAVES_SIDE, WAVES_SIDE, water.waves.length], { mipLevelCount: mips });
+  const wavePicture = () =>
+    picture('Arising waves', [WAVES_SIDE, WAVES_SIDE, water.waves.length], { mipLevelCount: mips });
   const buffer = (label, bytes, usage) => gpu.buffer({ label, size: bytes, usage: usage | GPUBufferUsage.COPY_DST });
   const perTile = water.waves[0].length;
-  const all = water.waves.flat();
-  const phases = new Float32Array(4 * all.length);
-  const waveBuffer = buffer('Arising wave phases', phases.byteLength, GPUBufferUsage.STORAGE);
   const rockValues = Float32Array.from(rocks.flatMap((r) => [r.x, r.z, r.height, r.width]));
   const rockBuffer = buffer('Arising rocks in the water', rockValues.byteLength, GPUBufferUsage.STORAGE);
   device.queue.writeBuffer(rockBuffer, 0, rockValues);
   /** the land and its water's level @type {import('./ground.js').Ground|null} */
   let land = null;
   const values = new Float32Array(24);
-  const uniform = buffer('Arising water', values.byteLength, GPUBufferUsage.UNIFORM);
 
   const { smoothly, repeating } = samplersOf(device);
   const layouts = layoutsOf(device);
   const { placedLayout, surfaceLayout, hitsLayout } = layouts;
   const programs = await programsOf(context, layouts, perTile);
   const { makeWaves, makeSmaller, makeBed, makePlaced, pipelines } = programs;
+  const parts = { device, stats, water, makeWaves, makeSmaller, mips, wavePicture, buffer };
+  const waveSet = () => waveSetOf(parts, values, () => eye);
+  const drawnSet = waveSet();
+  const { uniform } = drawnSet;
 
   const [riverView, bedView] = [river.createView(), bed.createView()];
   // (a picture cannot be read while it is written: the bed is made with the waves in its place)
@@ -197,18 +239,12 @@ export async function createWater(context, { things: { water, rocks }, river: { 
     device.createBindGroup({
       layout: surfaceLayout,
       entries: entries(
-        ...[riverView, bedView, smoothly, array(placed), array(waves), repeating, { buffer: uniform }],
+        ...[riverView, bedView, smoothly, array(placed), array(drawnSet.waves), repeating, { buffer: uniform }],
         ...[array(mirror?.texture ?? noMirror), array(trees.texture), { buffer: trees.rows }],
       ),
     });
   let surfaceGroup = surfaceNow();
   let gone = false;
-  const level = (baseMipLevel) => waves.createView({ dimension: '2d-array', baseMipLevel, mipLevelCount: 1 });
-  const first = device.createBindGroup({
-    layout: makeWaves.getBindGroupLayout(0),
-    entries: entries({ buffer: waveBuffer }, level(0)),
-  });
-  const smaller = smallerOf(device, makeSmaller, level, mips);
   let hitsGroup, hitsView;
   /** the ground's height at the Eye, once the land has come */
   let eye = null;
@@ -229,20 +265,32 @@ export async function createWater(context, { things: { water, rocks }, river: { 
     }
     pass.end();
   }
-  /** the waves' picture now */
-  function wave(encoder, t) {
-    setPhases(phases, all, t);
-    device.queue.writeBuffer(waveBuffer, 0, phases);
-    stats.uploadedBytes += phases.byteLength;
-    const pass = encoder.beginComputePass({ label: 'Arising waves' });
-    for (const [i, own] of [first, ...smaller].entries()) {
-      pass.setPipeline(i === 0 ? makeWaves : makeSmaller);
-      pass.setBindGroup(0, own);
-      const groups = Math.ceil(WAVES_SIDE / 2 ** i / 8);
-      pass.dispatchWorkgroups(groups, groups, water.waves.length);
+  function hitsNow() {
+    const now = hits();
+    if (eye === null || !now) return null;
+    if (now !== hitsView) {
+      hitsView = now;
+      hitsGroup = device.createBindGroup({ layout: hitsLayout, entries: entries(now) });
     }
-    pass.end();
+    return hitsGroup;
   }
+  const passes = createKept(context, {
+    surfaceLayout,
+    hitsLayout,
+    groups: () => {
+      const found = hitsNow();
+      return found && { surface: surfaceGroup, hits: found };
+    },
+  });
+  const kept = createScreen(
+    context,
+    passes,
+    { riverView, smoothly, placed: array(placed), repeating, waveSet },
+    {
+      ready: () => eye !== null,
+      air: () => blowing(state()),
+    },
+  );
   return {
     name: 'water',
     leave(height) {
@@ -266,27 +314,16 @@ export async function createWater(context, { things: { water, rocks }, river: { 
       was = air;
       fresh = false;
       time = now;
-      wave(encoder, now);
-      values.set(swellAt(now));
-      // (the ripples' clock wraps, to stay exact for hours)
-      values.set([...air, now % 4096], 4);
-      values.set([...matter(water.river), ...matter(water.sea)], 8);
-      values.set([water.river.clear, water.sea.clear, sea - eye, eye], 16);
-      new Uint32Array(values.buffer)[20] = estuary.meadow.seed;
-      device.queue.writeBuffer(uniform, 0, values);
-      stats.uploadedBytes += values.byteLength;
+      drawnSet.make(encoder, now, air);
     },
+    kept,
     surface(pass, format) {
-      const now = hits();
-      if (eye === null || !now) return;
-      if (now !== hitsView) {
-        hitsView = now;
-        hitsGroup = device.createBindGroup({ layout: hitsLayout, entries: entries(now) });
-      }
+      const found = hitsNow();
+      if (!found) return;
       pass.setPipeline(pipelines.get(format));
       pass.setBindGroup(0, group);
       pass.setBindGroup(1, surfaceGroup);
-      pass.setBindGroup(2, hitsGroup);
+      pass.setBindGroup(2, found);
       pass.draw(3);
     },
     meets: (way, distance) => land && meeting(land, way, distance),
@@ -307,8 +344,9 @@ export async function createWater(context, { things: { water, rocks }, river: { 
     },
     destroy() {
       gone = true;
+      passes.free();
       mirror?.destroy();
-      for (const held of [noTree, river, bed, placed, waves, blank, noMirror, waveBuffer, rockBuffer, uniform])
+      for (const held of [noTree, river, bed, placed, blank, noMirror, rockBuffer, ...drawnSet.held, ...kept.held()])
         gpu.free(held);
     },
   };

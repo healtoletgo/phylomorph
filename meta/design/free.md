@@ -63,6 +63,9 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
      Grass given out by part is built on branch `window`: 24 ms against 26 on the Mac, but 6 more programs at the opening,
      so it waits for what the A14 says of the rest. If that does not pay either, the parts go.
 5. **What else moves by itself:** water and touches, clouds, a person's shade, mist.
+   **Water, built 28 December** (`water-kept.js`): a kept picture leaves the slope each pixel of its water was drawn with, and how its colour answers to a tilt; a screen finds the
+   slope now from the same wave pictures. After 1 s the sea by day is 8.8 of 255 from the real one, where still water is 22.1; the river only 9.6 against 11.1, for there it is the
+   mirrored land and the bed that change. Up to 0.17 ms a screen on the Mac, and next to nothing with no water. Still: foam, the light on the bed, touches, what is mirrored.
 6. **Relighting,** and then patches are the only way.
 7. **Compile more,** beside the rest. The programs are what the opening waits for: on the A14 the plants were laid after 15.9 s and their programs built after 17.3 (measured). First those the
    opening needs, then the others. Ready-made plants are no gain: hidden ones are left out already, and those that show are 55 MB.
