@@ -12,6 +12,24 @@ import { createStirs } from './stirs.js';
 import { createSwayed } from './swayed.js';
 import { createApart } from './turning.js';
 
+/** A picture's rows in so many bands: the first of each, and how many. @param {number} height @param {number} many */
+function rowsOf(height, many) {
+  const from = Array.from({ length: many + 1 }, (_, i) => Math.round((i * height) / many));
+  return from.slice(1).map((end, i) => [from[i], end - from[i]]);
+}
+
+/** The same pass, that says when it is told to draw. @param {any} pass @param {() => void} drew */
+function counted(pass, drew) {
+  for (const how of ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect']) {
+    const does = pass[how].bind(pass);
+    pass[how] = (/** @type {any[]} */ ...given) => {
+      drew();
+      does(...given);
+    };
+  }
+  return pass;
+}
+
 /** the most bands that what stands in the picture is cut into: its corners are worked out again for each */
 const PART_BANDS = 8;
 
@@ -235,11 +253,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     height,
     { open, writes, cut = null, placed = null, kept = null, all = true },
   ) {
-    const bands = (label, most) => {
-      const many = cut?.(label, most) ?? 1;
-      const from = Array.from({ length: many + 1 }, (_, i) => Math.round((i * height) / many));
-      return from.slice(1).map((end, i) => [from[i], end - from[i]]);
-    };
+    const bands = (label, most) => rowsOf(height, cut?.(label, most) ?? 1);
     // four timestamps a frame: the hits pass's begin and end, the picture's begin and end (`writes.index` is the first)
     shadow?.encode(open(), layers);
     yield 'shadows';
@@ -285,6 +299,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     let to = kept ? kept.land : (aside ?? view);
     // (what is blended may read how far what is solid is: then it has a pass of its own, with the depth kept)
     const reads = (all && !!reach?.wanted()) || standing.some((layer) => layer.reads?.());
+    /** how often anything was drawn, apart */
+    let draws = 0;
     /** `on`: a pass that goes on with the last one's picture and depth */
     const begin = (opens, closes, held, on = false) => {
       pass = open().beginRenderPass({
@@ -309,6 +325,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
               }
             : undefined,
       });
+      if (cut) pass = counted(pass, () => draws++);
     };
     /** apart, a piece ends here and the next goes on with the same depth */
     function* piece(label, held) {
@@ -317,13 +334,18 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       yield label;
       begin(false, false, held, true);
     }
-    /** a part of the picture: apart, in as many bands as keep the chip free for turning */
+    /** a part of the picture: apart, in as many bands as keep the chip free for turning. One that draws nothing now is no piece:
+     * a phone would fetch the whole picture and put it back for it */
     function* part(label, held, paint, most) {
-      for (const [from, rows] of cut ? bands(label, most) : [[0, height]]) {
-        if (cut) pass.setScissorRect(0, from, width, rows);
+      if (!cut) return paint();
+      for (const [from, rows] of bands(label, most)) {
+        pass.setScissorRect(0, from, width, rows);
+        const before = draws;
         paint();
+        if (draws === before) break;
         yield* piece(label, held);
       }
+      pass.setScissorRect(0, 0, width, height);
     }
     const land = () => {
       pass.setPipeline(pipeline);
@@ -410,12 +432,9 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     }
     for (const layer of standing) {
       if (!layer.blended) continue;
-      if (kept && layer.lights) {
-        onAll(last, () => layer.blended(pass, targetFormat));
-        continue;
-      }
       const paint = () => layer.blended(pass, targetFormat);
-      yield* part(`${layer.name}, blended`, last, paint, layer.everywhere ? undefined : PART_BANDS);
+      if (kept && layer.lights) onAll(last, paint);
+      else yield* part(`${layer.name}, blended`, last, paint, layer.everywhere ? undefined : PART_BANDS);
     }
     pass.end();
     solidDepth = null;

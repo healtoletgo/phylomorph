@@ -6,7 +6,7 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Its steps 1 and 2 are live, untried there: the wind on the turned picture, and people, menus and the breathing circle drawn over it at every screen (`live` in `light.js`; `swayed.js`, `turning.js`). **Next:** steps 3 and 4, patches. Known: a live person would show through soft leaves nearer than they are (none in this scene); their shade follows once a picture. A cut found: every layer that draws nothing still makes a pass of its own when drawn in pieces (`draw.js`, `part`). He wants **just the benchmark**, no other steps.
+**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Its steps 1 and 2 are live, untried there: the wind on the turned picture, and people, menus and the breathing circle drawn over it at every screen (`live` in `light.js`; `swayed.js`, `turning.js`). **Next:** steps 3 and 4, patches. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
@@ -58,8 +58,8 @@ None.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
 - A change to what all programs share (`light.wgsl`, group 0) makes Safari build every one anew.
 - If a `gpuEvent` report newer than 2026-12-24-084343 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung again.
-  Stop and tell Shawn.
-- The meadow's `damping` and `lean` in the estuary are Shawn's dreamed patches. Arising doesn't draw them yet.
+  Tell Shawn.
+- The meadow's `damping` and `lean` in the estuary are dreamed patches; not drawn yet.
 
 ## Lessons to file
 
