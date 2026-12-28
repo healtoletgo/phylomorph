@@ -6,7 +6,7 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Its steps 1 and 2 are live, untried there: the wind on the turned picture, and people, menus and the breathing circle drawn over it at every screen (`live` in `light.js`; `swayed.js`, `turning.js`). The benchmark now times a real turn, in about 10 s on a slow phone. **Next:** patches (step 4); water waits for that report, which also names the slowest programs. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
+**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Its steps 1 and 2 are live, untried there: the wind on the turned picture, and people, menus and the breathing circle drawn over it at every screen (`live` in `light.js`; `swayed.js`, `turning.js`). The benchmark now times a real turn, in about 10 s on a slow phone. **Next:** patches (step 4); water waits for that report, which also names the slowest programs. The leaves' program is the dearest to build (twice the others, cold). Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
@@ -33,8 +33,7 @@ The person: stop there unless asked. **Paused:** new features, the standing loop
 - Stirs and a touch's rings on his iPhone.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.
-- Three questions at the end of `/forms/`; words marked “To choose” at the end of `/vision/`. Whether the hour and weather one
-  leaves are there on return.
+- Three questions at the end of `/forms/`; words marked “To choose” at the end of `/vision/`.
 
 ## Not checked
 

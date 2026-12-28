@@ -252,61 +252,74 @@ struct Stalk {
 
 `;
 
-/** The names as a picture, in sizes each half the last. */
-function writeNames(device, gpu, names) {
+/** ms of writing after which the page has its turn */
+const TURN = 6;
+/** The names as a picture, in sizes each half the last. Written a row at a time, and the page has its turn between: all 64 of
+ * a tree's at once held it for 0.2 s on a Mac. */
+async function writeNames(device, gpu, names) {
   const [wide, high] = /** @type {[number, number]} */ (ROW);
-  const size = [wide * COLUMNS, high * Math.max(1, Math.ceil(names.length / COLUMNS))];
+  const rows = Math.max(1, Math.ceil(names.length / COLUMNS));
   const texture = gpu.texture({
     label: 'Arising leaf names',
-    size,
+    size: [wide * COLUMNS, high * rows],
     format: 'rgba8unorm',
     mipLevelCount: SIZES,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
   });
+  let since = performance.now();
   for (let level = 0; level < SIZES; level++) {
     const scale = 1 / 2 ** level;
-    const canvas = new OffscreenCanvas(size[0] * scale, size[1] * scale);
+    const canvas = new OffscreenCanvas(wide * COLUMNS * scale, high * scale);
     const draw = canvas.getContext('2d');
     if (!draw) throw new Error('The leaves: the browser gives no 2D canvas to write their names on.');
     draw.scale(scale, scale);
-    draw.fillStyle = '#000';
-    draw.fillRect(0, 0, size[0], size[1]);
     draw.textAlign = 'center';
     draw.textBaseline = 'middle';
     draw.lineJoin = 'round';
-    for (const [row, name] of names.entries()) {
-      let px = 96;
-      const set = () => {
-        draw.font = `600 ${px}px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif`;
-      };
-      set();
-      px = Math.min(px, (px * (wide - 36)) / draw.measureText(name).width);
-      set();
-      const at = /** @type {const} */ ([((row % COLUMNS) + 0.5) * wide, (Math.floor(row / COLUMNS) + 0.52) * high]);
-      // Each of the three is added to the others. The soft ones are the shadows of black strokes, which add nothing
-      // themselves (Safari has no blur filter; a shadow's blur does not follow the scale).
-      draw.globalCompositeOperation = 'lighter';
-      draw.strokeStyle = '#000';
-      for (const [colour, line, blur] of /** @type {const} */ ([
-        ['#00f', 22, 26],
-        ['#0f0', 16, 6],
-      ])) {
-        draw.shadowColor = colour;
-        draw.shadowBlur = blur * scale;
-        draw.lineWidth = line;
-        draw.strokeText(name, ...at);
+    for (let row = 0; row < rows; row++) {
+      if (performance.now() - since > TURN) {
+        await new Promise((done) => setTimeout(done, 0));
+        since = performance.now();
       }
-      draw.shadowColor = 'transparent';
-      draw.fillStyle = '#f00';
-      draw.fillText(name, ...at);
-      draw.globalCompositeOperation = 'source-over';
+      draw.fillStyle = '#000';
+      draw.fillRect(0, 0, wide * COLUMNS, high);
+      for (const [column, name] of names.slice(row * COLUMNS, (row + 1) * COLUMNS).entries())
+        writeName(draw, name, [(column + 0.5) * wide, 0.52 * high], scale);
+      const origin = [0, row * canvas.height];
+      device.queue.copyExternalImageToTexture({ source: canvas }, { texture, mipLevel: level, origin }, [
+        ...[canvas.width, canvas.height],
+      ]);
     }
-    device.queue.copyExternalImageToTexture({ source: canvas }, { texture, mipLevel: level }, [
-      canvas.width,
-      canvas.height,
-    ]);
   }
   return texture;
+}
+/** One name, about a place. @param {OffscreenCanvasRenderingContext2D} draw @param {string} name @param {[number, number]} at
+ * @param {number} scale of the size it is written in */
+function writeName(draw, name, at, scale) {
+  let px = 96;
+  const set = () => {
+    draw.font = `600 ${px}px "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif`;
+  };
+  set();
+  px = Math.min(px, (px * (ROW[0] - 36)) / draw.measureText(name).width);
+  set();
+  // Each of the three is added to the others. The soft ones are the shadows of black strokes, which add nothing
+  // themselves (Safari has no blur filter; a shadow's blur does not follow the scale).
+  draw.globalCompositeOperation = 'lighter';
+  draw.strokeStyle = '#000';
+  for (const [colour, line, blur] of /** @type {const} */ ([
+    ['#00f', 22, 26],
+    ['#0f0', 16, 6],
+  ])) {
+    draw.shadowColor = colour;
+    draw.shadowBlur = blur * scale;
+    draw.lineWidth = line;
+    draw.strokeText(name, ...at);
+  }
+  draw.shadowColor = 'transparent';
+  draw.fillStyle = '#f00';
+  draw.fillText(name, ...at);
+  draw.globalCompositeOperation = 'source-over';
 }
 
 /** A grid of two triangles a square, `across` + 1 corners a row. */
@@ -458,7 +471,7 @@ async function createLeaves(context, scene, { x, z, touched, growth, stands }) {
   const buffers = values.map((v) =>
     gpu.buffer({ label: 'Arising menu', size: v.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
   );
-  const names = writeNames(device, gpu, growth.texts);
+  const names = await writeNames(device, gpu, growth.texts);
   const [view, smoothly] = [
     names.createView(),
     device.createSampler({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4 }),
