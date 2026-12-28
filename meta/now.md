@@ -6,13 +6,13 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Its steps 1 and 2 are live, untried there: the wind on the turned picture, and people, menus and the breathing circle drawn over it at every screen (`live` in `light.js`; `swayed.js`, `turning.js`). The benchmark now times a real turn, in about 10 s on a slow phone. **Next:** patches (step 4); water waits for that report, which also names the slowest programs. The leaves' program is the dearest to build (twice the others, cold). Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
+**A14, build 13cfb935:** all drawn 496 ms, kept and moved by the wind 8.4. **Shawn (away): carry out [the plan](design/free.md), in charge, publish often.** Live, untried there: the wind on the turned picture; people, menus and the breathing circle over it at every screen (`live`, `light.js`); a benchmark of about 10 s with a real turn and the slowest programs. **Next, by that report:** patches (step 4), water, the opening's programs (the leaves' is the dearest). Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
 `seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), which lists the known faults). The practices: [`leaves-made-of-less.md`](design/leaves-made-of-less.md). **For Shawn to judge:** the drop now comes in the first breath and closes after the last. **For Shawn:** a selection now takes the light and leaves the breath going; it used to end an attending. **Next:** [`names-left.md`](design/names-left.md), reviewed by Orin, not built: `flowers` goes, `circle` is a strand. It waits for Shawn’s word.
 
-The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: a body of one's own.
+The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower since `bf1fedfe`, and a body of one's own.
 
 ## The plan, unless he chooses otherwise
 
@@ -33,7 +33,7 @@ The person: stop there unless asked. **Paused:** new features, the standing loop
 - Stirs and a touch's rings on his iPhone.
 - `whitewater` is foam here, and rapids in river speech: call it `foam`?
 - What replaces “under 12,000 lines”.
-- Three questions at the end of `/forms/`; words marked “To choose” at the end of `/vision/`.
+- Three questions at the end of `/forms/`; words marked “To choose” at the end of `/vision/`. Whether the hour and weather one leaves are there on return.
 
 ## Not checked
 
