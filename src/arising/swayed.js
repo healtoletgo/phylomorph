@@ -197,7 +197,7 @@ const FROM = /* wgsl */ `${WHOLE}
 }`;
 
 /** @typedef {{land: GPUTextureView, grass: GPUTextureView, leaves: GPUTextureView, push: GPUTextureView, depth: GPUTexture, all: GPUTexture[], textures: GPUTexture[],
- *   wet: GPUTexture, answers: GPUTexture, clock: number,
+ *   wet: GPUTexture, answers: GPUTexture, clock: number, watered: boolean, look: (() => Promise<void>) | null, asked: object | null,
  *   pushed: GPUBindGroup | null, stands: (encoder: GPUCommandEncoder, group: GPUBindGroup, without: GPUTexture, grown: GPUTexture) => void,
  *   maps: Record<'grasses' | 'trees' | 'shares' | 'drawn' | 'first' | 'half' | 'whole', GPUTextureView>, smoothed: GPUBindGroup[], from: GPUBindGroup, shared: GPUBindGroup, table: GPUBuffer | null}} Kept */
 /**
@@ -320,7 +320,8 @@ export async function createSwayed({ device, code, layout, shade, stats }, forma
       const shared = made('rg8unorm', size);
       const [drawn, first, half, whole, push] = [0, 1, 2, 3, 4].map(() => made('rgba16float', size));
       return {
-        ...{ land, grass, leaves, textures, push, depth, wet, answers, clock: 0, all, pushed: null, table: null },
+        ...{ land, grass, leaves, textures, push, depth, wet, answers, all, pushed: null, table: null },
+        ...{ clock: 0, watered: false, look: null, asked: null },
         maps: { grasses, trees, shares: shared, drawn, first, half, whole },
         shared: bind(two, [grasses, trees]),
         smoothed: [first, half].map((one) => bind(two, [one, shared])),

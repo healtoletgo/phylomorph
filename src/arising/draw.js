@@ -602,7 +602,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
         const { light: lit, stirs: all, at, touches } = moveOn(view, width, height);
         lightNow.write(lit);
         stirsNow.set(all, at, touches);
-        water()?.move(encoder, clockIn(lit));
+        if (encoder) water()?.move(encoder, clockIn(lit));
         return lightNow.group;
       },
       /** What is live, over a screen that shows `view` from what is kept. @param {any} view */

@@ -344,6 +344,7 @@ export async function createWater(context, { things: { water, rocks }, river: { 
     },
     destroy() {
       gone = true;
+      passes.free();
       mirror?.destroy();
       for (const held of [noTree, river, bed, placed, blank, noMirror, rockBuffer, ...drawnSet.held, ...kept.held()])
         gpu.free(held);

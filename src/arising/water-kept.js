@@ -8,7 +8,10 @@ import { allocator, compileWGSL } from './gpu.js';
 import { CREST } from './regions.js';
 import { EVERY, KEPT, SURFACE, WET } from './water-wgsl.js';
 
-const { GPUBufferUsage, GPUTextureUsage, GPUShaderStage } = /** @type {any} */ (globalThis);
+const { GPUBufferUsage, GPUTextureUsage, GPUShaderStage, GPUMapMode } = /** @type {any} */ (globalThis);
+
+/** the most bands a picture is cut into (turning.js) */
+export const MOST_BANDS = 32;
 
 /** What the screen reads of the water, at the numbers SLOPES has them. @param {GPUDevice} device */
 export function movingLayout(device) {
@@ -65,6 +68,32 @@ export function createKept(context, { surfaceLayout, hitsLayout, groups }) {
   const { device, code, layout, depth, stats } = context;
   let pipelines = /** @type {GPURenderPipeline[] | null} */ (null);
   let building = /** @type {Promise<void> | null} */ (null);
+  const { QUERY_RESOLVE, COPY_SRC, COPY_DST, MAP_READ } = GPUBufferUsage;
+  /** how many samples of each band are water */
+  const queries = device.createQuerySet({ label: 'Arising water, kept', type: 'occlusion', count: MOST_BANDS });
+  /** Asks whether a picture just given to the chip has any water: one with none costs its screens nothing for it. Until the
+   * answer is there it is taken to have some. @param {import('./swayed.js').Kept} kept @param {number} count its bands */
+  async function look(kept, count) {
+    const asked = {};
+    kept.asked = asked;
+    const size = 8 * count;
+    const found = device.createBuffer({ label: 'Arising water seen', size, usage: QUERY_RESOLVE | COPY_SRC });
+    const back = device.createBuffer({ label: 'Arising water seen', size, usage: COPY_DST | MAP_READ });
+    try {
+      const encoder = device.createCommandEncoder({ label: 'Arising water seen' });
+      encoder.resolveQuerySet(queries, 0, count, found, 0);
+      encoder.copyBufferToBuffer(found, 0, back, 0, size);
+      device.queue.submit([encoder.finish()]);
+      stats.readbacks++;
+      await back.mapAsync(GPUMapMode.READ);
+      const any = new Uint32Array(back.getMappedRange()).some((n) => n > 0);
+      // (its textures may hold another picture by now)
+      if (kept.asked === asked) kept.watered = any;
+    } finally {
+      found.destroy();
+      back.destroy();
+    }
+  }
   async function build() {
     const module = await compileWGSL(device, 'Arising water, kept', code + CREST + SURFACE() + KEPT());
     const of = device.createPipelineLayout({ bindGroupLayouts: [layout, surfaceLayout, hitsLayout] });
@@ -84,6 +113,7 @@ export function createKept(context, { surfaceLayout, hitsLayout, groups }) {
   }
   return {
     build: () => (building ??= build()),
+    free: () => queries.destroy(),
     /**
      * @param {{step: import('./piece.js').Step, open: () => GPUCommandEncoder, kept: import('./swayed.js').Kept,
      *   depth: GPUTexture, bands: (label: string, most?: number) => number[][], width: number}} how `depth`: of the floor and
@@ -91,6 +121,9 @@ export function createKept(context, { surfaceLayout, hitsLayout, groups }) {
      */
     *draw({ step, open, kept, depth: solid, bands, width }) {
       const read = pipelines && groups();
+      kept.watered = !!read;
+      kept.look = null;
+      kept.asked = null;
       const two = [0, 1].map((baseArrayLayer) =>
         kept.answers.createView({ dimension: '2d', baseArrayLayer, arrayLayerCount: 1 }),
       );
@@ -104,7 +137,7 @@ export function createKept(context, { surfaceLayout, hitsLayout, groups }) {
           const paint = () => {
             const pass = open().beginRenderPass({
               colorAttachments: to.map((view) => ({ view, loadOp: i ? 'load' : 'clear', storeOp: 'store' })),
-              ...(deep && { depthStencilAttachment: { view: deep, depthReadOnly: true } }),
+              ...(deep && { depthStencilAttachment: { view: deep, depthReadOnly: true }, occlusionQuerySet: queries }),
             });
             // (cleared though nothing is drawn: a room used again has another picture's water in it)
             if (read) {
@@ -115,12 +148,15 @@ export function createKept(context, { surfaceLayout, hitsLayout, groups }) {
               pass.setBindGroup(0, context.group);
               pass.setBindGroup(1, read.surface);
               pass.setBindGroup(2, read.hits);
+              if (deep) pass.beginOcclusionQuery(i);
               pass.draw(3);
+              if (deep) pass.endOcclusionQuery();
             }
             pass.end();
           };
           yield* step(label, paint, 1);
         }
+        if (deep && read) kept.look = () => look(kept, parts.length);
       }
     },
   };

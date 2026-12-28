@@ -6,9 +6,10 @@
 import { FORMAT } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { boundedTilt, focal, lenses, maxField, zoom } from './lens.js';
+import { message } from './messages.js';
 import { NOISE } from './noise.js';
 import { EVERY } from './swayed.js';
-import { movingLayout, noWater } from './water-kept.js';
+import { MOST_BANDS, movingLayout, noWater } from './water-kept.js';
 import { EVERY as ANSWERED, SLOPE_AT, SLOPES } from './water-wgsl.js';
 
 // (the checker's own list of what a browser has lacks these two)
@@ -22,8 +23,6 @@ const LIGHTEST = 0.5;
 const SLIGHT = 0.1;
 /** how fast what a pass takes by itself is let rise again, after the least that was seen */
 const RISES = 0.02;
-/** the most bands one full picture is cut into */
-const MOST_BANDS = 32;
 /** and into how many while nobody knows what it takes */
 const FIRST_BANDS = 16;
 /** screens' worth of pieces the chip is given ahead: with more, turning would wait for them */
@@ -107,23 +106,40 @@ fn placeOf(look: Look, way: vec3f) -> vec3f {
 /** the colour there as the water under it now lies: the same wave pictures at the clock of now */
 fn movedWater(at: vec2f, colour: vec3f) -> vec3f {
   let size = both.had.frame.xy;
-  let q = min(vec2i(at * size), vec2i(size) - 1);
-  let drawn = textureLoad(wet, q, 0);
-  if drawn.z <= 0.0 { return colour; }
-  let ray = north(normalize(wayOf(both.had, vec2f(q) + 0.5)));
-  let tilt = slopeAt(ray, drawn.z, drawn.w, 1.0 / both.had.frame.z) - drawn.xy;
+  // the slope it was drawn with, read as the colour is, smoothly between pixels: from the nearest alone it jumped wherever a
+  // turned picture passes from one pixel to the next, and lines ran over the sea
+  // (the wind's share is over 0 on all water)
+  if textureSampleLevel(wet, softly, at, 0.0).w <= 0.0 { return colour; }
+  let p = at * size - 0.5;
+  let first = floor(p);
+  let f = p - first;
+  var drawn = vec4f(0.0);   // the slope; the surface's height under the Eye; the wind's share
+  var all = 0.0;
+  for (var k = 0; k < 4; k++) {
+    let q = clamp(vec2i(first) + vec2i(k & 1, k >> 1u), vec2i(0), vec2i(size) - 1);
+    let one = textureLoad(wet, q, 0);
+    let share = select(1.0 - f.x, f.x, (k & 1) == 1) * select(1.0 - f.y, f.y, k > 1);
+    if one.z <= 0.0 || share <= 0.0 { continue; }
+    let level = one.z * normalize(wayOf(both.had, vec2f(q) + 0.5)).y;
+    drawn += share * vec4f(one.xy, level, one.w);
+    all += share;
+  }
+  if all <= 0.0 { return colour; }
+  drawn /= all;
+  let ray = north(normalize(wayOf(both.had, at * size)));
+  let far = drawn.z / min(ray.y, -1e-4);
+  let tilt = slopeAt(ray, far, drawn.w, 1.0 / both.had.frame.z) - drawn.xy;
   let uv = at * size / (${ANSWERED}.0 * vec2f(textureDimensions(answers)));
   let a = textureSampleLevel(answers, softly, uv, 0, 0.0);
   let b = textureSampleLevel(answers, softly, uv, 1, 0.0);
   // (alpha: how much of what was read is water)
   if a.a <= 0.0 { return colour; }
-  return clamp(colour + (a.rgb * tilt.x + b.rgb * tilt.y) / a.a, vec3f(0.0), vec3f(1.0));
+  return clamp(colour + all * (a.rgb * tilt.x + b.rgb * tilt.y) / a.a, vec3f(0.0), vec3f(1.0));
 }
 /** what the finished picture shows at a place in it, 0 to 1, each of its three from where the wind has pushed it from */
 fn shownAt(at: vec2f) -> vec4f {
   var land = textureSampleLevel(had, softly, at, 0.0);
   if both.how.z == 0.0 { return land; }
-  if both.how.w == 1.0 { land = vec4f(movedWater(at, land.rgb), land.a); }
   let size = both.had.frame.xy;
   // where what is here now was (swayed.js, FROM)
   let to_map = size / (${EVERY}.0 * vec2f(textureDimensions(push)));
@@ -133,6 +149,7 @@ fn shownAt(at: vec2f) -> vec4f {
   // (alpha: how much of what is behind comes through, depth.js LAID)
   let blades = textureSampleLevel(grass, softly, g, 0.0);
   let over = textureSampleLevel(leaves, softly, t, 0.0);
+  if both.how.w == 1.0 && blades.a * over.a > 0.0 { land = vec4f(movedWater(at, land.rgb), land.a); }
   return vec4f((land.rgb * blades.a + blades.rgb) * over.a + over.rgb, 1.0);
 }
 fn beyond(way: vec3f) -> vec4f {
@@ -414,7 +431,6 @@ async function createTurned(device, gpu, format, stats, over, waterNow) {
   const module = await compileWGSL(device, 'Arising turning', TURN());
   const { FRAGMENT } = GPUShaderStage;
   const seen = { visibility: FRAGMENT, texture: {} };
-  const unfiltered = { visibility: FRAGMENT, texture: { sampleType: /** @type {const} */ ('unfilterable-float') } };
   const own = device.createBindGroupLayout({
     label: 'Arising turning',
     entries: [
@@ -423,7 +439,7 @@ async function createTurned(device, gpu, format, stats, over, waterNow) {
       { visibility: FRAGMENT, sampler: {} },
       ...[seen, seen, seen],
       { visibility: FRAGMENT, texture: { sampleType: /** @type {const} */ ('depth') } },
-      unfiltered,
+      seen,
       { visibility: FRAGMENT, texture: { viewDimension: /** @type {const} */ ('2d-array') } },
     ].map((entry, binding) => ({ binding, ...entry })),
   });
@@ -470,7 +486,7 @@ async function createTurned(device, gpu, format, stats, over, waterNow) {
       // (with no time passed since it was drawn, the picture is left as it is, to the bit)
       const water = waterNow();
       const at = water?.time() ?? null;
-      const moved = !!kept && at !== null && at !== kept.clock;
+      const moved = !!kept?.watered && at !== null && at !== kept.clock;
       values.set([Number(same), Number(all), Number(!!kept), Number(moved)], 40);
       device.queue.writeBuffer(uniform, 0, values);
       bound ??= boundTo(of, halves);
@@ -508,7 +524,7 @@ async function createTurned(device, gpu, format, stats, over, waterNow) {
  * @param {Awaited<ReturnType<typeof import('./swayed.js').createSwayed>>} swayed
  * @param {{begin: (view: any, roomFor: (three: boolean) => Room, width: number, height: number, how: import('./piece.js').Cutting,
  *   open: () => GPUCommandEncoder) => {steps: Generator<import('./piece.js').Piece>, of: Room} | null, stale: () => boolean, forget: () => void,
- *   moves: (view: any, width: number, height: number, encoder: GPUCommandEncoder) => GPUBindGroup,
+ *   moves: (view: any, width: number, height: number, encoder: GPUCommandEncoder | null) => GPUBindGroup,
  *   over: Over, water: () => import('./light.js').Layer['kept']}} drawing what makes a picture: nothing, if it
  *   would be as the last one was
  */
@@ -592,6 +608,17 @@ export async function createApart(device, context, format, stats, swayed, drawin
       last = { ms: performance.now() - began, pieces };
       stats.picturesApart = (stats.picturesApart ?? 0) + 1;
     } else halves[half] = { of: made, view, key };
+    const kept = inThree(made);
+    const look = kept?.look;
+    if (kept && look) {
+      kept.look = null;
+      look().catch((error) =>
+        message(`Asking whether a kept picture has water failed, so it is taken to have some: ${error}`, {
+          wrong: true,
+          more: error?.stack,
+        }),
+      );
+    }
     screen.renew();
   }
   /** As many pieces as there is room for. @returns {{labels: string[], passes: number}} all that they hold */
@@ -624,7 +651,7 @@ export async function createApart(device, context, format, stats, swayed, drawin
     if (kept && wind) {
       const { pan, tilt, fov, lens } = had.view;
       const { width: wide, height: high } = sizeOf(had.of);
-      swayed.push(open(), kept, moves({ ...view, pan, tilt, fov, lens }, wide, high, open()));
+      swayed.push(open(), kept, moves({ ...view, pan, tilt, fov, lens }, wide, high, kept.watered ? open() : null));
     }
     screen.draw(open(), { had, halves, view, width, height, to: to() });
     return submit();
