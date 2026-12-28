@@ -6,7 +6,7 @@
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 6fb1893b:** a kept screen 15.6 ms (what is live 5.5 of it), a turn 71 screens/s, a picture in pieces 3.8 s: cut too fine, mended, not yet measured there. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`, 60 ms) until water moves by itself. A first load freezes up to 1.7 s; the report now says in which call. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** **Next:** a kept screen under 8 ms there (the benchmark now splits it), water, patches; the four bark programs, 2 to 5 s each there, could be made at compile. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**, no other steps.
+**A14, build 6fb1893b:** a kept screen 15.6 ms (what is live 5.5 of it), a turn 71 screens/s, a picture in pieces 3.8 s: cut too fine, mended, not yet measured there. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`, 60 ms) until water moves by itself. A first load freezes up to 1.7 s; the report now says in which call. **Shawn: carry out [the plan](design/free.md), in charge, publish often.** **Next:** a kept screen under 8 ms there (the benchmark now splits it), water, patches; the four bark programs, 2 to 5 s each there, could be made at compile. Known: a live person shows through nearer soft leaves (none here); their shade follows once a picture. He wants **just the benchmark**.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
@@ -40,7 +40,7 @@ The sliders with a real trackpad or finger; the view slider at a phone's width, 
 
 ## Settled
 
-TypeScript is decided; the working Rust stays. What stands or appears is a **form**,
+What stands or appears is a **form**,
 never a “thing”, in words to Shawn.
 
 ## Messages
