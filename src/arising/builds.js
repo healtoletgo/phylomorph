@@ -52,6 +52,12 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
     ...{ most, late: 0, longest: 0, during: '' },
     /** when the page stood still while programs were built, and which calls kept it waiting */
     freezes: () => `The page stood still, in ms: ${longest(freezes)}. Calls that kept it waiting: ${longest(calls)}`,
+    /** Once nothing waits for its turn and there is room for more: what is not needed yet is begun then. @returns {Promise<void>} */
+    spare: () =>
+      new Promise((tell) => {
+        spared.push(tell);
+        begin();
+      }),
     slowest() {
       return `${all.length} programs. The slowest, in ms: ${longest(all.map(({ label, at, ms }) => ({ what: label, at, ms })))}`;
     },
@@ -66,6 +72,8 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
   let built = 0;
   /** @type {(() => void)[]} */
   const waiting = [];
+  /** those told once nothing waits and there is room @type {(() => void)[]} */
+  const spared = [];
   let beginning = false;
   /** the page's own beat while anything is built: where it comes late there are too many */
   let beating = 0;
@@ -95,6 +103,7 @@ export function buildInTurns(device, cores = navigator.hardwareConcurrency || 4)
   }
   /** the next one, once the page has had its turn (one nobody looks at gets none sooner than a second, and needs none) */
   function begin() {
+    if (waiting.length === 0 && building < room) for (const tell of spared.splice(0)) tell();
     if (beginning || waiting.length === 0 || building >= room) return;
     beginning = true;
     const next = () => {

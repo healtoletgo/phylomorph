@@ -53,9 +53,11 @@ async function adapterOf(gpu) {
   );
 }
 
-/** `landSpec`: the land and all that stands on it; without one the code draws the whole picture (design/live.js)
- * @param {{hits: string, values: Float32Array, format: string, gridBytes: number, blades: string,
- * light: {code: string, lengths: Uint32Array}} | null} [landSpec] */
+/** `landSpec`: the land and all that stands on it; without one the code draws the whole picture (design/live.js). With one, layers
+ * can be made as soon as this is given, and nothing is drawn before `ready`: on a phone the picture's own programs take ten
+ * seconds, and the layers' are built beside them. `beside` is begun when those programs are, and is given back.
+ * @template T @param {{hits: string, values: Float32Array, format: string, gridBytes: number, blades: string,
+ * light: {code: string, lengths: Uint32Array}, beside: (device: GPUDevice) => Promise<T>} | null} [landSpec] */
 export async function createDraw(canvas, code, uniforms, fail = (error) => reportError(error), landSpec = null) {
   if (!navigator.gpu) throw new Error('Sky draw requires WebGPU.');
   const adapter = await adapterOf(navigator.gpu);
@@ -74,9 +76,10 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
   try {
     const renderer = await setup(device, info, canvas, code, uniforms, landSpec, fail);
     renderer.stats.turns = turns;
+    if (!landSpec) await renderer.ready;
     return {
       ...renderer,
-      device,
+      ...{ device, turns },
       destroy() {
         renderer.destroy();
         device.destroy();
@@ -159,8 +162,15 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
 
   let mainModule, floor;
   let compileFor;
+  /** until all is built that a picture is drawn with @type {Promise<void>} */
+  let ready;
+  let beside = /** @type {Promise<any> | null} */ (null);
+  /** the land's grid as it was last given, which may be before there are blades */
+  let laid = null;
   try {
     if (!context) throw new Error('Sky canvas could not open a WebGPU context.');
+    // (first of all, for the grass and the light wait for it)
+    const finding = landSpec && createHits(device, landSpec, stats, updateBindings);
     const module = await compileWGSL(device, 'Arising sky', code);
 
     uniformBuffer = gpu.buffer({
@@ -169,9 +179,10 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     });
 
     // (before the picture's layout, which has its bindings)
-    if (landSpec) shadow = await createShadow(device, stats);
-    if (landSpec) [stirs, stirsNow] = [createStirs(device, gpu), createStirs(device, gpu)];
-    if (landSpec) parts = await createParts(device, format, stats);
+    if (landSpec) {
+      [stirs, stirsNow] = [createStirs(device, gpu), createStirs(device, gpu)];
+      [shadow, parts] = await Promise.all([createShadow(device, stats), createParts(device, format, stats)]);
+    }
     // The retained image supports exact texel loads and needs no filtering feature.
     const layout = landSpec
       ? device.createPipelineLayout({
@@ -213,10 +224,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     if (landSpec) {
       cover = createCover(device, stats);
     }
-    const prepareHits = async () => {
+    const stand = async () => {
       if (!landSpec) return;
-      hits = await createHits(device, landSpec, stats, updateBindings);
-      if (!hits?.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
       [floor, mask, blades] = await Promise.all([
         createFloor(device, parts.top, formats, stats),
         createMask(device, parts.top, formats, stats),
@@ -224,10 +233,17 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
           fail(error, 'Drawing the meadow'),
         ),
       ]);
+      if (laid) blades.setTerrain(laid);
     };
     // The picture's pipeline and the blades' are the longest to build when the browser has not kept them: side by side.
-    await Promise.all([compile(format), prepareHits()]);
-    updateBindings(...retained);
+    const picture = compile(format);
+    if (landSpec) {
+      beside = landSpec.beside(device);
+      // (a mistake in the picture's program is told of at once)
+      hits = await Promise.race([finding, picture.then(() => finding)]);
+      if (!hits.grid) throw new Error('Blades need the terrain grid: give the draw a hits spec with gridBytes.');
+    }
+    ready = Promise.all([picture, stand()]).then(() => updateBindings(...retained));
     if (landSpec) {
       const now = { hits: () => retained[0], solids: () => solidDepth };
       light = createLight(device, landSpec.light, hits.grid, shadow, cover, stirs, now, formats, stats);
@@ -650,6 +666,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   }
 
   return {
+    ...{ ready, beside },
     draw,
     makeApart,
     format,
@@ -691,7 +708,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     destroy,
     setHits: hits?.setHits,
     /** The blades' values for the next picture (Mountains.bladeValues, bladeLengths). */
-    setBlades: blades ? (values, lengths) => blades.set(values, lengths) : undefined,
+    setBlades: landSpec ? (values, lengths) => blades.set(values, lengths) : undefined,
     /** What is painted to move there, `t` seconds on the clock, and the touches whose rings run (stirs.js). */
     setStirs: stirs ? (all, t, touches) => stirs.set(all, t, touches) : undefined,
     /** What a layer is made with (light.js), and the light's values for the next picture (Mountains.lightValues). */
@@ -776,7 +793,9 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       bladesOn = on;
       lastWidth = 0;
     },
-    bladeStats: blades?.stats,
+    get bladeStats() {
+      return blades?.stats;
+    },
     /** What covers the ground (cover.js), once it is made. */
     setCover(made) {
       apart?.drop();
@@ -794,6 +813,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       apart?.drop();
       hits.setGrid(data);
       shadow?.setTerrain(hits.grid);
+      laid = data;
       blades?.setTerrain(data);
       heights = data.subarray(0, columns * (rings + 1));
       setLand();

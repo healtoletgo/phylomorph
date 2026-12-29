@@ -208,9 +208,11 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     values: model.hits(),
     format: 'rgba32float',
     gridBytes: gridBytes(),
+    // (the land's shape needs none of the picture's programs)
+    beside: createShape,
   };
   const target = await createDraw(canvas, shader, initial, fail, spec);
-  const shape = await createShape(target.device);
+  const shape = /** @type {Awaited<ReturnType<typeof createShape>>} */ (await target.beside);
   const stats = target.stats;
   stats.setupMs = performance.now() - start;
   let footprint;
@@ -353,28 +355,36 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       ...{ load: unpacked, layer: layers.layer, sendRings: touches.send },
     };
     sceneNow = scene;
-    await waitFor('the visible layers', layers.shown(scene), 60);
+    /** the land in the water, once it is made @type {Promise<void>} */
+    let mirrored = Promise.resolve();
+    const shown = layers.shown(scene, (water) => {
+      mirrored = target.turns
+        .spare()
+        .then(() =>
+          water.mirrorLand({
+            land: NOISE + ROCK_SKIN + model.landCode(),
+            snow: () => [observed.snowLine, Number(observed.snow)],
+          }),
+        )
+        .then(() => target.redraw())
+        .catch((error) => fail(error, 'Making the land in the water, which goes on showing only the sky and the sun'));
+    });
+    const after = layers.after(scene, shown, target.turns.spare);
+    // (with the picture's own programs built beside them)
+    await waitFor('the visible layers', shown, 90);
     stats.plants = made.plants.stats;
     standing = made.plants.ceiling;
     leafAlong = made.plants.leafAlong;
     shownAt = performance.now();
     if (gone) return;
-    const mirrored = made.water
-      .mirrorLand({
-        land: NOISE + ROCK_SKIN + model.landCode(),
-        snow: () => [observed.snowLine, Number(observed.snow)],
-      })
-      .then(() => target.redraw())
-      .catch((error) => fail(error, 'Making the land in the water, which goes on showing only the sky and the sun'));
     const trees = picturedTrees();
-    await waitFor('the leaves with words', layers.wear(scene), 60);
-    await waitFor('the practice layers', layers.after(scene), 60);
     // (made before they are asked for, so that a first touch doesn't wait for their programs)
     const menus = world.forms.filter((/** @type {any} */ one) => one.touched.plant && answers.oneOf(one));
+    const grown = menus.map((/** @type {any} */ one) => layers.opens(one, answers.oneOf(one), scene));
     await waitFor(
-      'the menus',
-      Promise.all(menus.map((/** @type {any} */ one) => layers.opens(one, answers.oneOf(one), scene))),
-      60,
+      'the leaves with words, the practice layers and the menus',
+      Promise.all([layers.wear(scene), after, ...grown]),
+      90,
     );
     becoming = made.becoming;
     // (a heart draws nothing, so it is no layer)
@@ -490,6 +500,14 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   const asked = new URLSearchParams(location.search).has('apart');
   /** The bench's variant pictures already added to the target: a second run reuses them. */
   const built = new Set();
+  const furnished = furnish();
+  try {
+    await target.ready;
+  } catch (error) {
+    gone = true;
+    target.destroy();
+    throw error;
+  }
   return {
     model,
     menus: layers.menus,
@@ -588,7 +606,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     opening,
     stats,
     /** Resolves when everything that stands on the land is drawn; a failure goes to whoever waits on it. */
-    furnished: furnish(),
+    furnished,
     shownAt: () => shownAt,
     came: layers.came,
     /** The wind moves the grass and the waves: a view that shows neither land nor sea needs a frame for it only while

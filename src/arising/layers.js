@@ -106,14 +106,15 @@ export function createLayers(target, gone) {
   }
   /** @param {import('./light.js').Layer} layer */
   const lay = (layer) => (gone() ? layer.destroy() : target.addLayer(layer));
-  /** @param {((context: any, scene: Scene) => any)[]} creates @param {Scene} scene */
-  async function group(creates, scene) {
+  /** What does not show at first is made in the time there is to spare, and laid after all that does.
+   * @param {((context: any, scene: Scene) => any)[]} creates @param {Scene} scene @param {Promise<any>} [before] */
+  async function group(creates, scene, before) {
     const making = creates.map(async (create) => {
       const layer = await create(target.light, scene);
       came[layer.name] = performance.now();
       return layer;
     });
-    for (const layer of await Promise.all(making)) {
+    for (const layer of (await Promise.all([Promise.all(making), before]))[0]) {
       lay(layer);
       made[layer.name] = layer;
     }
@@ -131,8 +132,14 @@ export function createLayers(target, gone) {
       return made[name];
     },
     // Everything of a stage asks for its programs at once, for a browser builds many in about the time of one.
-    /** @param {Scene} scene */
-    shown: (scene) => Promise.all(SHOWN.map((creates) => group(creates, scene))),
+    /** `water` is given the water as soon as it is laid. @param {Scene} scene @param {(water: any) => void} water */
+    shown: (scene, water) =>
+      Promise.all(
+        SHOWN.map(async (creates) => {
+          await group(creates, scene);
+          if (creates[0] === createWater) water(made.water);
+        }),
+      ),
     /** What a form opens into, made the first time it is touched: it grows from the ground before what was touched. One that has
      * closed grows again where the form is touched next. @param {any} form @param {any} thing @param {Scene} scene */
     async opens(form, thing, scene) {
@@ -168,7 +175,10 @@ export function createLayers(target, gone) {
     async close(stands) {
       for (const form of [...opened.keys()]) if (!stands(form)) await letGo(form);
     },
-    /** @param {Scene} scene */
-    after: (scene) => group(AFTER, scene),
+    /** @param {Scene} scene @param {Promise<any>} shown @param {() => Promise<void>} spare builds.js */
+    after: async (scene, shown, spare) => {
+      await spare();
+      await group(AFTER, scene, shown);
+    },
   };
 }
