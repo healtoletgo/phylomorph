@@ -61,3 +61,15 @@ export function between(a: Shape, b: Shape): number {
   }
   return (Math.sqrt(sum / ALL) * 180) / Math.PI;
 }
+/** how far apart the large parts of two shapes are where they are furthest, degrees */
+export function furthest(a: Shape, b: Shape): number {
+  let least = 1;
+  PARTS.forEach(([, , counts], k) => {
+    if (counts < 1) return;
+    const [i, j, l] = [3 * k, 3 * k + 1, 3 * k + 2];
+    const near =
+      (a[i] as number) * (b[i] as number) + (a[j] as number) * (b[j] as number) + (a[l] as number) * (b[l] as number);
+    least = Math.min(least, near);
+  });
+  return (Math.acos(Math.max(-1, least)) * 180) / Math.PI;
+}

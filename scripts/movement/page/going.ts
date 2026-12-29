@@ -4,13 +4,21 @@ import { type Entry, type Links, poseOf, traveller } from '../library.ts';
 import { breathAt, resting } from '../rest.ts';
 import type { Rules } from '../route.ts';
 import { element } from './messages.ts';
+import { variants } from './variants.ts';
 
 /** seconds a pose is held before going on by itself */
 const HOLDS = 1.2;
 /** and in which its sway comes, and goes as it sets off */
 const [SETTLES, SETS_OFF] = [1.5, 0.3];
 
-export function going(body: Body, rules: Rules, poses: readonly Entry[], links: Links, chosen: () => void) {
+export function going(
+  body: Body,
+  rules: Rules,
+  poses: readonly Entry[],
+  links: Links,
+  variantsOf: (pose: Entry) => readonly Entry[],
+  chosen: () => void,
+) {
   const travel = traveller(body, rules, poses, links);
   const [pace, wander, way, other] = [
     element<HTMLInputElement>('pace'),
@@ -23,6 +31,8 @@ export function going(body: Body, rules: Rules, poses: readonly Entry[], links: 
     0,
     poses.findIndex((pose) => pose.name.startsWith('standing, both hands down')),
   );
+  /** those it goes on to by itself: poses, not their variants */
+  const own = poses.flatMap((pose, i) => (pose.variantOf ? [] : [i]));
   let now: Pose = poseOf(body, poses[first] as Entry);
   let at = { entry: first, mirrored: false };
   let trip: { to: ReturnType<typeof travel.to>; gone: number } | null = null;
@@ -37,8 +47,16 @@ export function going(body: Body, rules: Rules, poses: readonly Entry[], links: 
     at = { entry, mirrored };
     trip = { to: travel.to(now, entry, mirrored), gone: 0 };
     way.textContent = `${trip.to.by.join(' → ')} · ${trip.to.seconds.toFixed(1)} s at a usual pace`;
+    showVariants(poses[entry] as Entry);
     chosen();
   }
+  /** to a variant of the pose it is in, on the side that is nearest to how it is now */
+  function goVariant(pose: Entry): void {
+    const turned = (one: Entry | undefined): boolean => one?.variantOf?.otherSide ?? false;
+    go(poses.indexOf(pose), at.mirrored !== (turned(poses[at.entry]) !== turned(pose)));
+  }
+  const showVariants = variants(variantsOf, goVariant);
+  showVariants(poses[first] as Entry);
   other.onclick = () => go(at.entry, !at.mirrored);
   return {
     entry: (): Entry => poses[at.entry] as Entry,
@@ -54,7 +72,8 @@ export function going(body: Body, rules: Rules, poses: readonly Entry[], links: 
         if (trip.gone >= trip.to.seconds) trip = null;
       } else {
         still += seconds;
-        if (wander.checked && still > HOLDS) go(Math.floor(Math.random() * poses.length), Math.random() < 0.5);
+        if (wander.checked && still > HOLDS)
+          go(own[Math.floor(Math.random() * own.length)] as number, Math.random() < 0.5);
       }
       return rest(now, clock, breathAt(clock), sways);
     },
@@ -62,6 +81,7 @@ export function going(body: Body, rules: Rules, poses: readonly Entry[], links: 
     /** where it goes and how far it has got, as a person would need to do it again */
     doing: () => ({
       pose: poses[at.entry]?.name,
+      variant: variantsOf(poses[at.entry] as Entry).indexOf(poses[at.entry] as Entry),
       otherSide: at.mirrored,
       ...(trip && { by: trip.to.by, seconds: trip.gone, of: trip.to.seconds }),
       cameFrom: before,
