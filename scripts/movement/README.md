@@ -35,7 +35,7 @@ It needs Node 22.18 or newer and `uv` (which gets Python and its packages by its
 - **Oslo standstill**: 42 people who only stand, for eight minutes twice, with a belt that follows the breath in most. Tables of 20 markers. Taken: one minute from the middle of each.
 - **Open Yoga Poses**: 291 poses, fitted from photographs and refined by hand on the rig our body has. CC BY-SA 4.0. They need no `read`: `index` takes them as they are.
 
-What is made of them all is one library under CC BY-SA 4.0 ([library/LICENSES.md](library/LICENSES.md)). A recording that may not be sold or changed is refused.
+What is made of them all is one library, not for commercial use: CC BY-NC-SA 4.0, but for what is made from CC BY-SA work, which stays so ([library/LICENSES.md](library/LICENSES.md)). A recording that may not be changed or shared is refused.
 
 - **Videos** from Wikimedia Commons: yoga, karate kata, tai chi forms. Each has its own terms.
 
