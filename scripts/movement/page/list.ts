@@ -86,29 +86,41 @@ export function showList(
   return `${found.length} of ${takes.length} takes`;
 }
 
-/** the library's poses by their position, those that more people hold first, and which of them were found, in words */
+/** The library's poses by their position, those that more people hold first, and how many were found, in words. A pose and its
+ * variants are one row: the pose, or if only variants of it are found, the first of those. */
 export function showPoses(
   list: HTMLElement,
   poses: readonly Entry[],
+  variantsOf: (pose: Entry) => readonly Entry[],
   search: string,
-  passes: (pose: Entry) => boolean,
-  headingOf: (pose: Entry) => string,
+  filter: { passes: (pose: Entry) => boolean; isOf: (pose: Entry, group: string) => string },
   chosen: Entry | null,
   pick: (pose: Entry) => void,
 ): string {
   const sought = search.trim().toLowerCase().split(/\s+/);
-  const found = poses.filter((pose) => {
+  const matches = (pose: Entry): boolean => {
     const words = `${pose.name} ${pose.seen.join(' ')} ${pose.sources.join(' ')}`.toLowerCase();
-    return passes(pose) && sought.every((word) => words.includes(word));
-  });
-  fill(list, found, headingOf, (pose) => {
-    const button = document.createElement('button');
-    button.setAttribute('aria-current', String(chosen === pose));
-    const from = document.createElement('small');
-    from.textContent = ` ${pose.people === 0 ? 'made by hand' : pose.people === 1 ? 'one person' : `${pose.people} people`} · ${pose.people ? (pose.seen[0] ?? '') : pose.seen.join(', ')}`;
-    button.append(pose.name, document.createElement('br'), from);
-    button.onclick = () => pick(pose);
-    return button;
-  });
-  return `${found.length} of ${poses.length} poses`;
+    return filter.passes(pose) && sought.every((word) => words.includes(word));
+  };
+  const own = poses.filter((pose) => !pose.variantOf);
+  const found = own.flatMap((pose) => variantsOf(pose).find(matches) ?? []);
+  const here = chosen && variantsOf(chosen);
+  fill(
+    list,
+    found,
+    (pose) => filter.isOf(pose, 'Position'),
+    (pose) => {
+      const all = variantsOf(pose);
+      const button = document.createElement('button');
+      button.setAttribute('aria-current', String(all === here));
+      const variants = all.length - 1;
+      const which = all.indexOf(pose);
+      const from = document.createElement('small');
+      from.textContent = ` ${pose.people === 0 ? 'made by hand' : pose.people === 1 ? 'one person' : `${pose.people} people`} · ${pose.people ? (pose.seen[0] ?? '') : pose.seen.join(', ')}${which ? ` · variant ${which} of ${all[0]?.name}` : variants ? ` · ${variants} variant${variants === 1 ? '' : 's'}` : ''}`;
+      button.append(pose.name, document.createElement('br'), from);
+      button.onclick = () => pick(pose);
+      return button;
+    },
+  );
+  return `${found.length} of ${own.length} poses`;
 }

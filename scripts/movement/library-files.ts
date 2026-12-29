@@ -15,6 +15,14 @@ export function write(name: File, text: string): void {
   fs.writeFileSync(new URL(name, HERE), text);
 }
 export const wholeLibrary = (): Poses => checkedPoses(read('poses.json', 'index') as Poses, 'library/poses.json');
+export function writePoses(poses: Poses): void {
+  checkedPoses(poses, 'library/poses.json');
+  const lines = (all: readonly object[]): string => all.map((one) => `    ${JSON.stringify(one)}`).join(',\n');
+  write(
+    'poses.json',
+    `{\n  "format": "${poses.format}",\n  "from": [\n${lines(poses.from)}\n  ],\n  "poses": [\n${lines(poses.poses)}\n  ]\n}\n`,
+  );
+}
 export const everyPose = (): Entry[] => wholeLibrary().poses;
 export const wholeRules = (): Rules => read('rules.json', 'learn') as Rules;
 export const wholeLinks = (): Links => read('links.json', 'link') as Links;

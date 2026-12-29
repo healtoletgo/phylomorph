@@ -31,6 +31,8 @@ export interface Entry {
   takes?: Record<string, number[]>;
   /** the page of the file it was made from, for one that no recording is behind */
   page?: string;
+  /** the pose that this is so near to that the list has only that one, and whether it is nearest to its other side */
+  variantOf?: { pose: string; otherSide: boolean };
   /** how high the root is, metres, and each turned bone's own turn, ten-thousandths */
   root: [number, number, number];
   turns: Record<string, [number, number, number, number]>;
@@ -44,7 +46,7 @@ export interface From {
   credit: string;
 }
 export interface Poses {
-  format: 'poses 2';
+  format: 'poses 3';
   from: From[];
   poses: Entry[];
 }
@@ -60,11 +62,14 @@ export function checkedPoses(poses: Poses, name: string): Poses {
   const wrong = (what: string): never => {
     throw new Error(`${name} is not whole: ${what}. Run movement.ts index.`);
   };
-  if (poses.format !== 'poses 2') wrong(`its format is ${JSON.stringify(poses.format)}, and this reads "poses 2"`);
+  if (poses.format !== 'poses 3') wrong(`its format is ${JSON.stringify(poses.format)}, and this reads "poses 3"`);
   for (const one of poses.from)
     for (const key of ['source', 'url', 'licence', 'credit'] as const)
       if (!one[key]) wrong(`something it is from has no ${key}`);
-  for (const { name: pose, takes, page, holds, sources } of poses.poses) {
+  const own = new Set(poses.poses.filter((one) => !one.variantOf).map((one) => one.name));
+  for (const { name: pose, takes, page, holds, sources, variantOf } of poses.poses) {
+    if (variantOf && (!own.has(variantOf.pose) || typeof variantOf.otherSide !== 'boolean'))
+      wrong(`"${pose}" is a variant of ${JSON.stringify(variantOf)}, which is no pose that has variants`);
     if (Boolean(takes) === Boolean(page)) wrong(`"${pose}" needs either its takes or its page`);
     if (page && !poses.from.some(({ source }) => sources.includes(source)))
       wrong(`"${pose}" is from no source it names`);

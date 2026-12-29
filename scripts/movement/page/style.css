@@ -316,6 +316,32 @@ video,
 #pace {
   vertical-align: middle;
 }
+#going > :not(#variants) {
+  flex: none;
+}
+/* (some poses have a hundred: they are one line, scrolled along) */
+#variants:not([hidden]) {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#numbers {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  min-width: 0;
+}
+#numbers button {
+  flex: none;
+  min-width: 2.2em;
+  padding: 2px 6px;
+}
+#numbers button[aria-current="true"] {
+  background: #33465f;
+  border-color: #6d8bb3;
+}
 #recording {
   display: flex;
   gap: 6px;
@@ -365,6 +391,12 @@ video,
 }
 /* (a narrow window has the list under the body) */
 @media (max-width: 640px) {
+  #going {
+    flex-wrap: wrap;
+  }
+  #variants:not([hidden]) {
+    flex-basis: 100%;
+  }
   body {
     grid-template-columns: 100%;
     grid-template-rows: 62% 38%;

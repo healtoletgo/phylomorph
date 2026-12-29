@@ -4,10 +4,11 @@ import { plus, type V } from '../../../src/arising/turns.ts';
 import { elbowsOf } from '../elbow.ts';
 import { type Blendshapes, facer } from '../face.ts';
 import { type Figure, figureOfBody, figureOfFace, figureOfPoints } from '../figure.ts';
-import type { Entry, Links, Poses } from '../library.ts';
+import type { Links, Poses } from '../library.ts';
 import type { Points } from '../points.ts';
 import type { Rules } from '../route.ts';
 import type { Take } from '../take.ts';
+import { variantsIn } from '../variants.ts';
 import { copying } from './copying.ts';
 import { filtering } from './filter.ts';
 import { type Stage, stageOn } from './gl.ts';
@@ -113,7 +114,7 @@ async function library() {
   const { poses, from } = (await (await get('poses.json')).json()) as Pick<Poses, 'poses' | 'from'>;
   const rules = (await (await get('rules.json')).json()) as Rules;
   const links = (await (await get('links.json')).json()) as Links;
-  return { poses, from, rules, links };
+  return { poses, from, rules, links, variantsOf: variantsIn(poses) };
 }
 async function takesNow(): Promise<Listed[]> {
   const { takes, broken } = (await (await get('takes.json')).json()) as { takes: Listed[]; broken: string[] };
@@ -145,8 +146,8 @@ async function start(): Promise<void> {
   let kind: Exclude<Kind, 'webcam'> = 'poses';
   // (whether the body is in a pose of the library, or on its way to one; and how many takes were asked for)
   let [posed, picked] = [true, 0];
-  const { poses, from, rules, links } = await library();
-  const trip = going(body, rules, poses, links, () => {
+  const { poses, from, rules, links, variantsOf } = await library();
+  const trip = going(body, rules, poses, links, variantsOf, () => {
     playing = null;
     picked++;
     cam.stop();
@@ -173,13 +174,13 @@ async function start(): Promise<void> {
     () => poses,
     () => takes ?? [],
     () => listTakes(),
+    variantsOf,
   );
-  const position = (one: Entry): string => filters.poses.isOf(one, 'Position');
   const listTakes = () => {
     filters.show(kind);
     if (kind === 'poses') {
       const here = posed ? trip.entry() : null;
-      count.textContent = showPoses(list, poses, search.value, filters.poses.passes, position, here, trip.go);
+      count.textContent = showPoses(list, poses, variantsOf, search.value, filters.poses, here, trip.go);
       return;
     }
     count.textContent = showList(list, takes, search.value, filters.takes.passes, playing?.take ?? null, (t) =>

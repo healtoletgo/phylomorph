@@ -56,8 +56,9 @@ const OF_TAKES: Groups<Listed> = {
   Source: (take) => [take.source],
 };
 
-/** What is picked of each group: anything of a group's picked, and of every group that has any. */
-function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => void) {
+/** What is picked of each group: anything of a group's picked, and of every group that has any.
+ * @param rowOf what stands for one in the list, the same for all that share a row there */
+function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => void, rowOf: (one: T) => unknown) {
   const picked = new Map(Object.keys(groups).map((group) => [group, new Set<string>()]));
   const known = new Map<T, Record<string, readonly string[]>>();
   const of = (one: T): Record<string, readonly string[]> => {
@@ -82,14 +83,18 @@ function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => 
     /** the buttons, each with how many it would show beside what the other groups let through */
     show(box: HTMLElement): void {
       const parts = Object.keys(groups).map((group) => {
-        const counts = new Map<string, number>();
+        const rows = new Map<string, Set<unknown>>();
         for (const one of all())
-          for (const what of of(one)[group] ?? [])
-            counts.set(what, (counts.get(what) ?? 0) + Number(passes(one, group)));
+          for (const what of of(one)[group] ?? []) {
+            const some = rows.get(what) ?? new Set();
+            if (passes(one, group)) some.add(rowOf(one));
+            rows.set(what, some);
+          }
+        const counts = [...rows].map(([what, { size }]) => [what, size] as const);
         const set = document.createElement('fieldset');
         set.append(Object.assign(document.createElement('legend'), { textContent: group }));
         const some = picked.get(group) as Set<string>;
-        for (const [what, count] of [...counts].sort((a, b) => b[1] - a[1])) {
+        for (const [what, count] of counts.sort((a, b) => b[1] - a[1])) {
           const button = Object.assign(document.createElement('button'), {
             type: 'button',
             textContent: `${what} ${count}`,
@@ -115,13 +120,17 @@ export function filtering(
   poses: () => readonly Entry[],
   takes: () => readonly Listed[],
   changed: () => void,
+  variantsOf: (pose: Entry) => readonly Entry[],
 ) {
   const [button, box] = [element('filter'), element('filters')];
   button.onclick = () => {
     box.hidden = !box.hidden;
     button.setAttribute('aria-expanded', String(!box.hidden));
   };
-  const filters = { poses: filterOf(poses, ofPoses(body), changed), takes: filterOf(takes, OF_TAKES, changed) };
+  const filters = {
+    poses: filterOf(poses, ofPoses(body), changed, variantsOf),
+    takes: filterOf(takes, OF_TAKES, changed, (take) => take),
+  };
   return {
     poses: filters.poses,
     takes: filters.takes,

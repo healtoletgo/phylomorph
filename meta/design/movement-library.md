@@ -47,6 +47,10 @@ webcam ────────────────────────�
   is near that pose's real example (not near another hold that is near it, so that near ones cannot chain) and has the
   same contacts on the same sides. The example is one real hold and stays on this machine: it decides what belongs together. The pose
   that is published is the middle of all that belong. A pose counts the takes and people it was seen in.
+- **Variants:** a pose that is another one a little different is its *variant* (`variantOf`): under 25° apart over the whole body, no large
+  part 45° apart, hips as high to 20 cm, the same hands down, either side. The pose that most people hold leads. The page lists 528
+  poses instead of 2,109, and inside one its variants by number; 0 is the pose itself. A variant is a pose too, and every way goes
+  to it as before. A pose made by hand has a name people look for, and is never a variant.
 - **Route** takes the body from where it is to any pose in the library: by a made move, which
   takes its time, order, path and weight from what was learned of moves like it, and steps the feet that must move one at a time.
   Where two people or more were recorded going from the one pose to the other, it goes by the middle of

@@ -8,8 +8,8 @@ import { atOnce } from './at-once.ts';
 import { moving } from './contacts.ts';
 import { type Group, grouped, type Hold, holdsIn, onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
-import { checkedPoses, type Entry, type From, poseOf } from './library.ts';
-import { fits, write } from './library-files.ts';
+import { type Entry, type From, poseOf } from './library.ts';
+import { fits, writePoses } from './library-files.ts';
 import { middle, type Point, type Points, pointsOf } from './points.ts';
 import { yogaEntries } from './read-yoga.ts';
 import { body } from './rig.ts';
@@ -17,6 +17,7 @@ import { facing, shaper } from './shape.ts';
 import { DATABASES, type Database } from './sources.ts';
 import { believable, checked, type Take } from './take.ts';
 import { told } from './told.ts';
+import { findVariants } from './variants.ts';
 import { weigher } from './weight.ts';
 
 /** one person's pose is kept if they held it this long, seconds, or came back to it */
@@ -143,12 +144,8 @@ function written(from: From[], entries: Entry[]): void {
     nth.set(entry.name, n);
     if (n > 1) entry.name += ` (${n})`;
   }
-  checkedPoses({ format: 'poses 2', from, poses: entries }, 'library/poses.json');
-  const lines = entries.map((entry) => `    ${JSON.stringify(entry)}`).join(',\n');
-  write(
-    'poses.json',
-    `{\n  "format": "poses 2",\n  "from": [\n${from.map((one) => `    ${JSON.stringify(one)}`).join(',\n')}\n  ],\n  "poses": [\n${lines}\n  ]\n}\n`,
-  );
+  findVariants(body, entries);
+  writePoses({ format: 'poses 3', from, poses: entries });
 }
 export async function indexAll(): Promise<void> {
   const began = performance.now();
@@ -172,8 +169,9 @@ export async function indexAll(): Promise<void> {
   const yoga = yogaEntries(body);
   written([...from, { source: 'yoga', url: page, licence, credit }], [...entries, ...yoga]);
   const many = entries.filter((entry) => entry.people > 1).length;
+  const variants = [...entries, ...yoga].filter((entry) => entry.variantOf).length;
   process.stdout.write(
-    `poses.json: ${entries.length} poses, ${many} of them held by two people or more, out of ${holds.length} holds; and ${yoga.length} yoga poses made by hand\n`,
+    `poses.json: ${entries.length} poses, ${many} of them held by two people or more, out of ${holds.length} holds; and ${yoga.length} yoga poses made by hand; ${variants} of all these are variants of another\n`,
   );
   process.stdout.write(`${files.length} takes in ${((performance.now() - began) / 1000).toFixed(1)} s\n`);
 }

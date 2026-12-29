@@ -1,8 +1,8 @@
 # Now
 
-*The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten, never added to.*
+*The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten.*
 
-**Written by** Claude, 2026-12-28, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead merges. Fourteen rounds didn't make the transitions human; Shawn is asked whether to turn variation on. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-29, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead merges. Fourteen rounds didn't make the transitions human; Shawn is asked whether to turn variation on. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
@@ -54,8 +54,7 @@ None.
 - No check opens an older demo (Shawn, 28 December); `land.html` can hang the graphics chip.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
 - A change to what all programs share (`light.wgsl`, group 0) makes Safari build every one anew.
-- If a `gpuEvent` report newer than 2026-12-28-081824 is in `/Library/Logs/DiagnosticReports`, the graphics chip has hung again.
-  Tell Shawn.
+- If a `gpuEvent` report newer than 2026-12-28-081824 is in `/Library/Logs/DiagnosticReports` or its `Retired`, the graphics chip has hung. Tell Shawn.
 - The meadow's `damping` and `lean` in the estuary are dreamed patches; not drawn yet.
 
 ## Lessons to file
