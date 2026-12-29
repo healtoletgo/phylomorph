@@ -10,6 +10,7 @@ import { type Group, grouped, type Hold, holdsIn, onWhat } from './index-poses.t
 import { kept } from './kept.ts';
 import { type Entry, type From, poseOf } from './library.ts';
 import { fits, writePoses } from './library-files.ts';
+import { nameAll } from './naming.ts';
 import { middle, type Point, type Points, pointsOf } from './points.ts';
 import { yogaEntries } from './read-yoga.ts';
 import { body } from './rig.ts';
@@ -93,7 +94,9 @@ function entryOf(group: Group): Entry {
   });
   const long = holds.map((hold) => hold.long).sort((a, b) => a - b)[holds.length >> 1] as number;
   return {
-    name: told(Object.fromEntries(faced(body, sk)) as Required<Points>, example.on),
+    name: '',
+    synonyms: [],
+    description: told(Object.fromEntries(faced(body, sk)) as Required<Points>, example.on),
     ...{ on: example.on, people, holds: holds.length, long: round(long, 100) },
     seen: [...says]
       .sort((a, b) => b[1] - a[1])
@@ -137,15 +140,8 @@ function fromsOf(known: readonly Known[]): From[] {
   );
 }
 function written(from: From[], entries: Entry[]): void {
-  // (no two of one name)
-  const nth = new Map<string, number>();
-  for (const entry of entries) {
-    const n = (nth.get(entry.name) ?? 0) + 1;
-    nth.set(entry.name, n);
-    if (n > 1) entry.name += ` (${n})`;
-  }
-  findVariants(body, entries);
-  writePoses({ format: 'poses 3', from, poses: entries });
+  nameAll(entries, findVariants(body, entries));
+  writePoses({ format: 'poses 4', from, poses: entries });
 }
 export async function indexAll(): Promise<void> {
   const began = performance.now();

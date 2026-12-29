@@ -72,7 +72,7 @@ p {
   list-style: none;
   margin: 0;
   padding: 0;
-  overflow: auto;
+  overflow: hidden auto;
 }
 /* (what the list shows is on its way) */
 #list[aria-busy="true"]::before {
@@ -106,6 +106,7 @@ p {
 }
 #list button {
   display: block;
+  overflow-wrap: anywhere;
   width: 100%;
   text-align: left;
   border: 0;
@@ -349,9 +350,6 @@ video,
 #name {
   flex: 1;
   min-width: 0;
-}
-#list small {
-  color: #a9afb8;
 }
 #seeking {
   display: flex;

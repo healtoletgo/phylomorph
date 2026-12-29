@@ -6,10 +6,12 @@ import { restsAt } from './contacts.ts';
 import { onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
 import type { Entry } from './library.ts';
-import { pointsOf } from './points.ts';
+import { YOGA_NAMES } from './names.ts';
+import { type Points, pointsOf } from './points.ts';
 import { moved } from './route.ts';
 import { facing } from './shape.ts';
 import { YOGA_PAGE } from './sources.ts';
+import { told } from './told.ts';
 
 interface Drawn {
   format: string;
@@ -63,6 +65,32 @@ export function drawnOn(body: Body, name: string, drawn: Drawn): Pose {
   pose = moved(body, pose, -facing(body, fk(body, pose)), [0, 0, 0], [0, 0, 0]);
   return { p: [0, pose.p[1] + restsAt(body, pose), 0], q: pose.q };
 }
+/** words that keep their capital inside a name */
+const KEEPS_CAPITAL = /^([IV]+|Bharadvaja|Gheranda|Marichi|Kali|Arani)\b/;
+/** A pose's name as the library writes them: in sentence case, without the word "pose", as everything in it is one. */
+function named(id: string, name: string): string {
+  const own = YOGA_NAMES[id];
+  if (own) return own;
+  const words = name
+    .replace(/ Pose\b/, '')
+    .replace(/(Marichi|Child)['’]s/, '$1')
+    .replace(/ legged/i, '-legged')
+    .split(' ');
+  return words
+    .map((word, i) => {
+      if (KEEPS_CAPITAL.test(word)) return word;
+      return i ? word.toLowerCase() : `${word.slice(0, 1)}${word.slice(1).toLowerCase()}`;
+    })
+    .join(' ');
+}
+/** what else a pose of theirs is called: the name it has there, and the Sanskrit one */
+function alsoCalled(id: string, name: string, sanskrit?: string): string[] {
+  if (sanskrit?.includes('://')) {
+    process.stderr.write(`index: the yoga pose "${id}" has ${sanskrit} for a Sanskrit name, which is left out\n`);
+    return [name];
+  }
+  return sanskrit ? [name, sanskrit] : [name];
+}
 /** every pose of theirs that needs nothing but a floor */
 export function yogaEntries(body: Body): Entry[] {
   const list = JSON.parse(fs.readFileSync(kept('yoga', 'catalog.json'), 'utf8')) as Listed[];
@@ -77,9 +105,16 @@ export function yogaEntries(body: Body): Entry[] {
         const turn = [...pose.q.subarray(4 * i, 4 * i + 4)].map((x) => Math.round(x * 1e4)) as Entry['turns'][string];
         if (turn[0] || turn[1] || turn[2]) turns[bone] = turn;
       });
+      const points = pointsOf(body, fk(body, pose)) as Required<Points>;
+      const on = onWhat(points, false);
       return {
-        ...{ name, on: onWhat(pointsOf(body, fk(body, pose)), false), people: 0, holds: 0, long: 0 },
-        seen: ['yoga', category, ...(sanskrit ? [sanskrit] : [])],
+        ...{
+          name: named(id, name),
+          synonyms: alsoCalled(id, name, sanskrit).filter((one) => one.toLowerCase() !== named(id, name).toLowerCase()),
+          description: told(points, on),
+        },
+        ...{ on, people: 0, holds: 0, long: 0 },
+        seen: ['yoga', category],
         sources: ['yoga'],
         page: `${YOGA_PAGE}/${id}.json`,
         root: pose.p.map((x) => Math.round(x * 1e4) / 1e4) as Entry['root'],

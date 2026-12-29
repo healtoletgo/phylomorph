@@ -1,12 +1,14 @@
 // The filter of the poses and of the takes: what each is of, told from what its recording says of itself and from what is down.
 import { type Body, fk } from '../../../src/arising/body.ts';
 import { type Entry, poseOf } from '../library.ts';
-import { pointsOf } from '../points.ts';
+import { PLACED } from '../names.ts';
+import { type Points, pointsOf } from '../points.ts';
+import { type Traits, traitsOf } from '../traits.ts';
 import type { Listed } from './list.ts';
-import { element } from './messages.ts';
+import { element, say } from './messages.ts';
 
-/** what people practise, by the words their recordings use; the first that fits */
-const PRACTICES: readonly [practice: string, words: RegExp][] = [
+/** what people are doing, by the words their recordings use; the first that fits */
+const ACTIVITIES: readonly [practice: string, words: RegExp][] = [
   ['Tai chi', /tai chi/i],
   ['Kung fu', /wushu|kung fu/i],
   [
@@ -16,43 +18,57 @@ const PRACTICES: readonly [practice: string, words: RegExp][] = [
   ['Yoga', /yoga|sun salutation|headstand/i],
   ['Dance', /dance/i],
   ['Boxing and kicks', /box|punch|kick|blocks/i],
-  ['Acted feelings', /\bacted\b/i],
   ['Talking', /\btalks\b/i],
   ['Signing', /sign language/i],
   [
-    'Exercise and everyday',
+    'Everyday and exercise',
     /walk|run|jog|jump|hop|stretch|squat|lunge|cartwheel|flip|spin|reach|balance|figure ?8|motorcycle|sit|stand|carry|lift|push|pull|climb|turn|step|exercise|burpee|idle/i,
   ],
 ];
 const BY_SOURCE: Record<string, string> = {
   ...{ umons: 'Tai chi', kyokushin: 'Karate', stances: 'Karate', yoga: 'Yoga' },
 };
-const practiceOf = (source: string, says: string): string =>
-  BY_SOURCE[source] ?? PRACTICES.find(([, words]) => words.test(says))?.[0] ?? 'Not said';
+const activityOf = (source: string, says: string): string =>
+  BY_SOURCE[source] ?? ACTIVITIES.find(([, words]) => words.test(says))?.[0] ?? 'Not said';
 
-/** hips nearer the floor than these, metres: the body sits or lies, or it squats or kneels */
-const [SITS, SQUATS] = [0.3, 0.62];
-/** feet further apart than this, metres, are a wide stance */
-const WIDE = 0.37;
-function positionOf(body: Body, pose: Entry): string {
-  const { on } = pose;
-  const high = pose.root[1];
-  if (high < SITS) return 'Sitting or lying';
-  if (on.includes('hand.') || (!on.includes('foot.') && high > SQUATS)) return 'On the hands or head';
-  if (high < SQUATS) return 'Squatting or kneeling';
-  if (!(on.includes('foot.L') && on.includes('foot.R'))) return 'On one leg';
-  const points = pointsOf(body, fk(body, poseOf(body, pose)));
-  const [left, right] = [points['ankle.L'], points['ankle.R']];
-  return left && right && Math.hypot(left[0] - right[0], left[2] - right[2]) > WIDE ? 'Wide stance' : 'Standing';
-}
+/** what recordings call an acted feeling, and what it is called here */
+const FEELINGS: readonly [feeling: string, words: RegExp][] = [
+  ['Happy', /happy|happiness|elated/i],
+  ['Sad', /\bsad/i],
+  ['Angry', /angry|anger/i],
+  ['Afraid', /fear/i],
+  ['Disgusted', /disgust/i],
+  ['Surprised', /surprise/i],
+  ['Contemptuous', /contempt/i],
+  ['Neutral', /acted: neutral/i],
+];
+const feelingsOf = (says: readonly string[]): string[] =>
+  FEELINGS.filter(([, words]) => says.some((one) => words.test(one))).map(([feeling]) => feeling);
 
 type Groups<T> = Record<string, (one: T) => readonly string[]>;
-const ofPoses = (body: Body): Groups<Entry> => ({
-  Practice: (pose) => [...new Set(pose.sources.flatMap((source) => pose.seen.map((says) => practiceOf(source, says))))],
-  Position: (pose) => [positionOf(body, pose)],
-});
+const ofPoses = (body: Body): Groups<Entry> => {
+  const known = new Map<Entry, Traits>();
+  const placed = new Map(Object.entries(PLACED).flatMap(([position, names]) => names.map((name) => [name, position])));
+  const traits = (pose: Entry): Traits => {
+    const had = known.get(pose);
+    if (had) return had;
+    const is = traitsOf(pointsOf(body, fk(body, poseOf(body, pose))) as Required<Points>, pose.on);
+    known.set(pose, is);
+    return is;
+  };
+  return {
+    Position: (pose) => [placed.get(pose.name) ?? traits(pose).position],
+    'Arms and hands': (pose) => traits(pose).arms,
+    Back: (pose) => traits(pose).back,
+    Activity: (pose) => [
+      ...new Set(pose.sources.flatMap((source) => pose.seen.map((says) => activityOf(source, says)))),
+    ],
+    Feeling: (pose) => feelingsOf(pose.seen),
+  };
+};
 const OF_TAKES: Groups<Listed> = {
-  Practice: (take) => [practiceOf(take.source, `${take.says || take.name}`)],
+  Activity: (take) => [activityOf(take.source, `${take.says || take.name}`)],
+  Feeling: (take) => feelingsOf([take.says]),
   Source: (take) => [take.source],
 };
 
@@ -64,7 +80,7 @@ function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => 
   const of = (one: T): Record<string, readonly string[]> => {
     let is = known.get(one);
     if (!is) {
-      is = Object.fromEntries(Object.entries(groups).map(([group, say]) => [group, say(one)]));
+      is = Object.fromEntries(Object.entries(groups).map(([group, told]) => [group, told(one)]));
       known.set(one, is);
     }
     return is;
@@ -77,6 +93,8 @@ function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => 
   };
   return {
     passes: (one: T) => passes(one),
+    /** all that it is, in words, to be searched */
+    saysOf: (one: T): string => Object.values(of(one)).flat().join(' '),
     /** what it is of a group, the first if it is several */
     isOf: (one: T, group: string): string => of(one)[group]?.[0] ?? 'Not said',
     count: () => [...picked.values()].reduce((sum, some) => sum + some.size, 0),
@@ -115,6 +133,12 @@ function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => 
     },
   };
 }
+/** say which names in PLACED no pose has, as those poses are then under a heading that nobody meant */
+function checkPlaced(poses: readonly Entry[]): void {
+  const names = new Set(poses.map((pose) => pose.name));
+  const none = Object.values(PLACED).flatMap((some) => some.filter((name) => !names.has(name)));
+  if (none.length) say(`names.ts places poses that the library has not: ${none.join(', ')}.`);
+}
 export function filtering(
   body: Body,
   poses: () => readonly Entry[],
@@ -122,6 +146,7 @@ export function filtering(
   changed: () => void,
   variantsOf: (pose: Entry) => readonly Entry[],
 ) {
+  checkPlaced(poses());
   const [button, box] = [element('filter'), element('filters')];
   button.onclick = () => {
     box.hidden = !box.hidden;

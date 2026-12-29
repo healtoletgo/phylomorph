@@ -15,7 +15,12 @@ import { endOf, mirroredWay, type Went } from './went.ts';
 
 /** one pose of the library */
 export interface Entry {
+  /** its official name, which no other has */
   name: string;
+  /** what else it is called */
+  synonyms: string[];
+  /** how its trunk, legs and hands are, in words made from where its points are: many have the same */
+  description: string;
   /** what is down */
   on: string;
   /** how many people were seen to hold it; none: it was made by hand, from photographs */
@@ -46,7 +51,7 @@ export interface From {
   credit: string;
 }
 export interface Poses {
-  format: 'poses 3';
+  format: 'poses 4';
   from: From[];
   poses: Entry[];
 }
@@ -62,12 +67,21 @@ export function checkedPoses(poses: Poses, name: string): Poses {
   const wrong = (what: string): never => {
     throw new Error(`${name} is not whole: ${what}. Run movement.ts index.`);
   };
-  if (poses.format !== 'poses 3') wrong(`its format is ${JSON.stringify(poses.format)}, and this reads "poses 3"`);
+  if (poses.format !== 'poses 4') wrong(`its format is ${JSON.stringify(poses.format)}, and this reads "poses 4"`);
   for (const one of poses.from)
     for (const key of ['source', 'url', 'licence', 'credit'] as const)
       if (!one[key]) wrong(`something it is from has no ${key}`);
+  const names = new Set<string>();
+  for (const { name: pose } of poses.poses) {
+    if (!pose || names.has(pose.toLowerCase()))
+      wrong(`${pose ? `two poses are called "${pose}"` : 'a pose has no name'}`);
+    names.add(pose.toLowerCase());
+  }
   const own = new Set(poses.poses.filter((one) => !one.variantOf).map((one) => one.name));
-  for (const { name: pose, takes, page, holds, sources, variantOf } of poses.poses) {
+  for (const { name: pose, takes, page, holds, sources, synonyms, description, variantOf } of poses.poses) {
+    if (!Array.isArray(synonyms) || !description) wrong(`"${pose}" needs synonyms, if only none, and a description`);
+    const other = synonyms.find((one) => names.has(one.toLowerCase()));
+    if (other) wrong(`"${other}" is a synonym of "${pose}" and also the name of a pose`);
     if (variantOf && (!own.has(variantOf.pose) || typeof variantOf.otherSide !== 'boolean'))
       wrong(`"${pose}" is a variant of ${JSON.stringify(variantOf)}, which is no pose that has variants`);
     if (Boolean(takes) === Boolean(page)) wrong(`"${pose}" needs either its takes or its page`);

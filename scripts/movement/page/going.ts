@@ -27,10 +27,9 @@ export function going(
     element<HTMLButtonElement>('other'),
   ];
   // (it begins in the pose that most people hold standing)
-  const first = Math.max(
-    0,
-    poses.findIndex((pose) => pose.name.startsWith('standing, both hands down')),
-  );
+  const first = poses.findIndex((pose) => pose.description === 'standing, both hands down');
+  if (first < 0)
+    throw new Error('No pose of the library stands with both hands down, and the body begins in that one.');
   /** those it goes on to by itself: poses, not their variants */
   const own = poses.flatMap((pose, i) => (pose.variantOf ? [] : [i]));
   let now: Pose = poseOf(body, poses[first] as Entry);

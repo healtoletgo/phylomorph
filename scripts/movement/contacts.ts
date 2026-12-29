@@ -286,7 +286,7 @@ export function moving(body: Body, given: Take): Moving {
     if (w > 0 && l && r) {
       const now = fk(body, pose);
       const [a, b] = [now.wp[limbs.hand.L.end] as V, now.wp[limbs.hand.R.end] as V];
-      const should = less(l, r);
+      const should = times(less(l, r), grow);
       const off = less(should, less(a, b));
       reach(body, pose, limbs.hand.L, plus(a, off, w / 2), null);
       reach(body, pose, limbs.hand.R, plus(b, off, -w / 2), null);
