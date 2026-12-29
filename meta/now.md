@@ -2,17 +2,17 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten.*
 
-**Written by** Claude, 2026-12-29, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead merges. Fourteen rounds didn't make the transitions human; Shawn is asked whether to turn variation on. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-29, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead merges. The transitions aren't human yet; Shawn is asked whether to turn variation on. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 7ac611c2:** a kept screen 10 ms (was 14 to 15), 71 to 73 screens/s; a picture in one go 0.69 s, drawn whole 0.29. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`). **Shawn: carry out [the plan](design/free.md), in charge, publish often.** Since then: parts draw only the plants and rocks in them, and a piece holds several steps (142 to 25 on the Mac): **his next A14 report judges the parts.** Grass by part: branch `window`. Water moves in kept pictures: **he judges it on the iPhone with `?eye&apart`,** then `SLOW` goes. **Next:** the opening's programs (the bark's are made small). Known: a live person shows through nearer leaves; their shade follows late. He wants **just the benchmark**.
+**A14, build 7ac611c2:** a kept screen 10 ms (was 14 to 15), 71 to 73 screens/s; a picture in one go 0.69 s, drawn whole 0.29. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`). **Shawn: carry out [the plan](design/free.md), in charge, publish often.** Since then: parts draw only the plants and rocks in them, and a piece holds several steps (142 to 25 on the Mac): **his next A14 report judges the parts.** Grass by part: branch `window`. Water moves in kept pictures: **he judges it on the iPhone with `?eye&apart`,** then `SLOW` goes. **Next:** the opening's programs (they hold a quarter less code; **his report tells** if that helps). Known: a live person shows through nearer leaves; their shade follows late. He wants **just the benchmark**.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
 `seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), which lists the known faults). The practices: [`leaves-made-of-less.md`](design/leaves-made-of-less.md). **For Shawn to judge:** the drop now comes in the first breath and closes after the last. **For Shawn:** a selection now takes the light and leaves the breath going; it used to end an attending. **Next:** [`names-left.md`](design/names-left.md), reviewed by Orin, not built: `flowers` goes, `circle` is a strand. It waits for Shawn’s word.
 
-The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: the 17% that pictures got slower since `bf1fedfe`, and a body of one's own.
+The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: pictures 17% slower since `bf1fedfe`, and a body of one's own.
 
 ## The plan, unless he chooses otherwise
 

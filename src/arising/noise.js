@@ -45,24 +45,34 @@ fn rand4(salt: u32, cell: vec3i) -> vec4f {
   let h = hashAt(salt, cell);
   return vec4f(unit01(h), unit01(mix32(h + 0x9e3779b9u)), unit01(mix32(h + 0x3c6ef372u)), unit01(mix32(h + 0xdaa66d2bu)));
 }
+// rand01 of a cell and of the next ones east, north, and both: its four corners at once. A chip's compiler writes every call
+// out in full, and corner by corner this was most of the longest programs (28 December 2026: the opening on a Galaxy A14)
+fn corners01(salt: u32, cell: vec3i) -> vec4f {
+  let c = bitcast<vec3u>(cell);
+  let x = vec2u(c.x, c.x + 1u) * 0x27d4eb2fu;
+  let y = vec2u(c.y, c.y + 1u) * 0x165667b1u;
+  var h = x.xyxy ^ y.xxyy ^ vec4u((salt ^ (c.z * 0x85ebca6bu)) * 0x9e3779b1u);
+  h ^= h >> vec4u(15u); h *= 0x85ebca6bu; h ^= h >> vec4u(13u); h *= 0xc2b2ae35u; h ^= h >> vec4u(16u);
+  return vec4f(h >> vec4u(8u)) * (1.0 / 16777216.0);
+}
 fn vnoise(p: vec2f, salt: u32) -> f32 {
   let fl = floor(p);
   var f = p - fl;
   f = f * f * (3.0 - 2.0 * f);
-  let i = vec2i(fl);
-  return mix(mix(rand01(salt, vec3i(i, 0)), rand01(salt, vec3i(i + vec2i(1, 0), 0)), f.x),
-    mix(rand01(salt, vec3i(i + vec2i(0, 1), 0)), rand01(salt, vec3i(i + vec2i(1, 1), 0)), f.x), f.y);
+  let c = corners01(salt, vec3i(vec2i(fl), 0));
+  let m = mix(c.xz, c.yw, f.x);
+  return mix(m.x, m.y, f.y);
 }
 fn vnoise3(p: vec3f, salt: u32) -> f32 {
   let fl = floor(p);
   var f = p - fl;
   f = f * f * (3.0 - 2.0 * f);
   let i = vec3i(fl);
-  let a = mix(mix(rand01(salt, i), rand01(salt, i + vec3i(1, 0, 0)), f.x),
-    mix(rand01(salt, i + vec3i(0, 1, 0)), rand01(salt, i + vec3i(1, 1, 0)), f.x), f.y);
-  let b = mix(mix(rand01(salt, i + vec3i(0, 0, 1)), rand01(salt, i + vec3i(1, 0, 1)), f.x),
-    mix(rand01(salt, i + vec3i(0, 1, 1)), rand01(salt, i + vec3i(1, 1, 1)), f.x), f.y);
-  return mix(a, b, f.z);
+  let a = corners01(salt, i);
+  let b = corners01(salt, i + vec3i(0, 0, 1));
+  let m = mix(vec4f(a.xz, b.xz), vec4f(a.yw, b.yw), f.x);
+  let n = mix(m.xz, m.yw, f.y);
+  return mix(n.x, n.y, f.z);
 }
 // the same noise (w) and its slope (xyz)
 fn vnoise3Grad(p: vec3f, salt: u32) -> vec4f {
@@ -71,13 +81,8 @@ fn vnoise3Grad(p: vec3f, salt: u32) -> vec4f {
   let u = f * f * (3.0 - 2.0 * f);
   let du = 6.0 * f * (1.0 - f);
   let i = vec3i(fl);
-  var a: vec4f;   // the cell's corners, near and far in z
-  var b: vec4f;
-  for (var k = 0; k < 4; k++) {
-    let c = i + vec3i(k & 1, k >> 1u, 0);
-    a[k] = rand01(salt, c);
-    b[k] = rand01(salt, c + vec3i(0, 0, 1));
-  }
+  let a = corners01(salt, i);   // the cell's corners, near and far in z
+  let b = corners01(salt, i + vec3i(0, 0, 1));
   let m = mix(a, b, u.z);
   let d = b - a;
   return vec4f(du.x * mix(m.y - m.x, m.w - m.z, u.y), du.y * mix(m.z - m.x, m.w - m.y, u.x),

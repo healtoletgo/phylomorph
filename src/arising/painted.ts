@@ -29,10 +29,12 @@ struct Spot { height: f32, upward: f32, chance: f32, formChance: f32, turns: boo
   around: f32, width: f32, finest: f32,
   place: vec3f }   // on the form as it was made, from its foot, metres: east, up and south
 /** hash.ts, noiseAt, bit for bit but for the last places of its sums */
-fn spotHash(a: i32, b: i32, c: i32) -> f32 {
-  var h = (bitcast<u32>(a) * 0x27d4eb2fu) ^ (bitcast<u32>(b) * 0x165667b1u) ^ (bitcast<u32>(c) * 0x9e3779b1u);
-  h ^= h >> 15u; h *= 0x85ebca6bu; h ^= h >> 13u; h *= 0xc2b2ae35u; h ^= h >> 16u;
-  return f32(h >> 8u) / 16777216.0;
+fn spotCorners(a: i32, b: i32, c: i32) -> vec4f {   // of a cell: itself, the next east, the next up, and both (noise.js, corners01)
+  let x = vec2u(bitcast<u32>(a), bitcast<u32>(a) + 1u) * 0x27d4eb2fu;
+  let y = vec2u(bitcast<u32>(b), bitcast<u32>(b) + 1u) * 0x165667b1u;
+  var h = x.xyxy ^ y.xxyy ^ vec4u(bitcast<u32>(c) * 0x9e3779b1u);
+  h ^= h >> vec4u(15u); h *= 0x85ebca6bu; h ^= h >> vec4u(13u); h *= 0xc2b2ae35u; h ^= h >> vec4u(16u);
+  return vec4f(h >> vec4u(8u)) / 16777216.0;
 }
 fn spotNoise(x: f32, y: f32, z: f32, seed: f32) -> f32 {
   let p = vec3f(x, y, z);
@@ -40,13 +42,11 @@ fn spotNoise(x: f32, y: f32, z: f32, seed: f32) -> f32 {
   let f = p - floor(p);
   let u = f * f * (3.0 - 2.0 * f);
   let salt = bitcast<i32>(bitcast<u32>(i32(floor(seed * 65536.0))) * 0x85ebca6bu);
-  let low = at.z ^ salt;
-  let high = (at.z + 1) ^ salt;
-  let near = mix(mix(spotHash(at.x, at.y, low), spotHash(at.x + 1, at.y, low), u.x),
-    mix(spotHash(at.x, at.y + 1, low), spotHash(at.x + 1, at.y + 1, low), u.x), u.y);
-  let far = mix(mix(spotHash(at.x, at.y, high), spotHash(at.x + 1, at.y, high), u.x),
-    mix(spotHash(at.x, at.y + 1, high), spotHash(at.x + 1, at.y + 1, high), u.x), u.y);
-  return mix(near, far, u.z);
+  let near = spotCorners(at.x, at.y, at.z ^ salt);
+  let far = spotCorners(at.x, at.y, (at.z + 1) ^ salt);
+  let m = mix(vec4f(near.xz, far.xz), vec4f(near.yw, far.yw), u.x);
+  let n = mix(m.xz, m.yw, u.y);
+  return mix(n.x, n.y, u.z);
 }
 ${programs
   .map(

@@ -419,12 +419,13 @@ fn pieceOf(place: u32) -> u32 {
   var sideB: vec3f;
   var wide = halves;
   var o: Lit;
+  // (asked for once, by a leaf in its middle and by wood at its beginning: each call is written out in full by the compiler)
+  var one = lightAt(select(a, mid, leaf), plant, leaf, piece.on.xyz, shoot);
   if leaf {
     // one under two pixels wide is drawn two wide, and thinner by as much
     let k = max(1.0, px / halves.x);
     sideA = normalize(cross(b - a, toEye) + vec3f(1e-6, 0.0, 0.0));
     sideB = sideA;
-    var one = lightAt(mid, plant, true, piece.on.xyz, shoot);
     // (a leaf is lit by itself, as what is solid is by its depth: attention.js; and more, for its shoots shade one another)
     let ringed = 1.0 + mix(5.0, 2.2, ring.dark) * ringLight(ringAt(turned(mid), ring), ring);
     one.sun *= ringed;
@@ -444,7 +445,6 @@ fn pieceOf(place: u32) -> u32 {
     o.light = vec4u(paintIn(tint * one.sun), paintIn(tint * one.sky), paintIn(through * one.sun), paintIn(one.air + glow));
     o.rest = pack2x16float(vec2f(0.0, px));
   } else {
-    let one = lightAt(a, plant, false, piece.on.xyz, shoot);
     let two = lightAt(b, plant, false, piece.on.xyz, shoot);
     sideA = normalize(cross(piece.on.xyz, normalize(-a)) + vec3f(1e-6, 0.0, 0.0));
     sideB = normalize(cross(unpacked(shoot), normalize(-b)) + vec3f(1e-6, 0.0, 0.0));

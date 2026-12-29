@@ -8,6 +8,8 @@ import { programAt, programsIn, SOLID_PAINTED_WGSL, withMore } from './painted.t
 
 /** numbers a rock's light is drawn with */
 const EACH = 12;
+/** spots of a rock that are asked for its light: its top and four sides */
+const SPOTS = 5;
 /** the end of a program that gives no light (language/eval.ts): what it paints has none round it */
 const DARK = /vec3f\(0\.0\)\);\s*$/;
 
@@ -17,11 +19,14 @@ struct Halo { @builtin(position) clip: vec4f, @location(0) p: vec2f, @location(1
   // (a spot as large as the whole rock is as bright as the rock is on the whole, so that a few of them tell)
   let whole = max(size.x, size.y);
   let own = pow(stone.rgb, vec3f(2.2));
-  var light = solidAt(size.z, own, size.x, vec3f(0.0, size.x, 0.0), 1.0, size.w, whole).glow;
-  for (var i = 0; i < 4; i++) {
-    let a = 1.5708 * f32(i);
+  var light = vec3f(0.0);
+  // (its top, then its four sides. How many comes with the rock: a compiler that knows it writes the rocks' whole painting out
+  // as many times, and this small program was the longest of all to build)
+  for (var i = 0; i < i32(stone.w); i++) {
+    let a = 1.5708 * f32(i - 1);
     let side = vec3f(0.4 * size.y * cos(a), 0.5 * size.x, 0.4 * size.y * sin(a));
-    light += solidAt(size.z, own, size.x, side, 0.0, size.w, whole).glow;
+    let top = i == 0;
+    light += solidAt(size.z, own, size.x, select(side, vec3f(0.0, size.x, 0.0), top), select(0.0, 1.0, top), size.w, whole).glow;
   }
   let p = vec2f(f32(id & 1u), f32(id >> 1u)) * 2.0 - 1.0;
   let far = length(foot.xyz);
@@ -99,7 +104,7 @@ export async function createHalos(
       all.flatMap((r) => [
         ...[r.x, height(r.x, -r.z) - eye, -r.z, 1],
         ...[r.height, r.width, programAt(programs, r.program), formChance(r.number)],
-        ...[...r.colour, 0],
+        ...[...r.colour, SPOTS],
       ]),
     );
     const usage = GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST;
