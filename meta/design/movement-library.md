@@ -90,6 +90,14 @@ by when they change what they rest on, such as hands and knees, a squat or sitti
 180 pairs taken at random that it was not made with, 119 had something no recorded person does, and 75 have now (2026-12-29). Of the poses
 that came from still pictures, the yoga ones, no way in or out was ever recorded, and most of what is left is there.
 
+For the yoga poses the ways that are taught are tried too: `ways-in.ts` says which pose each is gone into from, as Firefly from a squat. It was
+read from the descriptions of Open Yoga Poses (CC BY-SA 4.0), whose poses they are. It mends little by the count (75 to 72 of the same 180),
+and most of its ways are the ones a teacher would say.
+
+What is counted is what is broken, not what is natural. In 13 hard pairs Kimodo's best of three had three times as many things wrong as ours,
+and by way of our in-between poses no fewer; yet of the three pairs looked at in pictures it went more as a person would: up from a crossed
+seat by one knee, and into Wild thing by sitting back and reaching behind. So it is worth learning ways from, more than showing as it is.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by

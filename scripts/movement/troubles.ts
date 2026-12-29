@@ -34,8 +34,48 @@ const angle = (a: V, b: V): number =>
   Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (long(a) * long(b))))) *
   (180 / Math.PI);
 
-/** how much is wrong with a way: 0 where nothing is worse than in people's own moves */
-export function troubling(body: Body): (at: (seconds: number) => Pose, seconds: number) => number {
+/** at every so many looks, sparser first; the last is all of them */
+const SPARSELY = [4, 2, 1];
+interface Look {
+  deep: number[];
+  bent: number[];
+  high: number;
+  lean: number;
+  out: number;
+}
+/** what is wrong in some looks at a way, in their order */
+function found(looks: readonly Look[], first: Look, last: Look): Record<keyof typeof PEOPLE, number> {
+  const most = (of: (one: Look) => number): number => looks.reduce((sum, one) => Math.max(sum, of(one)), 0);
+  const outs = looks.map((one) => one.out).sort((a, b) => b - a);
+  return {
+    through: most((one) =>
+      Math.max(...one.deep.map((d, k) => d - Math.max(first.deep[k] as number, last.deep[k] as number))),
+    ),
+    falls: (outs[Math.floor((looks.length - 1) * 0.1)] as number) - Math.max(first.out, last.out),
+    leans: most((one) => one.lean) - Math.max(first.lean, last.lean),
+    bobs:
+      looks.slice(1).reduce((sum, one, i) => sum + Math.abs(one.high - (looks[i] as Look).high), 0) -
+      Math.abs(last.high - first.high),
+    strays: most((one) =>
+      Math.max(
+        ...one.bent.map((d, k) => {
+          const [a, b] = [first.bent[k], last.bent[k]] as [number, number];
+          return Math.max(d - Math.max(a, b), Math.min(a, b) - d);
+        }),
+      ),
+    ),
+  };
+}
+const amount = (wrong: Record<keyof typeof PEOPLE, number>, all: boolean): number =>
+  (Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]).reduce((so, key) => {
+    const share = wrong[key] / PEOPLE[key];
+    if (share < NEARLY || (key === 'falls' && !all)) return so;
+    return so + ANY + Math.max(0, Math.min(MOST, share - 1));
+  }, 0);
+
+/** how much is wrong with a way: 0 where nothing is worse than in people's own moves.
+ * With `enough` it stops once so much is found, and says at least that. */
+export function troubling(body: Body): (at: (seconds: number) => Pose, seconds: number, enough?: number) => number {
   const weight = weigher(body);
   const bone = (name: string): number => {
     const i = body.h.bones.indexOf(name);
@@ -48,7 +88,7 @@ export function troubling(body: Body): (at: (seconds: number) => Pose, seconds: 
     [`upperleg01.${side}`, `lowerleg01.${side}`, `foot.${side}`].map(bone),
   ]) as [number, number, number][];
   const [root, neck] = [bone('root'), bone('neck01')];
-  const look = ({ wp, ...rest }: Skeleton) => {
+  const look = ({ wp, ...rest }: Skeleton): Look => {
     const at = (i: number): V => wp[i] as V;
     return {
       deep: pairs.map(([a, b, c, d, thick]) => Math.max(0, thick - gap(at(a), at(b), at(c), at(d)))),
@@ -58,34 +98,21 @@ export function troubling(body: Body): (at: (seconds: number) => Pose, seconds: 
       out: weight({ wp, ...rest }) ?? 0.3,
     };
   };
-  return (at, seconds) => {
+  return (at, seconds, enough = Infinity) => {
     const count = Math.max(LEAST, Math.round(seconds * LOOKS));
-    const looks = Array.from({ length: count + 1 }, (_, i) => look(fk(body, at((seconds * i) / count))));
-    const [first, last] = [looks[0], looks.at(-1)] as [(typeof looks)[number], (typeof looks)[number]];
-    const most = (of: (one: (typeof looks)[number]) => number): number =>
-      looks.reduce((sum, one) => Math.max(sum, of(one)), 0);
-    const outs = looks.map((one) => one.out).sort((a, b) => b - a);
-    const found = {
-      through: most((one) =>
-        Math.max(...one.deep.map((d, k) => d - Math.max(first.deep[k] as number, last.deep[k] as number))),
-      ),
-      falls: (outs[Math.floor(count * 0.1)] as number) - Math.max(first.out, last.out),
-      bobs:
-        looks.slice(1).reduce((sum, one, i) => sum + Math.abs(one.high - (looks[i] as typeof one).high), 0) -
-        Math.abs(last.high - first.high),
-      leans: most((one) => one.lean) - Math.max(first.lean, last.lean),
-      strays: most((one) =>
-        Math.max(
-          ...one.bent.map((d, k) => {
-            const [a, b] = [first.bent[k], last.bent[k]] as [number, number];
-            return Math.max(d - Math.max(a, b), Math.min(a, b) - d);
-          }),
-        ),
-      ),
+    const looks: Look[] = [];
+    const see = (i: number): void => {
+      looks[i] ??= look(fk(body, at((seconds * i) / count)));
     };
-    return (Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]).reduce((sum, key) => {
-      const share = found[key] / PEOPLE[key];
-      return share < NEARLY ? sum : sum + ANY + Math.max(0, Math.min(MOST, share - 1));
-    }, 0);
+    see(0);
+    see(count);
+    const [first, last] = [looks[0], looks[count]] as [Look, Look];
+    // (sparsely first: all but the weight can only be worse the more is looked at, so that a bad way is soon given up)
+    for (const every of SPARSELY) {
+      for (let i = 0; i < count; i += every) see(i);
+      const wrong = amount(found(Object.values(looks), first, last), every === 1);
+      if (every === 1 || wrong >= enough) return wrong;
+    }
+    throw new Error('A way was never looked at in full (SPARSELY in troubles.ts must end with 1).');
   };
 }
