@@ -1,4 +1,4 @@
-// The library as it is kept: poses, rules and links, all under CC BY-SA 4.0 (library/LICENSES.md).
+// The library as it is kept: poses, rules and links, not for commercial use (library/LICENSES.md says on what terms).
 import fs from 'node:fs';
 import { checkedPoses, type Entry, type Links, type Poses } from './library.ts';
 import type { Rules } from './route.ts';
@@ -27,10 +27,10 @@ export const everyPose = (): Entry[] => wholeLibrary().poses;
 export const wholeRules = (): Rules => read('rules.json', 'learn') as Rules;
 export const wholeLinks = (): Links => read('links.json', 'link') as Links;
 
-/** Refuse a source whose terms what is made from it could not be given on under CC BY-SA 4.0: not for sale, not changed, or private. */
+/** Refuse a source whose terms what is made from it could not be shared: it may not be changed or given on, or is private. One that is not for commercial use may be, as the library is not. */
 export function fits(licence: string, name: string): void {
-  if (/\bNC\b|non-?commercial|\bND\b|no-?deriv|^private/i.test(licence))
+  if (/\bND\b|no-?deriv|^private|research (use )?only|no redistribution/i.test(licence))
     throw new Error(
-      `${name} is under "${licence}", and the library is CC BY-SA 4.0, which cannot take it. Remove its takes.`,
+      `${name} is under "${licence}", and what is made from it could not be shared in the library (library/LICENSES.md). Remove its takes.`,
     );
 }

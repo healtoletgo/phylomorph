@@ -10,11 +10,12 @@ Phylomorph (the library, its source code, and the documents
 in this repository) is the Work, offered under the terms below.
 
 The movement data in scripts/movement/library is not part of the Work. It is
-a separate work under the Creative Commons Attribution-ShareAlike 4.0
-International license, and is kept beside the Work as part of a Collection.
-scripts/movement/library/LICENSE is that license, and LICENSES.md beside it
-names what the data was made from. Nothing below applies to it or limits
-what its own license allows.
+a separate work under the Creative Commons Attribution-NonCommercial-
+ShareAlike 4.0 International license, but for parts of it that stay under
+Attribution-ShareAlike 4.0, and is kept beside the Work as part of a
+Collection. LICENSES.md in that folder says which parts, and names what the
+data was made from; the two licenses are beside it. Nothing below applies to
+the data or limits what its own licenses allow.
 
 THE WORK (AS DEFINED BELOW) IS PROVIDED UNDER THE TERMS OF THIS COPYFARLEFT
 PUBLIC LICENSE ("LICENSE"). THE WORK IS PROTECTED BY COPYRIGHT AND ALL OTHER

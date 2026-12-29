@@ -98,6 +98,10 @@ What is counted is what is broken, not what is natural. In 13 hard pairs Kimodo'
 and by way of our in-between poses no fewer; yet of the three pairs looked at in pictures it went more as a person would: up from a crossed
 seat by one knee, and into Wild thing by sitting back and reaching behind. So it is worth learning ways from, more than showing as it is.
 
+NVIDIA's MotionBricks was tried on the same 13 (its weights under the NVIDIA Open Model Agreement, which Shawn accepted on 2026-12-29). It
+makes a move in under a second on the processor alone, and only one for each pair. It had more wrong than Kimodo, and far from everyday poses
+it loses its way: to Wild thing it lies down first. Kimodo stays the one to learn from.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by
