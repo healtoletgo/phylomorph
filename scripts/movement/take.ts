@@ -14,6 +14,24 @@ export interface Source {
   /** when it was recorded, where that is known: ISO 8601, in universal time */
   recorded?: string;
 }
+/** a pose of the library, or its other side */
+export interface Posed {
+  pose: string;
+  otherSide: boolean;
+}
+export interface Between {
+  from: Posed;
+  to: Posed;
+}
+export interface Generated {
+  /** the model and its revision, and the seed: with the same poses they make the same take */
+  model: string;
+  seed: number;
+  /** the two poses that it goes between */
+  between: Between;
+  /** how far it was from each of them, metres, the mean over the joints */
+  missed: [first: number, last: number];
+}
 export interface Take {
   format: 'take 1';
   name: string;
@@ -27,6 +45,8 @@ export interface Take {
   /** the points the reader worked out, and did not read */
   worked: Point[];
   points: Point[];
+  /** where a model generated it, and no person moved so */
+  generated?: Generated;
   /** seconds */
   times: number[];
   /** for each time, each point's x, y, z in metres, y up, or null where it was not seen */
@@ -53,6 +73,17 @@ export function checked(take: Take): Take {
   if (take.sizes !== 'measured' && take.sizes !== 'estimated')
     wrong('its sizes are neither "measured" nor "estimated"');
   for (const point of take.points) if (!POINTS.includes(point)) wrong(`"${point}" is no point of a body`);
+  if (take.generated) {
+    const { model, seed, between, missed } = take.generated;
+    if (!model || !Number.isInteger(seed)) wrong('it was generated, and its model or its seed is not said');
+    if (typeof between !== 'object' || !between) wrong('it does not say which two poses it goes between');
+    for (const end of ['from', 'to'] as const) {
+      const one = between[end];
+      if (typeof one?.pose !== 'string' || typeof one.otherSide !== 'boolean') wrong(`its "${end}" is no pose`);
+    }
+    if (!Array.isArray(missed) || missed.length !== 2 || !missed.every((x) => Number.isFinite(x) && x >= 0))
+      wrong('it does not say how far it was from its two poses');
+  }
   if (new Set(take.points).size !== take.points.length) wrong('it names a point twice');
   if (!take.times.length) wrong('it has no frames');
   if (take.times.length !== take.frames.length)

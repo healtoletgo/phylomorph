@@ -72,6 +72,24 @@ fours, Balanced on the hands, Upside down), and all else is said under the stage
 back from where the points are; `PLACED` in `names.ts` puts the few that a person would look for elsewhere. The filter and the search use the
 same words, with what people were doing and any feeling that they acted.
 
+## Side by side, and what a model generates
+
+The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by
+side* shows several ways between the last two poses on one clock: the usual one, the same with a seed, and what a model generated. Each begins
+exactly in the first pose, not where the body happened to be.
+
+NVIDIA's Kimodo runs on this computer (`kimodo.ts`, `kimodo.py`): it is told where the joints are in the two poses, on its own skeleton, and
+makes what is between, with no words. A clip of its is a take whose `generated` names the model, the seed, the two poses, and how far it was
+from them; `fitted.ts` puts it on our body and makes that up. Three rules:
+
+- **Only people teach how people move.** `index` and `learn` never read these takes.
+- **They stay on this computer,** and change no way that the library goes by itself, until Shawn chooses.
+- **The model fills the time that it is given,** and waits when it has too much, so the waits are cut.
+
+It needs, in `refs/mocap/kimodo/`: `src` (github.com/nv-tlabs/kimodo at e1c219c), `weights/Kimodo-SOMA-RP-v1.2` (Hugging Face, revision
+0e3c890, under the NVIDIA Open Model License, which Shawn accepted on 2026-12-29), `soma.json` (its skeleton's joints at rest) and `env` (Python 3.12
+with PyTorch 2.9.1: the newest has lost a part that Kimodo uses; `installed.txt` lists the rest).
+
 ## Commands
 
 `node scripts/movement/movement.ts fetch | read | retarget | index | show`. `show` opens the page: the library, the body going

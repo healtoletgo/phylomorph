@@ -7,9 +7,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { kept } from './kept.ts';
+import { hasKimodo, makeMoves } from './kimodo.ts';
+import { poseOf, traveller } from './library.ts';
 import { wholeLibrary, wholeLinks, wholeRules } from './library-files.ts';
 import { POINTS, type Point } from './points.ts';
-import { checked, type Take } from './take.ts';
+import { body } from './rig.ts';
+import { type Between, checked, type Generated, type Take } from './take.ts';
 
 const PORT = 4747;
 /** the largest take the page may send, bytes: half an hour of one camera */
@@ -41,6 +44,7 @@ interface Listed {
   name: string;
   says: string;
   seconds: number;
+  generated?: Generated;
 }
 class Refused extends Error {
   readonly status: number;
@@ -87,7 +91,17 @@ function takes(): { takes: Listed[]; broken: string[] } {
         if (entry?.at !== at) {
           const take = checked(JSON.parse(fs.readFileSync(full, 'utf8')) as Take);
           const seconds = take.times.at(-1) ?? 0;
-          entry = { at, listed: { source: source.name, file, name: take.name, says: take.says, seconds } };
+          entry = {
+            at,
+            listed: {
+              source: source.name,
+              file,
+              name: take.name,
+              says: take.says,
+              seconds,
+              ...(take.generated && { generated: take.generated }),
+            },
+          };
           listed.set(full, entry);
           fresh.push(full);
         }
@@ -161,6 +175,38 @@ async function bodyOf(req: IncomingMessage): Promise<string> {
   return Buffer.concat(parts).toString('utf8');
 }
 
+/** the library as the ways are made of it, read when the first is asked for */
+let going: { poses: ReturnType<typeof wholeLibrary>['poses']; to: ReturnType<typeof traveller>['to'] } | null = null;
+/** Have Kimodo make moves between two poses of the library, as long as ours takes, and to where ours would come to. */
+function generate(text: string): Promise<number> {
+  let sent: Partial<Between> | null;
+  try {
+    sent = JSON.parse(text) as Partial<Between> | null;
+  } catch (error) {
+    throw new Refused(400, `What was asked for is not JSON: ${(error as Error).message}`);
+  }
+  if (!going) {
+    const { poses } = wholeLibrary();
+    going = { poses, to: traveller(body, wholeRules(), poses, wholeLinks()).to };
+  }
+  const { poses, to } = going;
+  const find = (end: 'from' | 'to'): { pose: string; otherSide: boolean; at: number } => {
+    const { pose, otherSide } = sent?.[end] ?? {};
+    const at = poses.findIndex(({ name }) => name === pose);
+    if (at < 0 || typeof otherSide !== 'boolean')
+      throw new Refused(400, `No pose of the library is ${JSON.stringify(pose)}, to go ${end}.`);
+    return { pose: pose as string, otherSide, at };
+  };
+  const [first, last] = [find('from'), find('to')];
+  const start = poseOf(body, poses[first.at] as (typeof poses)[number], first.otherSide);
+  const way = to(start, last.at, last.otherSide);
+  const between: Between = {
+    from: { pose: first.pose, otherSide: first.otherSide },
+    to: { pose: last.pose, otherSide: last.otherSide },
+  };
+  return makeMoves(between, start, way.at(way.seconds), way.seconds);
+}
+
 export async function show(words: string[]): Promise<void> {
   const asked = words[0] === undefined ? PORT : Number(words[0]);
   if (!Number.isInteger(asked) || asked < 0 || asked > 65535)
@@ -186,18 +232,18 @@ export async function show(words: string[]): Promise<void> {
     '/rules.json': ['application/json', once(JSON.stringify(wholeRules()))],
     '/blendshapes.json': ['application/json', once(fs.readFileSync(here('library/blendshapes.json')))],
     '/poses.json': ['application/json', once(JSON.stringify(wholeLibrary()))],
-    '/takes.json': ['application/json', () => JSON.stringify(takes())],
+    '/takes.json': ['application/json', () => JSON.stringify({ ...takes(), generates: hasKimodo() })],
   };
   let address = '';
 
-  const send = (res: ServerResponse, status: number, type: string, body: Buffer | string | Uint8Array) => {
+  const send = (res: ServerResponse, status: number, type: string, content: Buffer | string | Uint8Array) => {
     res.writeHead(status, {
       'content-type': type,
       'content-security-policy': POLICY,
       'x-content-type-options': 'nosniff',
       'cache-control': 'no-store',
     });
-    res.end(body);
+    res.end(content);
   };
   async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.headers.host !== address) throw new Refused(403, `This page is only at http://${address}/.`);
@@ -217,6 +263,12 @@ export async function show(words: string[]): Promise<void> {
       process.stdout.write(`show: kept ${to}\n`);
       send(res, 201, 'application/json', JSON.stringify({ file: `${take.says}.json` }));
       return;
+    }
+    if (req.method === 'POST' && url === '/generate') {
+      if (req.headers.origin !== `http://${address}` || req.headers['content-type'] !== 'application/json')
+        throw new Refused(403, 'Only this page may ask for moves.');
+      const count = await generate(await bodyOf(req));
+      return send(res, 201, 'application/json', JSON.stringify({ count }));
     }
     if (req.method !== 'GET') throw new Refused(405, `${req.method} is not done here.`);
     const known = fixed[url];

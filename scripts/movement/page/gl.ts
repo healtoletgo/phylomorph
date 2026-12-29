@@ -51,6 +51,8 @@ export interface Stage {
   set: (sk: Skeleton) => number;
   /** @param over what it is looked at about, from afar, and @param head from near */
   draw: (lift: number, figure: Figure | null, over: V, head: V) => void;
+  /** draw a body in each of these parts of the stage, all looked at from the same way */
+  drawSides: (sides: readonly { within: HTMLElement; sk: Skeleton }[]) => void;
   /** where it is looked at from */
   looked: () => { yaw: number; pitch: number; far: number; mirrored: boolean };
   /** show it as a mirror does; nothing but the view is turned over */
@@ -126,6 +128,64 @@ function rowOf(canvas: HTMLCanvasElement): number {
   ) as [DOMRect, DOMRect, DOMRect];
   return face.width + hands.width > 0.8 * stage.width ? stage.bottom - face.top : 0;
 }
+/** where it is looked at from: drag turns, scrolling comes nearer */
+function lookingOn(canvas: HTMLCanvasElement) {
+  let [yaw, pitch, far] = [0.45, 0.18, 4];
+  let [held, mirrored]: [[number, number] | null, boolean] = [null, false];
+  canvas.addEventListener('pointerdown', (e) => {
+    held = [e.clientX, e.clientY];
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!held) return;
+    // (what is under the finger goes with it, in a mirror too)
+    yaw += (e.clientX - held[0]) * (mirrored ? 0.008 : -0.008);
+    pitch = Math.max(-0.1, Math.min(1.4, pitch + (e.clientY - held[1]) * 0.008));
+    held = [e.clientX, e.clientY];
+  });
+  for (const end of ['pointerup', 'pointercancel'])
+    canvas.addEventListener(end, () => {
+      held = null;
+    });
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      far = Math.max(0.45, Math.min(12, far * Math.exp(e.deltaY * 0.001)));
+    },
+    { passive: false },
+  );
+
+  /** projection times the turn and place of the eye, column by column */
+  function viewing(over: V, aspect: number): { view: Float32Array; eye: V } {
+    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+    const back: V = [sy * cp, sp, cy * cp];
+    const right: V = [cy, 0, -sy];
+    const up: V = [-sy * sp, cp, -cy * sp];
+    const eye = over.map((x, i) => x + (back[i] as number) * far) as V;
+    const d = (a: V) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2];
+    // (where it is narrow there is still room for a body with its arms out)
+    const [f, near, end] = [2.4 * Math.min(1, aspect / 0.8), 0.1, 60];
+    const rows = [
+      [...right, -d(right)].map((x) => ((mirrored ? -x : x) * f) / aspect),
+      [...up, -d(up)].map((x) => x * f),
+      [...back, -d(back)].map(
+        (x, i) => (-x * (end + near)) / (end - near) - (i === 3 ? (2 * end * near) / (end - near) : 0),
+      ),
+      [...back, -d(back)].map((x) => -x),
+    ];
+    const view = new Float32Array(16);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) view[c * 4 + r] = rows[r]?.[c] as number;
+    return { view, eye: back };
+  }
+  return {
+    viewing,
+    looked: () => ({ yaw, pitch, far, mirrored }),
+    mirrorView(on: boolean): void {
+      mirrored = on;
+    },
+  };
+}
 export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl)
@@ -172,54 +232,8 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(floor), gl.STATIC_DRAW);
   const sticks = made(false);
 
-  // where it is looked at from: drag turns, scrolling comes nearer
-  let [yaw, pitch, far] = [0.45, 0.18, 4];
-  let [held, mirrored]: [[number, number] | null, boolean] = [null, false];
-  canvas.addEventListener('pointerdown', (e) => {
-    held = [e.clientX, e.clientY];
-    canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!held) return;
-    // (what is under the finger goes with it, in a mirror too)
-    yaw += (e.clientX - held[0]) * (mirrored ? 0.008 : -0.008);
-    pitch = Math.max(-0.1, Math.min(1.4, pitch + (e.clientY - held[1]) * 0.008));
-    held = [e.clientX, e.clientY];
-  });
-  for (const end of ['pointerup', 'pointercancel'])
-    canvas.addEventListener(end, () => {
-      held = null;
-    });
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      far = Math.max(0.45, Math.min(12, far * Math.exp(e.deltaY * 0.001)));
-    },
-    { passive: false },
-  );
-
-  /** projection times the turn and place of the eye, column by column */
-  function viewing(over: V, aspect: number): { view: Float32Array; eye: V } {
-    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-    const back: V = [sy * cp, sp, cy * cp];
-    const right: V = [cy, 0, -sy];
-    const up: V = [-sy * sp, cp, -cy * sp];
-    const eye = over.map((x, i) => x + (back[i] as number) * far) as V;
-    const d = (a: V) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2];
-    const [f, near, end] = [2.4, 0.1, 60];
-    const rows = [
-      [...right, -d(right)].map((x) => ((mirrored ? -x : x) * f) / aspect),
-      [...up, -d(up)].map((x) => x * f),
-      [...back, -d(back)].map(
-        (x, i) => (-x * (end + near)) / (end - near) - (i === 3 ? (2 * end * near) / (end - near) : 0),
-      ),
-      [...back, -d(back)].map((x) => -x),
-    ];
-    const view = new Float32Array(16);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) view[c * 4 + r] = rows[r]?.[c] as number;
-    return { view, eye: back };
-  }
+  const lookedFrom = lookingOn(canvas);
+  const { viewing } = lookedFrom;
   let posed: Skeleton | null = null;
   const closeup = closeupsOf(body);
   /** the whole scene from one place: the floor, and the body `lift` metres over where its bones are */
@@ -264,39 +278,63 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     }
     on.disable(on.SCISSOR_TEST);
   }
+  function set(sk: Skeleton): number {
+    let low = Infinity;
+    for (const m of meshes) skinned(m.mesh, sk, m.out);
+    const [skin, shirt] = meshes.map((m) => m.out) as [Float32Array, Float32Array];
+    relax(shirt, skin);
+    for (const m of meshes) {
+      facing(m.out, m.tri, m.normals);
+      for (let i = 1; i < m.out.length; i += 3) low = Math.min(low, m.out[i] as number);
+      gl?.bindBuffer(gl.ARRAY_BUFFER, m.at);
+      gl?.bufferData(gl.ARRAY_BUFFER, m.out, gl.DYNAMIC_DRAW);
+      gl?.bindBuffer(gl.ARRAY_BUFFER, m.normal);
+      gl?.bufferData(gl.ARRAY_BUFFER, m.normals, gl.DYNAMIC_DRAW);
+    }
+    posed = sk;
+    return low;
+  }
+  /** the canvas as large as it is shown, and empty */
+  function cleared(on: WebGL2RenderingContext): [w: number, h: number] {
+    const [w, h] = [canvas.clientWidth, canvas.clientHeight].map((x) => Math.round(x * devicePixelRatio)) as [
+      number,
+      number,
+    ];
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    on.clearColor(0.12, 0.14, 0.17, 1);
+    on.clear(on.COLOR_BUFFER_BIT | on.DEPTH_BUFFER_BIT);
+    on.enable(on.DEPTH_TEST);
+    return [w, h];
+  }
   return {
-    set(sk) {
-      let low = Infinity;
-      for (const m of meshes) skinned(m.mesh, sk, m.out);
-      const [skin, shirt] = meshes.map((m) => m.out) as [Float32Array, Float32Array];
-      relax(shirt, skin);
-      for (const m of meshes) {
-        facing(m.out, m.tri, m.normals);
-        for (let i = 1; i < m.out.length; i += 3) low = Math.min(low, m.out[i] as number);
-        gl.bindBuffer(gl.ARRAY_BUFFER, m.at);
-        gl.bufferData(gl.ARRAY_BUFFER, m.out, gl.DYNAMIC_DRAW);
-        gl.bindBuffer(gl.ARRAY_BUFFER, m.normal);
-        gl.bufferData(gl.ARRAY_BUFFER, m.normals, gl.DYNAMIC_DRAW);
+    set,
+    drawSides(sides) {
+      cleared(gl);
+      const stage = canvas.getBoundingClientRect();
+      const root = body.h.parents.indexOf(-1);
+      for (const { within, sk } of sides) {
+        const { left, bottom, width, height } = within.getBoundingClientRect();
+        if (!width || !height) continue;
+        set(sk);
+        const at = sk.wp[root] as V;
+        const part = [left - stage.left, stage.bottom - bottom, width, height].map((x) =>
+          Math.round(x * devicePixelRatio),
+        ) as [number, number, number, number];
+        gl.viewport(...part);
+        const { view, eye } = viewing([at[0], 0.85, at[2]], width / height);
+        drawScene(view, eye, 0);
       }
-      posed = sk;
-      return low;
     },
-    looked: () => ({ yaw, pitch, far, mirrored }),
-    mirrorView(on) {
-      mirrored = on;
-    },
+    looked: lookedFrom.looked,
+    mirrorView: lookedFrom.mirrorView,
     draw(lift, figure, over, head) {
-      const [w, h] = [canvas.clientWidth, canvas.clientHeight].map((x) => Math.round(x * devicePixelRatio)) as [
-        number,
-        number,
-      ];
-      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-      gl.clearColor(0.12, 0.14, 0.17, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.DEPTH_TEST);
+      const [w, h] = cleared(gl);
       const base = Math.round(rowOf(canvas) * devicePixelRatio);
       gl.viewport(0, base, w, h - base);
-      const { view, eye } = viewing(mix(over, head, 1 - ease(0.8, 2.2, far)), w / Math.max(1, h - base));
+      const { view, eye } = viewing(
+        mix(over, head, 1 - ease(0.8, 2.2, lookedFrom.looked().far)),
+        w / Math.max(1, h - base),
+      );
       drawScene(view, eye, lift);
       if (figure) {
         gl.uniform1i(uLit as WebGLUniformLocation, 0);

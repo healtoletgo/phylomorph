@@ -170,8 +170,12 @@ export function jointsOf(body: Body): Map<string, Joint> {
   return out;
 }
 
+/** how far past its range a forearm is asked to roll before it goes round the other way, and the most it rolls in a frame, radians */
+const [GOES_ROUND, ROLLS] = [1, 0.35];
 /** Keep a pose's hands, forearms and feet within what a body can do, in place. The wrists stay where they are. */
-export function ranging(body: Body): (pose: Pose) => void {
+export function ranging(body: Body, inOrder = false): (pose: Pose) => void {
+  /** each forearm's roll in the frame before */
+  const rolls = new Map<number, number>();
   const joints = jointsOf(body);
   const own = (pose: Pose, i: number): Q => [...pose.q.subarray(4 * i, 4 * i + 4)] as unknown as Q;
   const forearms = SIDES.map((side: Side) => {
@@ -190,12 +194,26 @@ export function ranging(body: Body): (pose: Pose) => void {
       const from = Math.atan2(Math.sin(had), Math.cos(had));
       // (the wrist's length and the forearm's are one line in the forearm's frame when the hand is straight)
       const sign = Math.sign(dot(wrist.length, along)) || 1;
-      const roll = within(from + sign * seen.turned, 2 * FOREARM, 2 * FOREARM);
+      const roll = rolled(far, from + sign * seen.turned);
       pose.q.set(qmul(own(pose, far), spun(along, roll - from)), 4 * far);
       keep(pose, wrist, { ...seen, turned: 0 });
     }
     for (const joint of others) keep(pose, joint, anglesOf(joint, own(pose, joint.bone)));
   };
+  /** A roll within what a forearm does. The same roll is a whole turn more or less: in order it is the one nearest to the frame before
+   * unless no forearm goes so far, and then it goes round to the other in a few frames, not in one. */
+  function rolled(far: number, asked: number): number {
+    const last = inOrder ? rolls.get(far) : undefined;
+    let roll = within(asked, 2 * FOREARM, 2 * FOREARM);
+    if (last !== undefined) {
+      const near = asked + 2 * Math.PI * Math.round((last - asked) / (2 * Math.PI));
+      const kept = within(near, 2 * FOREARM, 2 * FOREARM);
+      if (Math.abs(near - kept) < GOES_ROUND) roll = kept;
+      roll = last + Math.max(-ROLLS, Math.min(ROLLS, roll - last));
+    }
+    rolls.set(far, roll);
+    return roll;
+  }
   function keep(pose: Pose, joint: Joint, { bent, aside, turned: t }: Angles): void {
     const [bend, past, one, other, outward, inward] = RANGES[joint.kind] as Range;
     const back = past + joint.curled;

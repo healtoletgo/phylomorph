@@ -145,7 +145,7 @@ export function retargeter(body: Body) {
   const hingeOf = hinging();
   const rolls = new Map<Side, number>();
   const endOf = ending();
-  const range = ranging(body);
+  const range = ranging(body, true);
   const knees = kneeing(body);
   let before: Map<number, Q> | null = null;
 
