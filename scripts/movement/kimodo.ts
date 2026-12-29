@@ -258,7 +258,7 @@ export async function makeMoves(between: Between, start: Pose, end: Pose, second
           url: 'https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2',
           licence:
             'the model: NVIDIA Open Model License, https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/, by which NVIDIA claims nothing in what it makes. The moves themselves are kept on this computer; ways learned from them are in the library (generate.ts)',
-          credit: `Made by NVIDIA Kimodo-SOMA-RP-v1.2, revision ${REVISION}, with no words and seed ${one.seed}`,
+          credit: `Made by NVIDIA ${MODEL}, with no words and seed ${one.seed}`,
           sha256: createHash('sha256').update(JSON.stringify(one.joints)).digest('hex'),
         },
         ...{ worked: [], points: MADE_OF, times: points.map((_, i) => i / RATE), frames: points },

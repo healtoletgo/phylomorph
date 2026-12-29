@@ -3,14 +3,13 @@
 //   node scripts/movement/review/round.ts every 60         pairs that no round looks at: what goes wrong how often
 //   node scripts/movement/review/round.ts every 60 2000    and others, to try a change on
 //   … --of /a/copy/scripts/movement                        the same with another copy of the library and its code
-import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { fk, type Pose } from '../../../src/arising/body.ts';
 import { hash3 } from '../../../src/language/hash.ts';
 import { body } from '../rig.ts';
 import { facing } from '../shape.ts';
 import { filming } from './film.ts';
-import { type Measures, measuring, NAMES, RATE } from './measures.ts';
+import { faultsOf, measuring, NAMES, peoples, RATE } from './measures.ts';
 
 const words = process.argv.slice(2);
 const other = words.indexOf('--of');
@@ -18,11 +17,7 @@ const of = other < 0 ? new URL('../', import.meta.url).href : `${pathToFileURL(w
 if (other >= 0) words.splice(other, 2);
 const { traveller, poseOf } = (await import(`${of}library.ts`)) as typeof import('../library.ts');
 const files = (await import(`${of}library-files.ts`)) as typeof import('../library-files.ts');
-const people = JSON.parse(fs.readFileSync(new URL('people.json', import.meta.url), 'utf8')) as Record<string, unknown>;
-const theirs = people['half, nine tenths and 97 in 100 have less than'] as Record<
-  keyof Measures,
-  [number, number, number]
->;
+const theirs = peoples();
 
 const poses = files.everyPose();
 const { to } = traveller(body, files.wholeRules(), poses, files.wholeLinks());
@@ -38,7 +33,6 @@ function went(pair: number) {
   const all: Pose[] = Array.from({ length: count }, (_, i) => way.at((way.seconds * i) / (count - 1)));
   return { from, there, way, all, is: measure(all) };
 }
-const over = (is: Measures): (keyof Measures)[] => NAMES.filter((name) => is[name] > theirs[name][2] + 1e-6);
 if (words[0] === 'every') {
   const count = Number(words[1] ?? 60);
   if (!Number.isInteger(count) || count < 1) throw new Error(`"${words[1]}" is no number of pairs.`);
@@ -54,7 +48,7 @@ if (words[0] === 'every') {
       `${line.join(' ')}   middle ${middle(list)}, people's ${theirs[name][0]}, their 97th ${theirs[name][2]}\n`,
     );
   }
-  const flags = all.map(({ is }) => over(is).length);
+  const flags = all.map(({ is }) => faultsOf(is).length);
   const sum = flags.reduce((a, b) => a + b, 0);
   process.stdout.write(
     `${count} ways: ${(sum / count).toFixed(2)} things wrong with each, ${flags.filter((x) => !x).length} with none; ${middle(all.map(({ way }) => way.seconds))} s, by ${middle(all.map(({ way }) => way.by.length))} poses\n`,
@@ -70,7 +64,7 @@ if (words[0] === 'every') {
   process.stdout.write(`by ${way.by.join(' → ')}\n`);
   for (const name of NAMES)
     process.stdout.write(
-      `${over(is).includes(name) ? '!!' : '  '} ${name.padEnd(8)} ${is[name].toFixed(2).padStart(7)}   people ${theirs[name].join(' / ')}\n`,
+      `${faultsOf(is).includes(name) ? '!!' : '  '} ${name.padEnd(8)} ${is[name].toFixed(2).padStart(7)}   people ${theirs[name].join(' / ')}\n`,
     );
   filming(body)(words[1], all, facing(body, fk(body, all[0] as Pose)));
 }

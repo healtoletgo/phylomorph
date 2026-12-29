@@ -203,17 +203,23 @@ export function headings(body: Body, poses: readonly Pose[]): number[] {
   });
 }
 
-/** the faults of a whole way: whatever is worse than in all but 3 in 100 of people's own moves (people.json) */
-export function faulting(body: Body): (at: (seconds: number) => Pose, seconds: number) => (keyof Measures)[] {
+type Theirs = Record<keyof Measures, [half: number, tenths: number, most: number]>;
+let theirs: Theirs | null = null;
+/** what half, nine tenths and 97 in 100 of people's own moves have less than, by each measure (people.ts) */
+export function peoples(): Theirs {
+  theirs ??= JSON.parse(fs.readFileSync(new URL('people.json', import.meta.url), 'utf8'))[
+    'half, nine tenths and 97 in 100 have less than'
+  ] as Theirs;
+  return theirs;
+}
+/** the faults of a way: whatever it has more of than all but 3 in 100 of people's own moves */
+export const faultsOf = (is: Measures): (keyof Measures)[] =>
+  NAMES.filter((name) => is[name] > peoples()[name][2] + 1e-6);
+/** the measures of a way that is still to be looked at */
+export function measuringWays(body: Body): (at: (seconds: number) => Pose, seconds: number) => Measures {
   const measure = measuring(body);
-  const file = new URL('people.json', import.meta.url);
-  const people = JSON.parse(fs.readFileSync(file, 'utf8'))['half, nine tenths and 97 in 100 have less than'] as Record<
-    keyof Measures,
-    [number, number, number]
-  >;
   return (at, seconds) => {
     const count = Math.max(4, Math.round(seconds * RATE));
-    const is = measure(Array.from({ length: count + 1 }, (_, i) => at((seconds * i) / count)));
-    return NAMES.filter((name) => is[name] > people[name][2] + 1e-6);
+    return measure(Array.from({ length: count + 1 }, (_, i) => at((seconds * i) / count)));
   };
 }

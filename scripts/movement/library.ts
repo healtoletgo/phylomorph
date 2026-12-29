@@ -271,6 +271,8 @@ const [POSTS_TRIED, WORTH] = [14, 0.3];
 const [TAUGHT_TRIED, EACH] = [6, 0.15];
 /** a body this near to a pose is in it, degrees */
 const THERE = 6;
+/** a pose's two sides this near to each other, degrees, are as good as one: standing with the hands down they are 9 apart */
+const EVEN = 10;
 /** a body that sets off by the square of the time goes by this power of it evenly, nearly */
 const THROUGH = 0.7;
 
@@ -346,6 +348,10 @@ function waysGone({ all, seen, links }: Known) {
       from[across(2 * k)]?.set(across(to), mirroredWay(way, links.bones));
     }
   });
+  // (a pose that is as good as the same on its other side is gone to there by the same way, if none of its own is known)
+  const even = seen.map((one, i) => between(one.shape, (seen[across(i)] as Looks).shape) < EVEN);
+  for (const ways of from)
+    for (const [to, way] of [...ways]) if (even[to] && !ways.has(across(to))) ways.set(across(to), way);
   /** the poses, by their places, that a body is as good as in, the nearest first */
   const isIn = (here: Looks): number[] =>
     seen
@@ -581,9 +587,9 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
     const seconds = legs.reduce((sum, leg) => sum + leg.seconds, 0);
     const legAt = (time: number): Pose => {
       let left = time;
-      const leg = legs.find((one) => {
-        if (left <= one.seconds || one === legs.at(-1)) return true;
-        left -= one.seconds;
+      const leg = legs.find((each) => {
+        if (left <= each.seconds || each === legs.at(-1)) return true;
+        left -= each.seconds;
         return false;
       }) as Route;
       const k = legs.indexOf(leg);
@@ -623,12 +629,21 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
   }
   /** The poses to go by: the cheapest way's, or where that has something wrong another's that has much less. */
   function soundest(start: Pose, to: number): readonly number[] {
-    const usual = by(start, to);
+    // (nobody goes to a pose that they are in)
+    const isIn = gone.isIn(cost.seen(start));
+    const settingOff = (list: readonly number[]): readonly number[] =>
+      list.length > 1 && isIn.includes(list[0] as number) ? list.slice(1) : list;
+    // (a way that is known straight from the one to the other is the first choice)
+    if (gone.to(isIn, to)) {
+      const way = shown(start, [to]);
+      if (!trouble(way.at, way.seconds)) return [to];
+    }
+    const usual = settingOff(by(start, to));
     const way = shown(start, usual);
     let [best, least]: [readonly number[], number] = [usual, trouble(way.at, way.seconds) - WORTH];
     if (least <= 0) return best;
     for (const others of ways(start, to)) {
-      const goes = [...others.filter((i) => i >> 1 !== to >> 1), to];
+      const goes = settingOff([...others.filter((i) => i >> 1 !== to >> 1), to]);
       const one = shown(start, goes);
       const more = EACH * (others.length - 1);
       const wrong = trouble(one.at, one.seconds, least - more) + more;

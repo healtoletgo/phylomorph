@@ -20,7 +20,7 @@ import {
   withGenerated,
   writeGenerated,
 } from './library-files.ts';
-import { faulting } from './review/measures.ts';
+import { faultsOf, measuringWays } from './review/measures.ts';
 import { body } from './rig.ts';
 import { router } from './route.ts';
 import { facing } from './shape.ts';
@@ -64,8 +64,9 @@ export function pairsTaught(entries: readonly Entry[]): Pair[] {
     return i;
   };
   const pair = (from: number, to: number): Pair => {
-    // (of other poses, though they have the same names, it is another pair)
-    const said = JSON.stringify([from, to].map((i) => [entries[i]?.name, digestOf(entries[i] as Entry)]));
+    // (of other poses, though they have the same names, or by another model, what was made is another's)
+    const poses = [from, to].map((i) => [entries[i]?.name, digestOf(entries[i] as Entry)]);
+    const said = JSON.stringify([MODEL, SEEDS, ...poses]);
     return { id: createHash('sha256').update(said).digest('hex').slice(0, 16), from, to };
   };
   const all = [...WAY_IN].map(([pose, before]) => [at(before), at(pose)] as const);
@@ -98,16 +99,23 @@ export async function generateAll(words: string[]): Promise<void> {
 }
 /** the ways with nothing wrong with them, from what was made for each pair */
 export async function waysFrom(pairs: readonly Pair[]): Promise<GeneratedWays> {
-  const every = await working<{ way: GeneratedWay | null; failed: string[] }>('tell', pairs);
+  const every = await working<{ ways: GeneratedWay[]; failed: string[] }>('tell', pairs);
   for (const line of every.flatMap(({ failed }) => failed)) process.stderr.write(`generate: left out: ${line}\n`);
   const all: GeneratedWays = { format: 'generated 1', model: MODEL, bones: bonesOf(body), ways: [] };
-  const some = every.flatMap(({ way }) => (way ? [way] : []));
-  // (and once more as the body goes by them, with all that is done to a way as it is shown)
-  const sound = await working<boolean>('check', some, { all: { ...all, ways: some } });
-  const ways = some.filter((_, i) => sound[i]);
-  process.stdout.write(
-    `generated.json: ${ways.length} of ${pairs.length} have nothing wrong; ${every.length - some.length} did as they were told, and ${some.length - ways.length} as they are shown\n`,
-  );
+  // (each is judged as the body goes by it, with all that is done to a way as it is shown; where one has a fault, the next is tried)
+  const sure: (GeneratedWay | undefined)[] = every.map(() => undefined);
+  let left = [...every.keys()];
+  for (let turn = 0; left.length; turn++) {
+    left = left.filter((i) => every[i]?.ways[turn]);
+    const some = left.map((i) => every[i]?.ways[turn] as GeneratedWay);
+    const sound = some.length ? await working<boolean>('check', some, { all: { ...all, ways: some } }) : [];
+    left.forEach((i, k) => {
+      if (sound[k]) sure[i] = some[k];
+    });
+    left = left.filter((i) => !sure[i]);
+  }
+  const ways = sure.flatMap((way) => (way ? [way] : []));
+  process.stdout.write(`generated.json: ${ways.length} of ${pairs.length} have nothing wrong\n`);
   return { ...all, ways };
 }
 
@@ -139,15 +147,18 @@ function asking(): (pair: Pair) => null {
       ...{ frames: Math.round(seconds * RATE) + 1, seeds: SEEDS, start: put(start), end: put(jointsAs(kin, last)) },
       ...{ yaw, origin, last: { p: [...last.p] as V, q: [...last.q] } },
     };
-    fs.writeFileSync(fileOf('asked', id), JSON.stringify(asked));
+    // (whole or not at all)
+    fs.writeFileSync(`${fileOf('asked', id)}.part`, JSON.stringify(asked));
+    fs.renameSync(`${fileOf('asked', id)}.part`, fileOf('asked', id));
     return null;
   };
 }
-/** the way that has the least wrong of what was made for a pair, if that is nothing: the middle of them, or one of them */
-function telling(): (pair: Pair) => { way: GeneratedWay | null; failed: string[] } {
+/** the ways that were made for a pair, the middle of them and each, those with the fewest faults first: a limb in the body is no reason to
+ * leave one out yet, as limbs are carried round it when the way is shown */
+function telling(): (pair: Pair) => { ways: GeneratedWay[]; failed: string[] } {
   const entries = everyPose();
   const kin = skeleton();
-  const trouble = faulting(body);
+  const measure = measuringWays(body);
   const route = router(body, wholeRules());
   const toldBy = bonesOf(body);
   return ({ id, from, to }) => {
@@ -179,22 +190,36 @@ function telling(): (pair: Pair) => { way: GeneratedWay | null; failed: string[]
     const wrong = (went: Told): number => {
       const passes = { from: false, to: false };
       const way = route(first, end, { went: { model: MODEL, ...went }, toldBy, passes, sources });
-      return trouble((time) => way.at(time / way.seconds), way.seconds).length;
+      return faultsOf(measure((time) => way.at(time / way.seconds), way.seconds)).length;
     };
-    const best = [...(middle ? [middle] : []), ...alone].find((one) => wrong(one) === 0);
+    const sorted = [...(middle ? [middle] : []), ...alone]
+      .map((one) => ({ one, faults: wrong(one) }))
+      .sort((a, b) => a.faults - b.faults);
     const of: GeneratedWay['of'] = [digestOf(entries[from] as Entry), digestOf(entries[to] as Entry)];
-    return { way: best ? { between, of, went: best } : null, failed };
+    return { ways: sorted.map(({ one }) => ({ between, of, went: one })), failed };
   };
 }
-/** whether the body, going by a way as the page shows it, has nothing wrong */
+/** A way is round about where it goes this many times as far as our own does, and the hips go up and down this much more, metres: one
+ * pushed itself up from the floor to lie down on it again. */
+const ROUNDABOUT = { far: 1.5, bobs: 0.05 };
+/** whether the body, going by a way as the page shows it, has nothing wrong, and does not go round about */
 function checking(all: GeneratedWays): (way: GeneratedWay) => boolean {
   const entries = everyPose();
-  const trouble = faulting(body);
-  const { to: goes } = traveller(body, wholeRules(), entries, withGenerated(recordedLinks(), all));
+  const measure = measuringWays(body);
+  const [own, goes] = [recordedLinks(), withGenerated(recordedLinks(), all)].map(
+    (links) => traveller(body, wholeRules(), entries, links).to,
+  ) as [ReturnType<typeof traveller>['to'], ReturnType<typeof traveller>['to']];
   const at = (name: string): number => entries.findIndex((entry) => entry.name === name);
   return ({ between: { from, to } }) => {
-    const way = goes(poseOf(body, entries[at(from.pose)] as Entry), at(to.pose), to.otherSide);
-    return way.models.length > 0 && trouble(way.at, way.seconds).length === 0;
+    const ends = [poseOf(body, entries[at(from.pose)] as Entry), at(to.pose), to.otherSide] as const;
+    const way = goes(...ends);
+    // (it goes straight there, and so by this way)
+    if (!way.models.length || way.by.length > 1) return false;
+    const is = measure(way.at, way.seconds);
+    if (faultsOf(is).length) return false;
+    const ours = own(...ends);
+    const was = measure(ours.at, ours.seconds);
+    return is.round < ROUNDABOUT.far * was.round || is.bobs < was.bobs + ROUNDABOUT.bobs;
   };
 }
 if (!isMainThread) {
