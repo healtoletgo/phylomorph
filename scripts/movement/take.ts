@@ -38,6 +38,8 @@ export interface Take {
 
 const UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 /** Refuse a take that is not whole: every reader's result goes through here before anything uses it. */
+/** no trunk is this long, metres */
+const TALLEST = 1.5;
 export function checked(take: Take): Take {
   const wrong = (what: string): never => {
     throw new Error(`The take "${take.name}" is not whole: ${what}.`);
@@ -64,6 +66,15 @@ export function checked(take: Take): Take {
     for (const [k, at] of frame.entries())
       if (at && !(at.length === 3 && at.every(Number.isFinite)))
         wrong(`frame ${i} has no true place for ${take.points[k]}`);
+  });
+  const [shoulder, hip] = (['shoulder.L', 'hip.L'] as const).map((point) => take.points.indexOf(point)) as [
+    number,
+    number,
+  ];
+  take.frames.forEach((frame, i) => {
+    const [a, b] = [frame[shoulder], frame[hip]];
+    const trunk = a && b ? Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) : 0;
+    if (trunk > TALLEST) wrong(`its trunk is ${trunk.toFixed(1)} long in frame ${i}, and a take is in metres`);
   });
   if (take.face) {
     const { blendshapes, frames } = take.face;

@@ -48,9 +48,13 @@ webcam ────────────────────────�
   same contacts on the same sides. The example is one real hold and stays on this machine: it decides what belongs together. The pose
   that is published is the middle of all that belong. A pose counts the takes and people it was seen in.
 - **Variants:** a pose that is another one a little different is its *variant* (`variantOf`): under 25° apart over the whole body, no large
-  part 45° apart, hips as high to 20 cm, the same hands down, either side. The pose that most people hold leads. The page lists 528
-  poses instead of 2,109, and inside one its variants by number; 0 is the pose itself. A variant is a pose too, and every way goes
-  to it as before. A pose made by hand has a name people look for, and is never a variant.
+  part 45° apart, hips as high to 20 cm, the same hands down, either side. The pose that most people hold leads. The page lists 463
+  poses instead of 2,075, and inside one its variants by number; 0 is the pose itself. A variant is a pose too, and every way goes
+  to it as before.
+- **Names:** each pose has one official name, which no other has, and its `synonyms` (Sanskrit, Japanese, other English). Those of
+  recorded poses are given by hand in `names.ts`, each tied to a recorded moment so that it finds its pose after a new index; where
+  one no longer fits, the index stops and says which. A variant that nobody named is its pose's name and its number. The
+  `description` is made from where the points are, and many poses share one: it is searched, and it is no name.
 - **Route** takes the body from where it is to any pose in the library: by a made move, which
   takes its time, order, path and weight from what was learned of moves like it, and steps the feet that must move one at a time.
   Where two people or more were recorded going from the one pose to the other, it goes by the middle of
@@ -60,9 +64,13 @@ webcam ────────────────────────�
 
 ## Names
 
-A pose has an id of its own; names are other ways to find it. It is called what its source calls it. A hold nobody
-named has only its take and time (`cmu 12_04 at 31.2 s`), and is never given a guessed name. A name that several shapes have lists
-them all and picks none.
+A pose's official name is its id: "T-pose", "Chair Pose". One made by hand is called what its source calls it. A recorded one is
+named by whoever looked at its picture, in plain words for what is seen, never for a named technique that its recording doesn't say.
+
+The list shows the name alone, under the pose's **position** (Standing, Wide stance, On one leg, Squatting, Kneeling, Sitting, Lying, On all
+fours, Balanced on the hands, Upside down), and all else is said under the stage. `traits.ts` tells the position, the arms and hands, and the
+back from where the points are; `PLACED` in `names.ts` puts the few that a person would look for elsewhere. The filter and the search use the
+same words, with what people were doing and any feeling that they acted.
 
 ## Commands
 

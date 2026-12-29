@@ -15,9 +15,14 @@ interface Seen {
   /** what is down or touches, but for the feet: a foot that just leaves the floor makes no other pose */
   hands: string;
 }
-/** Say of each entry which pose it is a variant of, if it is of any. Those that come first lead: the index has those first that most
- * people hold. */
-export function findVariants(body: Body, entries: readonly Entry[]): void {
+/** where in the list the pose is that another is a variant of, and whether it is nearest to its other side */
+export interface VariantAt {
+  of: number;
+  otherSide: boolean;
+}
+/** For each entry which it is a variant of, if it is of any. Those that come first lead: the index has those first that most people
+ * hold. */
+export function findVariants(body: Body, entries: readonly Entry[]): (VariantAt | undefined)[] {
   const shape = shaper(body);
   const seen = entries.map((entry) =>
     [false, true].map((otherSide): Seen => {
@@ -30,29 +35,25 @@ export function findVariants(body: Body, entries: readonly Entry[]): void {
       };
     }),
   );
-  const nearest = (i: number, poses: readonly number[]): Entry['variantOf'] => {
+  const nearest = (i: number, poses: readonly number[]): VariantAt | undefined => {
     const mine = seen[i]?.[0] as Seen;
-    let [found, least]: [Entry['variantOf'], number] = [undefined, NEAR];
+    let [found, least]: [VariantAt | undefined, number] = [undefined, NEAR];
     for (const p of poses)
       seen[p]?.forEach((its, side) => {
         if (its.hands !== mine.hands || Math.abs(its.high - mine.high) > AS_HIGH) return;
         const far = between(mine.shape, its.shape);
         if (far >= least || furthest(mine.shape, its.shape) >= PART) return;
-        [found, least] = [{ pose: (entries[p] as Entry).name, otherSide: side === 1 }, far];
+        [found, least] = [{ of: p, otherSide: side === 1 }, far];
       });
     return found;
   };
-  // (one made by hand has a name of its own, by which it is looked for: it stands by itself)
-  const held = entries.flatMap((entry, i) => (entry.page ? [] : [i]));
   const leads: number[] = [];
-  for (const i of held) if (!nearest(i, leads)) leads.push(i);
+  entries.forEach((_, i) => {
+    if (!nearest(i, leads)) leads.push(i);
+  });
   // (of the nearest of all of them, not only of those that came before it)
   const own = new Set(leads);
-  entries.forEach((entry, i) => {
-    const of = entry.page || own.has(i) ? undefined : nearest(i, leads);
-    if (of) entry.variantOf = of;
-    else delete entry.variantOf;
-  });
+  return entries.map((_, i) => (own.has(i) ? undefined : nearest(i, leads)));
 }
 /** each pose with its variants, itself the first and the others in the library's order; asked of any of them */
 export function variantsIn(entries: readonly Entry[]): (entry: Entry) => readonly Entry[] {

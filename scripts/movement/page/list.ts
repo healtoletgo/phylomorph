@@ -1,5 +1,6 @@
 // The lists of takes, by source, and of poses, as far as they match what is sought.
 import type { Entry } from '../library.ts';
+import { POSITIONS, type Position } from '../traits.ts';
 import { say } from './messages.ts';
 
 export interface Listed {
@@ -86,41 +87,41 @@ export function showList(
   return `${found.length} of ${takes.length} takes`;
 }
 
-/** The library's poses by their position, those that more people hold first, and how many were found, in words. A pose and its
- * variants are one row: the pose, or if only variants of it are found, the first of those. */
+/** The library's poses by name, under their positions, and how many were found, in words. A pose and its variants are one row: the
+ * pose, or if only variants of it are found, the first of those. What else there is to say of it is under the stage. */
 export function showPoses(
   list: HTMLElement,
   poses: readonly Entry[],
   variantsOf: (pose: Entry) => readonly Entry[],
   search: string,
-  filter: { passes: (pose: Entry) => boolean; isOf: (pose: Entry, group: string) => string },
+  filter: {
+    passes: (pose: Entry) => boolean;
+    isOf: (pose: Entry, group: string) => string;
+    saysOf: (pose: Entry) => string;
+  },
   chosen: Entry | null,
   pick: (pose: Entry) => void,
 ): string {
   const sought = search.trim().toLowerCase().split(/\s+/);
   const matches = (pose: Entry): boolean => {
-    const words = `${pose.name} ${pose.seen.join(' ')} ${pose.sources.join(' ')}`.toLowerCase();
-    return filter.passes(pose) && sought.every((word) => words.includes(word));
+    if (!filter.passes(pose)) return false;
+    if (!sought[0]) return true;
+    const { name, synonyms, description, seen, sources } = pose;
+    const words = [name, ...synonyms, description, ...seen, ...sources, filter.saysOf(pose)].join(' ').toLowerCase();
+    return sought.every((word) => words.includes(word));
   };
   const own = poses.filter((pose) => !pose.variantOf);
-  const found = own.flatMap((pose) => variantsOf(pose).find(matches) ?? []);
+  const position = (pose: Entry): string => filter.isOf(pose, 'Position');
+  const place = (pose: Entry): number => POSITIONS.indexOf(position(pose) as Position);
+  const found = own
+    .flatMap((pose) => variantsOf(pose).find(matches) ?? [])
+    .sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name, 'en', { numeric: true }));
   const here = chosen && variantsOf(chosen);
-  fill(
-    list,
-    found,
-    (pose) => filter.isOf(pose, 'Position'),
-    (pose) => {
-      const all = variantsOf(pose);
-      const button = document.createElement('button');
-      button.setAttribute('aria-current', String(all === here));
-      const variants = all.length - 1;
-      const which = all.indexOf(pose);
-      const from = document.createElement('small');
-      from.textContent = ` ${pose.people === 0 ? 'made by hand' : pose.people === 1 ? 'one person' : `${pose.people} people`} · ${pose.people ? (pose.seen[0] ?? '') : pose.seen.join(', ')}${which ? ` · variant ${which} of ${all[0]?.name}` : variants ? ` · ${variants} variant${variants === 1 ? '' : 's'}` : ''}`;
-      button.append(pose.name, document.createElement('br'), from);
-      button.onclick = () => pick(pose);
-      return button;
-    },
-  );
+  fill(list, found, position, (pose) => {
+    const button = Object.assign(document.createElement('button'), { textContent: pose.name });
+    button.setAttribute('aria-current', String(variantsOf(pose) === here));
+    button.onclick = () => pick(pose);
+    return button;
+  });
   return `${found.length} of ${own.length} poses`;
 }

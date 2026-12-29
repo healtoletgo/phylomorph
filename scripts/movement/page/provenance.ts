@@ -51,6 +51,8 @@ export function poseFrom(
 ): void {
   const about = element('about');
   const head = made('p', made('strong', pose.name));
+  if (pose.synonyms.length) head.append(`, also called ${pose.synonyms.join(', ')}`);
+  if (pose.variantOf) head.append(` · a variant of ${pose.variantOf.pose}`);
   if (pose.page) {
     const source = from.find((one) => pose.sources.includes(one.source));
     if (!source) {
@@ -71,6 +73,7 @@ export function poseFrom(
     const source = fromOf({ from: [...from] }, one[0]);
     by.set(source, [...(by.get(source) ?? []), one]);
   }
+  const seen = pose.seen.length ? [made('p', `Seen in: ${pose.seen.join('; ')}`)] : [];
   const parts = [...by].map(([source, all]) => {
     const list = made('ul');
     const details = made('details', made('summary', `${source.take ?? source.source}: ${count(all.length, 'take')}`));
@@ -96,5 +99,5 @@ export function poseFrom(
     details.append(list);
     return made('div', terms(source), details);
   });
-  about.replaceChildren(head, ...parts, made('small', OWN));
+  about.replaceChildren(head, ...seen, ...parts, made('small', OWN));
 }

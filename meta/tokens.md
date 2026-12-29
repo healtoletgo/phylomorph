@@ -651,3 +651,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-28 | builder | each part of a kept picture draws only the plants, rocks and stones that may show in it | 241,728 | 65 calls |
 | 2026-12-28 | builder | a piece of a kept picture holds several steps; grass by part (on its branch, not merged) | 217,349 | 41 calls |
 | 2026-12-28 | builder | water that moves by itself in a kept picture | 281,662 | 97 calls |
+| 2026-12-29 | orin (Opus) | Review of how the pose list is named, grouped and searched | 99,934 | movement |
