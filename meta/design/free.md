@@ -66,6 +66,8 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
    **Water, built 28 December** (`water-kept.js`): a kept picture leaves the slope each pixel of its water was drawn with, and how its colour answers to a tilt; a screen finds the
    slope now from the same wave pictures. After 1 s the sea by day is 8.8 of 255 from the real one, where still water is 22.1; the river only 9.6 against 11.1, for there it is the
    mirrored land and the bed that change. Up to 0.17 ms a screen on the Mac, and next to nothing with no water. Still: foam, the light on the bed, touches, what is mirrored.
+   **What a turn uncovers, 29 December:** each half of every direction is made coarse first (1024 pixels) and sharp at rest (2048), the half one looks into before the other,
+   and a step's cost is first taken from the like step's instead of being found in 16 bands. On the Mac all round is there 0.9 s after kept pictures begin, where it was 1.6.
 6. **Relighting,** and then patches are the only way.
 7. **Compile more,** beside the rest. The programs are what the opening waits for: on the A14 the plants were laid after 15.9 s and their programs built after 17.3 (measured). What a program holds once every call is written
    out in full puts the A14's slowest in nearly their order, and most of it was noise, corner by corner: four corners at once now, the halos'

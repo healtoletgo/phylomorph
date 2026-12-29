@@ -35,11 +35,21 @@ const WIDE = 1.4;
 const RESTS = 150;
 /** every so many screens one only turns, to time that */
 const ALONE = 45;
-/** pixels across a half of every direction: 180° of it */
-const HALF = 2048;
+/** pixels across a half of every direction, 180° of it: coarse, so that there is soon something to show, and then sharp */
+const [COARSE, SHARP] = [1024, 2048];
 const HALVES = [0, 180];
 /** what a piece of those is called after */
-const ROUND = ', all round';
+const ROUND = { [COARSE]: ', all round, coarse', [SHARP]: ', all round' };
+/** What work is taken to need until it has been timed: so many times what the same work needs in a picture made before it. Half of
+ * every direction has more standing in it than a view; the sharp one has four times the pixels of the coarse, and as many corners.
+ * @param {string} label @returns {[string, number]} */
+function likeOf(label) {
+  if (label.endsWith(ROUND[COARSE])) return [label.slice(0, -ROUND[COARSE].length), 2];
+  if (label.endsWith(ROUND[SHARP])) return [label.slice(0, -ROUND[SHARP].length) + ROUND[COARSE], 3];
+  return ['', 1];
+}
+/** how far apart two directions are, degrees */
+const between = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
 // (a function: the grid is known only once the kernel has loaded)
 const TURN = () => /* wgsl */ `
@@ -47,7 +57,7 @@ ${NOISE}
 ${SLOPES()}
 ${SLOPE_AT()}
 struct Look { right: vec4f, up: vec4f, forward: vec4f, frame: vec4f, turned: vec4f } // frame: its size, the focal length, the lens
-struct Both { now: Look, had: Look, how: vec4f } // how.x: 1, both are one view; .y: 1, there is a picture of every direction; .z: 1, it is kept in three;
+struct Both { now: Look, had: Look, how: vec4f } // how.x: 1, both are one view; .y: the halves of every direction there are, 1 the north, 2 the south; .z: 1, it is kept in three;
 // .w: 1, its water is to be moved: time has passed since it was drawn
 @group(0) @binding(0) var<uniform> both: Both;
 @group(0) @binding(1) var had: texture_2d<f32>;
@@ -153,10 +163,14 @@ fn shownAt(at: vec2f) -> vec4f {
   return vec4f((land.rgb * blades.a + blades.rgb) * over.a + over.rgb, 1.0);
 }
 fn beyond(way: vec3f) -> vec4f {
-  if both.how.y == 0.0 { return textureSampleLevel(had, softly, vec2f(0.5, clamp(0.5 - way.y, 0.0, 1.0)), 0.0); }
   let round = atan2(way.x, way.z);
+  let north = abs(round) <= 0.5 * PI;
+  // (that half is not made yet: the picture there is, at about this height)
+  if (u32(both.how.y) & select(2u, 1u, north)) == 0u {
+    return textureSampleLevel(had, softly, vec2f(0.5, clamp(0.5 - way.y, 0.0, 1.0)), 0.0);
+  }
   let up = 0.5 - asin(clamp(way.y, -1.0, 1.0)) / PI;
-  if abs(round) <= 0.5 * PI { return textureSampleLevel(ahead, softly, vec2f(round / PI + 0.5, up), 0.0); }
+  if north { return textureSampleLevel(ahead, softly, vec2f(round / PI + 0.5, up), 0.0); }
   let back = round - PI * sign(round);
   return textureSampleLevel(behind, softly, vec2f(back / PI + 0.5, up), 0.0);
 }
@@ -217,7 +231,11 @@ export function createCosts(device) {
   let fixed = null;
   /** @param {string} label @returns {Cost} */
   function costOf(label) {
-    const cost = costs.get(label) ?? { label, each: null, bands: 1 };
+    const known = costs.get(label);
+    if (known) return known;
+    const [like, times] = likeOf(label);
+    const other = costs.get(like);
+    const cost = { label, each: other?.each ? times * other.each * other.bands : null, bands: 1 };
     costs.set(label, cost);
     return cost;
   }
@@ -480,14 +498,14 @@ async function createTurned(device, gpu, format, stats, over, waterNow) {
     draw(encoder, { had, halves, view, width, height, to }) {
       const { of } = had;
       const [{ width: wide, height: high }, kept] = [sizeOf(of), inThree(of)];
-      const all = halves.every(Boolean);
+      const there = halves.reduce((sum, half, i) => sum + (half ? 1 << i : 0), 0);
       const same = whereOf(view) === whereOf(had.view) && wide === width && high === height;
       values.set([...lookOf(view, width, height), ...lookOf(had.view, wide, high)]);
       // (with no time passed since it was drawn, the picture is left as it is, to the bit)
       const water = waterNow();
       const at = water?.time() ?? null;
       const moved = !!kept?.watered && at !== null && at !== kept.clock;
-      values.set([Number(same), Number(all), Number(!!kept), Number(moved)], 40);
+      values.set([Number(same), there, Number(!!kept), Number(moved)], 40);
       device.queue.writeBuffer(uniform, 0, values);
       bound ??= boundTo(of, halves);
       if (depth.width !== width || depth.height !== height) {
@@ -519,6 +537,22 @@ async function createTurned(device, gpu, format, stats, over, waterNow) {
   };
 }
 
+/** Which half of every direction to make next, and how sharp: what is nowhere first, and coarse; then what has another light, once
+ * that has settled, and at rest what is only coarse. Of two alike, the one that is looked into.
+ * @param {(Picture | null)[]} halves @param {string} state @param {number} pan @param {boolean} settled @param {boolean} rests */
+function wanting(halves, state, pan, settled, rests) {
+  const lacks = (/** @type {Picture | null} */ one) => {
+    if (!one) return COARSE;
+    if (one.key !== state) return settled ? SHARP : 0;
+    return rests && sizeOf(one.of).width < SHARP ? SHARP : 0;
+  };
+  const [first] = halves
+    .map((one, i) => ({ i, size: lacks(one), off: between(HALVES[i], pan) }))
+    .filter(({ size }) => size > 0)
+    .sort((a, b) => a.size - b.size || a.off - b.off);
+  return first ?? null;
+}
+
 /**
  * @param {GPUDevice} device @param {GPUCanvasContext} context @param {GPUTextureFormat} format @param {any} stats
  * @param {Awaited<ReturnType<typeof import('./swayed.js').createSwayed>>} swayed
@@ -547,6 +581,8 @@ export async function createApart(device, context, format, stats, swayed, drawin
   let last = { ms: 0, pieces: 0 };
   let steady = '';
 
+  /** what the pieces of what is being made are called after */
+  const after = () => (making && making.half >= 0 ? ROUND[sizeOf(making.of).width] : '');
   /** what is being made is let go: something it was made of has changed */
   function drop() {
     if (!making) return;
@@ -560,7 +596,7 @@ export async function createApart(device, context, format, stats, swayed, drawin
     /** @type {number} */ h,
     /** @type {number} */ half,
   ) => {
-    const named = (/** @type {string} */ label) => (half < 0 ? label : `${label}${ROUND}`);
+    const named = (/** @type {string} */ label) => (half < 0 ? label : `${label}${ROUND[w]}`);
     const begun = begin(
       of,
       (three) => room(w, h, three && half < 0),
@@ -568,7 +604,7 @@ export async function createApart(device, context, format, stats, swayed, drawin
       h,
       {
         cut: (label, most) => cut(named(label), most),
-        fits: (held, passes, after) => fits(held.map(named), passes, named(after)),
+        fits: (held, passes, then) => fits(held.map(named), passes, named(then)),
       },
       open,
     );
@@ -577,12 +613,12 @@ export async function createApart(device, context, format, stats, swayed, drawin
   };
   /** @param {any} view @param {number} width @param {number} height */
   function next(view, width, height) {
-    // (every direction once there is a picture, and again when the light has changed and rests)
     const state = stateIn(view);
-    const old = halves.findIndex((one) => one?.key !== state);
-    if (had && old >= 0 && (halves[old] === null || steady === state) && !making)
-      start({ ...view, lens: 'canvas', fov: 180, tilt: 0, pan: HALVES[old] }, HALF, HALF, old);
-    else {
+    const old = wanting(halves, state, view.pan, steady === state, !way.turning(performance.now()));
+    if (had && old && !making) {
+      const { i, size } = old;
+      start({ ...view, lens: 'canvas', fov: 180, tilt: 0, pan: HALVES[i] }, size, size, i);
+    } else {
       const wide = way.wide(view, width, height, last.ms);
       start(wide.view, wide.width, wide.height, -1);
     }
@@ -635,7 +671,7 @@ export async function createApart(device, context, format, stats, swayed, drawin
       if (!submit()) continue;
       making.pieces++;
       const { labels, passes } = step.value;
-      const names = making.half < 0 ? labels : labels.map((label) => `${label}${ROUND}`);
+      const names = labels.map((label) => `${label}${after()}`);
       all.labels.push(...names);
       all.passes += passes;
       left -= Math.max(LIGHTEST, taken(names, passes));
@@ -692,7 +728,7 @@ export async function createApart(device, context, format, stats, swayed, drawin
       !had ||
       stale() ||
       whereOf(view) !== whereOf(had.view) ||
-      halves.some((one) => one?.key !== stateIn(view)),
+      halves.some((one) => one?.key !== stateIn(view) || sizeOf(one.of).width < SHARP),
     drop,
     /** whether there is a picture of every direction, for what a turn uncovers */
     round: () => halves.every(Boolean),
