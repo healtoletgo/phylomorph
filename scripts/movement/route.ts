@@ -64,6 +64,11 @@ function stepping(u: number): { gone: number; up: number; pitch: number } {
 }
 /** a step this far is a long one; a foot that steps goes at least so high, metres */
 const [STRIDE, LIFTS] = [0.5, 0.022];
+/** and a long one higher by up to this, metres, all of it from the second of these on: between what recorded people do, most of whom glide,
+ * and twice that, which Kimodo does */
+const [LONG_LIFTS, LONG] = [0.1, [0.4, 1] as const];
+/** toes this low at an end are of a foot that stands there on its heel or its edge, metres */
+const NEARLY = 0.15;
 /** how high a foot on its way clears the floor, metres */
 const CLEARS = 0.05;
 
@@ -263,7 +268,9 @@ function footAt(
   // (a foot turns and rises about its toes, which are what stays)
   const [heelA, heelB] = [was, is].map((foot) => turned(undo(foot.q), less(foot.ankle, foot.toe))) as [V, V];
   const place = plus(mix(was.toe, is.toe, s), turned(q, mix(heelA, heelB, s)));
-  const high = lift ? Math.min(most, Math.max(least, LIFTS, low * far)) * lift.up : 0;
+  const high = lift
+    ? (Math.min(most, Math.max(least, LIFTS, low * far)) + LONG_LIFTS * ease(...LONG, far)) * lift.up
+    : 0;
   // (a foot that goes up, or comes down, leaves its place or finds it as the move begins or ends)
   const holds = downA && downB ? 1 : downA ? 1 - ease(0, 0.3, shin) : ease(0.7, 1, shin);
   const bound = downA && downB ? place : downA ? was.ankle : is.ankle;
@@ -272,6 +279,8 @@ function footAt(
   if (!(downA && downB)) {
     const clears = bound[1] + Math.min(CLEARS, 0.8 * long(flat(less(goal, bound))));
     goal[1] += Math.max(0, clears - goal[1]) * ease(0, 0.2, share) * (1 - ease(0.8, 1, share));
+    if ((downA ? is : was).toe[1] < NEARLY)
+      goal[1] += LONG_LIFTS * ease(...LONG, far) * ease(0.1, 0.45, share) * (1 - ease(0.55, 0.9, share));
   }
   return { goal, turn: slerp(held, downA && downB ? q : downA ? was.q : is.q, holds) };
 }
