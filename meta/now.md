@@ -2,11 +2,13 @@
 
 *The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten.*
 
-**Written by** Claude, 2026-12-29, on `main`. **Mudra** (Claude): `scripts/movement/`, `tests/movement.test.js`; recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead merges. The transitions aren't human yet; Shawn is asked whether to turn variation on. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-29, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges (all merged now). NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**A14, build 7ac611c2:** a kept screen 10 ms (was 14 to 15), 71 to 73 screens/s; a picture in one go 0.69 s, drawn whole 0.29. **iPhone:** 18 ms whole, 1.1 kept; it draws whole (`SLOW`). **Shawn: carry out [the plan](design/free.md), in charge, publish often.** Since then: parts draw only the plants and rocks in them, and a piece holds several steps (142 to 25 on the Mac): **his next A14 report judges the parts.** Grass by part: branch `window`. Water moves in kept pictures: **he judges it on the iPhone with `?eye&apart`,** then `SLOW` goes. **Next:** the opening (its programs are smaller and built side by side: **his report tells**). Known: a live person shows through nearer leaves; their shade follows late. He wants **just the benchmark**.
+**Shawn: carry out [the plan](design/free.md), in charge, publish often, drive it to zero.** All of it, with numbers and test tools: [the handoff of the 29th](history/2026-12-29-performance/README.md).
+
+Live on the 29th, not measured on a phone yet: moving water in kept pictures, smaller programs built side by side, a coarse picture of every direction first. **Two things wait for him:** a Galaxy report (**just the benchmark**, `?eye&benchmark`), which says whether the parts stay and whether to try branch `window`; and his look at the water on the iPhone with `?eye&apart`, after which `SLOW` goes. **Next, without him:** smaller programs still, and the longest first.
 
 ## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
 
