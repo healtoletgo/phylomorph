@@ -391,10 +391,19 @@ function searching({ all, seen, entries, links, cost }: Known, gone: Gone) {
     'people' in way ? SEEN * cost.far(a, b) + LEG : cost.far(a, b) + cost.strains(a, b) + falls();
   all.forEach((_, a) => {
     for (const [b, way] of gone.from(a)) {
-      const falls = (): number => cost.falls(all[a] as Pose, all[b] as Pose);
-      from[a]?.push([b, costs(way, seen[a] as Looks, seen[b] as Looks, falls)]);
+      // (how it falls is asked when the search first comes to it: to ask it of all of them took half a second as the page opened)
+      from[a]?.push([b, costs(way, seen[a] as Looks, seen[b] as Looks, () => 0)]);
     }
   });
+  const fallen = new Map<number, number>();
+  const falling = (a: number, b: number): number => {
+    const way = wentTo(a, b);
+    if (!way || goesOn(way)) return 0;
+    const key = a * all.length + b;
+    const falls = fallen.get(key) ?? cost.falls(all[a] as Pose, all[b] as Pose);
+    fallen.set(key, falls);
+    return falls;
+  };
   const goesOn = (way: Went | undefined): boolean => way !== undefined && 'people' in way;
   const rare = (i: number): number => ((entries[i >> 1] as Entry).people < 2 ? RARE : 0);
   const wentTo = (a: number, b: number): Went | undefined => gone.from(a).get(b);
@@ -433,8 +442,9 @@ function searching({ all, seen, entries, links, cost }: Known, gone: Gone) {
       }
       done.add(next);
       for (const [i, c] of from[next] as [number, number][]) {
-        const through =
+        let through =
           (least[next] as number) + c + (i === to || goesOn(wentTo(next, i)) ? 0 : STOP) + (i === to ? 0 : rare(i));
+        if (through < (least[i] as number)) through += falling(next, i);
         if (through >= (least[i] as number)) continue;
         [least[i], before[i]] = [through, next];
         waits.add(i);
