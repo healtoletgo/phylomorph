@@ -1,30 +1,28 @@
-// The variants of the pose that the body is in, by number: 0 is the one in the list.
+// The variants of the pose that the body is in: a list of them, and a step either way.
 import type { Entry } from '../library.ts';
 import { element } from './messages.ts';
 
 /** @param of a pose with its variants, asked of any of them
  * @param go goes to one of them */
 export function variants(of: (pose: Entry) => readonly Entry[], go: (pose: Entry) => void): (now: Entry) => void {
-  const [box, row] = [element('variants'), element('numbers')];
+  const [box, list] = [element('variants'), element<HTMLSelectElement>('variant')];
   let shown: readonly Entry[] = [];
+  const pick = (i: number): void => go(shown[(i + shown.length) % shown.length] as Entry);
+  list.onchange = () => pick(list.selectedIndex);
+  element('variant-before').onclick = () => pick(list.selectedIndex - 1);
+  element('variant-after').onclick = () => pick(list.selectedIndex + 1);
   return (now) => {
     const all = of(now);
     if (all !== shown) {
       shown = all;
       box.hidden = all.length < 2;
-      row.replaceChildren(
-        ...all.map((one, i) => {
-          const button = Object.assign(document.createElement('button'), {
-            ...{ type: 'button', textContent: String(i), title: one.name },
-          });
-          button.onclick = () => go(one);
-          return button;
-        }),
+      // (numbered as their names are: the pose itself has no number)
+      list.replaceChildren(
+        ...all.map(
+          (_, i) => new Option(i ? `Variant ${i} of ${all.length - 1}` : `Usual, of ${all.length - 1} variants`),
+        ),
       );
     }
-    [...row.children].forEach((button, i) => {
-      button.setAttribute('aria-current', String(all[i] === now));
-      if (all[i] === now) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
+    list.selectedIndex = all.indexOf(now);
   };
 }

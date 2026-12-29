@@ -19,6 +19,11 @@ export interface Posed {
   pose: string;
   otherSide: boolean;
 }
+const OTHER = ', other side';
+/** a pose and its side as it is written wherever a person reads it, the page's address too; and read again */
+export const named = ({ pose, otherSide }: Posed): string => `${pose}${otherSide ? OTHER : ''}`;
+export const posedOf = (text: string): Posed =>
+  text.endsWith(OTHER) ? { pose: text.slice(0, -OTHER.length), otherSide: true } : { pose: text, otherSide: false };
 export interface Between {
   from: Posed;
   to: Posed;

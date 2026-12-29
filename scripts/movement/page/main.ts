@@ -7,19 +7,21 @@ import { type Figure, figureOfBody, figureOfFace, figureOfPoints } from '../figu
 import type { Links, Poses } from '../library.ts';
 import type { Points } from '../points.ts';
 import type { Rules } from '../route.ts';
-import type { Take } from '../take.ts';
+import { named, type Take } from '../take.ts';
 import { variantsIn } from '../variants.ts';
+import { addressing, asked, type Shows, stopAt, takeName, tick } from './address.ts';
 import { clocking, type Timed } from './clocking.ts';
 import { copying } from './copying.ts';
-import { filtering } from './filter.ts';
+import { endsOn } from './ends.ts';
 import { type Stage, stageOn } from './gl.ts';
 import { going } from './going.ts';
-import { endLoading, type Listed, pickRandom, showList, showPoses } from './list.ts';
-import { element, get, say, words } from './messages.ts';
+import { endLoading, type Listed } from './list.ts';
+import { listing } from './listing.ts';
+import { element, entitle, get, say, words } from './messages.ts';
 import { cameraPanel, type Live, unseen } from './panel.ts';
 import { player } from './player.ts';
 import { poseFrom, takeFrom } from './provenance.ts';
-import { named, sideBySide } from './sides.ts';
+import { sideBySide } from './sides.ts';
 import type { Sight } from './webcam.ts';
 
 addEventListener('error', (e) => say(`The page failed: ${e.message}. Load it again.`));
@@ -59,7 +61,7 @@ function mirroring(stage: Stage): void {
   const mirror = element<HTMLInputElement>('mirror');
   mirror.onchange = () => {
     stage.mirrorView(mirror.checked);
-    element('picture').classList.toggle('mirrored', mirror.checked);
+    for (const one of ['picture', 'bar']) element(one).classList.toggle('mirrored', mirror.checked);
   };
 }
 const KINDS = ['poses', 'takes', 'webcam'] as const;
@@ -77,20 +79,31 @@ function choosing(chosen: (kind: Kind) => void): void {
 function staying(now: boolean): void {
   for (const one of ['poses', 'takes']) element<HTMLButtonElement>(one).disabled = now;
 }
-/** the controls under the stage, and for a pose the way to it: those of what the body is doing */
-function controls(of: 'going' | 'player' | null): void {
-  element('going').hidden = element('way').hidden = of !== 'going';
-  element('player').hidden = !of;
+/** the controls are those of what the body is doing: style.css has which */
+function controls(of: 'pose' | 'take' | 'webcam'): void {
+  element('scene').parentElement?.setAttribute('data-kind', of);
 }
-/** says how long a frame takes, twice a second */
-function timing(): (spent: { look: number; pose: number }, live: boolean, now: number) => void {
-  let shown = 0;
-  return ({ look, pose }, live, now) => {
-    if (now - shown <= 500) return;
-    shown = now;
-    element('times').textContent =
-      `${live ? `seeing ${look.toFixed(1)} ms · ` : ''}moving and drawing ${pose.toFixed(1)} ms`;
+/** the sources open over the stage, and close with their button, or Escape; Space plays, where nothing else has the use of it */
+function keysAndSources(): void {
+  const [open, sources] = [element('sources'), element('caption')];
+  const show = (now: boolean): void => {
+    sources.hidden = !now;
+    open.setAttribute('aria-expanded', String(now));
   };
+  open.onclick = () => show(sources.hasAttribute('hidden'));
+  element('sources-close').onclick = () => {
+    show(false);
+    open.focus();
+  };
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') show(false);
+    const on = e.target as HTMLElement;
+    // (the camera has nothing to play)
+    if (e.key !== ' ' || !element('play').offsetParent || on.closest('button, input, select, a, summary, video'))
+      return;
+    e.preventDefault();
+    element('play').click();
+  });
 }
 /** the body as the camera sees it, what is not seen at ease; and it is said what that is */
 function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now: number) {
@@ -138,6 +151,55 @@ function lookedNow(body: Body, live: Live, faced: ReturnType<typeof facer>, now:
   const figure = [...figureOfPoints(made.seen), ...(seen.face ? figureOfFace(body, sk, made.seen) : [])];
   return { sk, figure, points: seen.points, taken: seen.taken };
 }
+function sayCamera(open: boolean): void {
+  entitle('Webcam', open ? 'live' : 'closed, as it last saw you');
+  element('about').textContent = open
+    ? 'Your webcam, now. Nothing of it is kept unless you record.'
+    : 'Your webcam, as it last saw you. It is closed.';
+}
+const paceNow = (): number => Number(element<HTMLSelectElement>('pace').value);
+type Trip = ReturnType<typeof going>;
+/** the page as its address has it (address.ts): what is stopped is stopped there again */
+const takeShown = (of: Playing): Partial<Shows> => ({
+  ...{ take: takeName(of.take), ...(!of.going && { at: of.seconds }) },
+});
+function moveShown(trip: Trip, move: Timed): Partial<Shows> {
+  const pair = trip.between();
+  // (a move from the middle of another cannot be opened again just so: the link has it from the whole pose, and plays it)
+  const stopped = !trip.midway() && !move.playing() && move.gone() < move.seconds();
+  return { pose: trip.posed(), ...(pair && { from: pair.from }), ...(stopped && { at: move.gone() }) };
+}
+function takeOf(name: string, takes: readonly Listed[]): Listed {
+  const one = takes.find((take) => takeName(take) === name);
+  if (!one) throw new Error(`The address asks for the take ${name}, which is not on this computer.`);
+  return one;
+}
+function lookedAt(stage: Stage): Shows['look'] {
+  const { yaw, pitch, far } = stage.looked();
+  const degrees = (x: number): number => Math.round((x * 180) / Math.PI);
+  return [degrees(yaw) % 360, degrees(pitch), Math.round(far * 100) / 100];
+}
+/** say what the pose is and where it is from; what it was made from can be played, if it is on this computer */
+function sayPose(
+  trip: Trip,
+  from: Poses['from'],
+  compared: boolean,
+  takes: readonly Listed[],
+  play: (take: Listed, seconds: number) => void,
+): void {
+  const called = new Map(takes.map((take) => [take.name, take]));
+  poseFrom(
+    trip.entry(),
+    from,
+    (name) => called.has(name),
+    (name, seconds) => {
+      const take = called.get(name);
+      if (take) play(take, seconds);
+    },
+  );
+  const pair = trip.between();
+  if (pair && compared) entitle(`${named(pair.from)} → ${named(pair.to)}`, '');
+}
 async function library() {
   const { poses, from } = (await (await get('poses.json')).json()) as Pick<Poses, 'poses' | 'from'>;
   const rules = (await (await get('rules.json')).json()) as Rules;
@@ -162,7 +224,6 @@ async function start(): Promise<void> {
   const stage = stageOn(element<HTMLCanvasElement>('stage'), body);
   const { stand, draw, now: stood } = standing(body, stage);
   const faced = facer(body, (await (await get('blendshapes.json')).json()) as Blendshapes);
-  const [list, search, count] = [element('list'), element<HTMLInputElement>('search'), element('count')];
   const figureBox = element<HTMLInputElement>('figure');
 
   // What the body is doing: going to a pose of the library, unless a take plays or the camera is open.
@@ -173,35 +234,32 @@ async function start(): Promise<void> {
   let saw: Points | null = null;
 
   const pose = (to: Pose): void => {
-    const sk = fk(body, to);
-    stand(sk, 0);
-    figure = figureOfBody(body, sk);
+    stand(fk(body, to), 0);
+    figure = figureOfBody(body, stood() as Skeleton);
   };
   // the poses
-  let kind: Exclude<Kind, 'webcam'> = 'poses';
   // (whether the body is in a pose of the library, or on its way to one; and how many takes were asked for)
   let [posed, picked] = [true, 0];
   const { poses, from, rules, links, variantsOf } = await library();
   const arrive = () => {
-    playing = null;
+    [playing, posed] = [null, true];
     picked++;
     cam.stop();
-    posed = true;
-    controls('going');
-    sayFrom();
-    listTakes();
+    controls('pose');
+    sayMove();
+    list.show();
     sides.update();
   };
   const trip = going(body, rules, poses, links, variantsOf, arrive, () => sides.asked());
-  // (it begins standing with its arms down, which is how it stands at ease)
-  const stands = trip.now();
+  const stands = trip.now(); // (with its arms down, which is how it stands at ease)
   const elbows = elbowsOf(body, poses);
   pose(stands);
   choosing((one) => {
     if (one === 'webcam') return cam.open();
     cam.stop();
-    kind = one;
-    listTakes();
+    // (the camera's picture has gone, and the body goes back to its pose)
+    if (!posed && !playing) arrive();
+    list.of(one);
   });
 
   // the takes
@@ -211,84 +269,60 @@ async function start(): Promise<void> {
     trip.between,
     trip.wayOf,
     () => ({ takes: takes ?? [], generates }),
-    () => sayFrom(),
+    () => sayMove(),
     () => loadList(),
   );
-  const filters = filtering(
+  const list = listing(
     body,
-    () => poses,
-    () => takes ?? [],
-    () => listTakes(),
+    poses,
     variantsOf,
+    () => takes,
+    () => ({ pose: posed ? trip.entry() : null, take: playing?.take ?? null }),
+    trip.go,
+    (t) => played(t),
   );
-  const listTakes = () => {
-    filters.show(kind);
-    if (kind === 'poses') {
-      const here = posed ? trip.entry() : null;
-      count.textContent = showPoses(list, poses, variantsOf, search.value, filters.poses, here, trip.go);
-      return;
-    }
-    count.textContent = showList(list, takes, search.value, filters.takes.passes, playing?.take ?? null, (t) =>
-      played(t),
-    );
-  };
   async function loadList(): Promise<void> {
     ({ takes, generates } = await takesNow());
-    listTakes();
-    if (posed) sayFrom();
+    list.show();
+    if (posed) sayMove();
     if (sides.asked()) sides.update();
   }
   const played = (t: Listed, seconds = 0): void => {
     pick(t, seconds).catch((error: unknown) => say(`${t.name} could not be played: ${words(error)}`));
   };
-  /** say where the pose is from; what it was made from can be played, if it is on this computer */
-  function sayFrom(): void {
-    const pair = trip.between();
-    if (pair && sides.asked()) element('way').textContent = `${named(pair.from)} → ${named(pair.to)}`;
-    const takeOf = (name: string): Listed | undefined => takes?.find((t) => t.name === name);
-    poseFrom(
-      trip.entry(),
-      from,
-      (name) => Boolean(takeOf(name)),
-      (name, seconds) => {
-        const take = takeOf(name);
-        if (take) played(take, seconds);
-      },
-    );
-  }
-  async function pick(t: Listed, seconds = 0): Promise<void> {
+  const sayMove = (): void => {
+    sayPose(trip, from, sides.asked(), takes ?? [], played);
+    showEnds(trip.ends(), sides.asked());
+  };
+  async function pick(t: Listed, seconds = 0, plays = true): Promise<void> {
     const mine = ++picked;
     const url = `take/${encodeURIComponent(t.source)}/${encodeURIComponent(t.file)}`;
     const take = (await (await get(url)).json()) as Take;
     if (mine !== picked) return;
     cam.stop();
-    playing = { take: t, play: player(body, take, stands, elbows, faced), seconds: 0, going: true };
-    controls('player');
+    playing = { take: t, play: player(body, take, stands, elbows, faced), seconds, going: plays };
+    controls('take');
     posed = false;
-    playing.seconds = seconds;
     takeFrom(take);
-    listTakes();
+    list.show();
   }
-  search.oninput = listTakes;
-  element('random').onclick = () => pickRandom(list);
   const ways = () => (sides.on() ? sides : trip);
+  const showEnds = endsOn(body, stage, ways);
+  keysAndSources();
   const sayTime = clocking(() => (playing ? takeTimed(playing) : ways()));
 
   // the camera
   const cam = cameraPanel(body, stands, elbows, {
     opened() {
-      playing = null;
+      [playing, posed] = [null, false];
       picked++;
-      posed = false;
-      controls(null);
-      element('about').textContent = 'Your webcam, now. Nothing of it is kept unless you record.';
+      controls('webcam');
+      sayCamera(true);
       element('messages').replaceChildren();
-      listTakes();
+      list.show();
     },
     // (the body stays as it was last seen, and its figure with it)
-    closed() {
-      element('about').textContent = 'Your webcam, as it last saw you. It is closed.';
-    },
+    closed: () => sayCamera(false),
     recording: staying,
     kept: loadList,
   });
@@ -300,7 +334,31 @@ async function start(): Promise<void> {
     return { sk: stood(), view: stage.looked(), times: spent, seen: live ? saw : null, doing };
   });
 
-  const sayTimes = timing();
+  const write = addressing(() =>
+    playing || posed ? { ...(playing ? takeShown(playing) : moveShown(trip, ways())), look: lookedAt(stage) } : null,
+  );
+  let opened = false;
+  /** the page as its address asks; a take can be asked for once it is known which there are */
+  async function open(wants: Partial<Shows>): Promise<void> {
+    if (wants.look) stage.look(wants.look);
+    if (wants.pose) trip.open(wants.pose, wants.from);
+    if (wants.take) await openTake(wants.take, wants.at).catch((error: unknown) => say(words(error)));
+    list.reveal();
+    tick();
+    // (how long the ways side by side are is known later, and they stop at their end by themselves)
+    if (!wants.take && wants.at !== undefined) {
+      if (sides.asked()) sides.seek(wants.at);
+      else stopAt(wants.at, trip);
+    }
+    opened = true;
+  }
+  async function openTake(name: string, at?: number): Promise<void> {
+    // (whoever has picked something meanwhile has what they picked)
+    if (picked > 0) return;
+    element('takes').click();
+    await pick(takeOf(name, takes ?? []), 0, at === undefined);
+    if (playing && at !== undefined) stopAt(at, takeTimed(playing));
+  }
   let before = performance.now();
   function frame(now: number): void {
     requestAnimationFrame(frame);
@@ -310,7 +368,7 @@ async function start(): Promise<void> {
     let [worked, looking] = [false, 0];
     try {
       if (playing) {
-        if (playing.going) playing.seconds = (playing.seconds + dt) % Math.max(playing.play.seconds, 1e-3);
+        if (playing.going) playing.seconds = (playing.seconds + dt * paceNow()) % Math.max(playing.play.seconds, 1e-3);
         const at = playing.play.at(playing.seconds);
         if (at.changed) {
           stand(at.sk, 0);
@@ -325,26 +383,31 @@ async function start(): Promise<void> {
           stand(seen.sk, null);
         }
       }
-      const posing = !playing && !cam.live();
+      const posing = posed && !playing && !cam.live();
       worked ||= posing;
       if (posing && !sides.on()) pose(trip.after(dt));
-      if (posing && sides.on()) stage.drawSides(sides.after(dt * 2 ** Number(element<HTMLInputElement>('pace').value)));
+      if (posing && sides.on()) stage.drawSides(sides.after(dt * paceNow()));
       else draw(figureBox.checked ? figure : null);
       if (!cam.live()) sayTime();
+      if (opened) write(now);
+      element('toward').hidden = !posing || sides.asked() || trip.gone() >= trip.seconds();
     } catch (error) {
       say(`This could not be shown: ${words(error)}`);
       playing = null;
       cam.stop();
     }
     if (worked) spent.pose += (performance.now() - begun - looking - spent.pose) * 0.1;
-    sayTimes(spent, Boolean(cam.live()), now);
   }
+  sayMove();
+  const ask = asked();
   requestAnimationFrame(frame);
+  if (!ask.take) await open(ask);
   await loadList().catch((error: unknown) => {
     say(`The takes could not be listed: ${words(error)}`);
     takes = [];
-    listTakes();
+    list.show();
   });
+  if (ask.take) await open(ask);
 }
 start().catch((error: unknown) => {
   endLoading(element('list'), element('count'));

@@ -1,7 +1,7 @@
 // Side by side: several ways between the same two poses, each in its own part of the stage, on one clock.
 import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
 import { fitted } from '../fitted.ts';
-import type { Between, Generated, Posed, Take } from '../take.ts';
+import { type Between, type Generated, named, type Take } from '../take.ts';
 import type { Way } from './going.ts';
 import type { Listed } from './list.ts';
 import { element, get, say, words } from './messages.ts';
@@ -22,7 +22,6 @@ export interface Side {
   within: HTMLElement;
   sk: Skeleton;
 }
-export const named = ({ pose, otherSide }: Posed): string => `${pose}${otherSide ? ', other side' : ''}`;
 const same = (a: Between, b: Between): boolean =>
   (['from', 'to'] as const).every((end) => a[end].pose === b[end].pose && a[end].otherSide === b[end].otherSide);
 
@@ -68,8 +67,11 @@ export function sideBySide(
   /** the ways of the pair that there is now */
   async function build(): Promise<void> {
     const mine = ++built;
+    const was = pair;
     pair = between();
-    [ways, gone] = [[], 0];
+    // (other takes of the same two poses leave it where it is)
+    if (!was || !pair || !same(was, pair)) gone = 0;
+    ways = [];
     if (!pair) return;
     const usual = wayOf();
     const made: Shown[] = [{ name: 'Usual', more: '', ...usual }];
@@ -127,10 +129,11 @@ export function sideBySide(
     document.querySelector('main')?.classList.toggle('sides', toggle.checked);
     toggle.disabled = !between();
     element('sides-row').hidden = !toggle.checked;
+    element('wandering').hidden = toggle.checked;
     if (toggle.checked) build().catch((error: unknown) => say(`The ways could not be shown: ${words(error)}`));
   }
   toggle.onchange = () => {
-    playing = true;
+    [gone, playing] = [0, true];
     update();
     changed();
   };

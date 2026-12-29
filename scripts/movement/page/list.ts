@@ -99,6 +99,8 @@ export function showPoses(
   search: string,
   filter: {
     passes: (pose: Entry) => boolean;
+    /** whether it is one that is left out until it is asked for */
+    leftOut: (pose: Entry) => boolean;
     isOf: (pose: Entry, group: string) => string;
     saysOf: (pose: Entry) => string;
   },
@@ -116,9 +118,10 @@ export function showPoses(
   const own = poses.filter((pose) => !pose.variantOf);
   const position = (pose: Entry): string => filter.isOf(pose, 'Position');
   const place = (pose: Entry): number => POSITIONS.indexOf(position(pose) as Position);
-  const found = own
+  const all = own
     .flatMap((pose) => variantsOf(pose).find(matches) ?? [])
     .sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+  const found = all.filter((pose) => !filter.leftOut(pose));
   const here = chosen && variantsOf(chosen);
   fill(list, found, position, (pose) => {
     const button = Object.assign(document.createElement('button'), { textContent: pose.name });
@@ -126,5 +129,6 @@ export function showPoses(
     button.onclick = () => pick(pose);
     return button;
   });
-  return `${found.length} of ${own.length} poses`;
+  const more = all.length - found.length;
+  return more ? `${found.length} poses · ${more} in-between hidden` : `${found.length} of ${own.length} poses`;
 }

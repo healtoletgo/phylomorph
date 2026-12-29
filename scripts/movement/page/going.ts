@@ -1,10 +1,12 @@
 // The body goes to any pose of the library, from wherever it is.
 import type { Body, Pose } from '../../../src/arising/body.ts';
 import { type Entry, type Links, poseOf, traveller } from '../library.ts';
+import { IN_BETWEEN } from '../names.ts';
 import { breathAt, resting } from '../rest.ts';
 import type { Rules } from '../route.ts';
-import type { Between, Posed } from '../take.ts';
-import { element } from './messages.ts';
+import { type Between, named, type Posed } from '../take.ts';
+import type { Ends } from './ends.ts';
+import { element, say } from './messages.ts';
 import { variants } from './variants.ts';
 
 /** seconds a pose is held before going on by itself */
@@ -29,18 +31,18 @@ export function going(
   compared: () => boolean,
 ) {
   const travel = traveller(body, rules, poses, links);
-  const [pace, wander, way, other] = [
-    element<HTMLInputElement>('pace'),
+  const [pace, wander, back, other] = [
+    element<HTMLSelectElement>('pace'),
     element<HTMLInputElement>('wander'),
-    element('way'),
+    element<HTMLButtonElement>('back'),
     element<HTMLButtonElement>('other'),
   ];
   // (it begins in the pose that most people hold standing)
   const first = poses.findIndex((pose) => pose.description === 'standing, both hands down');
   if (first < 0)
     throw new Error('No pose of the library stands with both hands down, and the body begins in that one.');
-  /** those it goes on to by itself: poses, not their variants */
-  const own = poses.flatMap((pose, i) => (pose.variantOf ? [] : [i]));
+  /** those it goes on to by itself: poses, not their variants, nor those it would only pass through */
+  const own = poses.flatMap((pose, i) => (pose.variantOf || IN_BETWEEN.has(pose.name) ? [] : [i]));
   let now: Pose = poseOf(body, poses[first] as Entry);
   let at = { entry: first, mirrored: false };
   /** the last way it went, which can be gone again, and how far it is on it; null until it goes anywhere */
@@ -51,17 +53,27 @@ export function going(
   let [clock, sways] = [0, 0];
   /** the pose it was in, or on its way to, before this one */
   let before: { entry: number; mirrored: boolean } | null = null;
+  /** how the body was as it set off, and whether that was in the middle of another way */
+  let start: { pose: Pose; midway: boolean } | null = null;
   const posed = ({ entry, mirrored }: typeof at): Posed => ({
     pose: (poses[entry] as Entry).name,
     otherSide: mirrored,
   });
 
   function go(entry: number, mirrored: boolean): void {
-    before = at;
-    at = { entry, mirrored };
     playing = true;
+    if (entry === at.entry && mirrored === at.mirrored) {
+      // (it is there, or on its way)
+      chosen();
+      return;
+    }
+    // (back at the beginning of its way, it is in the pose that it came from)
+    const unmoved = trip?.gone === 0 && before && !start?.midway;
+    start = { pose: now, midway: !unmoved && !!trip && trip.gone < trip.to.seconds };
+    const again = before?.entry === entry && before.mirrored === mirrored;
+    before = unmoved && !again ? before : at;
+    at = { entry, mirrored };
     trip = { to: travel.to(now, entry, mirrored), gone: 0 };
-    way.textContent = `${trip.to.by.join(' → ')} · ${trip.to.seconds.toFixed(1)} s at a usual pace`;
     showVariants(poses[entry] as Entry);
     chosen();
   }
@@ -73,7 +85,28 @@ export function going(
   const showVariants = variants(variantsOf, goVariant);
   showVariants(poses[first] as Entry);
   other.onclick = () => go(at.entry, !at.mirrored);
+  back.onclick = () => {
+    if (before) go(before.entry, before.mirrored);
+  };
+  const whole = ({ entry, mirrored }: typeof at): Pose => poseOf(body, poses[entry] as Entry, mirrored);
   return {
+    posed: (): Posed => posed(at),
+    /** whether that way began in the middle of another */
+    midway: (): boolean => start?.midway ?? false,
+    /** stand in the one pose and go to the other, or without one before it just stand there */
+    open(to: Posed, from?: Posed): void {
+      const placeOf = (one: Posed): typeof at | null => {
+        const entry = poses.findIndex(({ name }) => name === one.pose);
+        if (entry < 0) say(`The library has no pose called "${one.pose}", which the address asks for.`);
+        return entry < 0 ? null : { entry, mirrored: one.otherSide };
+      };
+      const [last, begins] = [placeOf(to), from && placeOf(from)];
+      if (!last) return;
+      [at, before, start, trip] = [begins ?? last, null, null, null];
+      now = whole(at);
+      showVariants(poses[at.entry] as Entry);
+      go(last.entry, last.mirrored);
+    },
     entry: (): Entry => poses[at.entry] as Entry,
     go: (pose: Entry): void => go(poses.indexOf(pose), false),
     /** the body after so many seconds more: it breathes all the while, and once it is there it comes to sway as it stands */
@@ -83,7 +116,7 @@ export function going(
       sways = Math.max(0, Math.min(1, sways + (arrived ? seconds / SETTLES : -seconds / SETS_OFF)));
       if (trip && !arrived) {
         still = 0;
-        if (playing) trip.gone = Math.min(trip.to.seconds, trip.gone + seconds * 2 ** Number(pace.value));
+        if (playing) trip.gone = Math.min(trip.to.seconds, trip.gone + seconds * Number(pace.value));
         now = trip.to.at(trip.gone);
       } else if (!compared()) {
         still += seconds;
@@ -107,6 +140,17 @@ export function going(
       if (!trip) return;
       [trip.gone, playing] = [Math.min(to, trip.to.seconds), false];
       now = trip.to.at(trip.gone);
+    },
+    /** the first end of that way: how the body was, or for ways that are compared the whole pose; and the last; and what is between */
+    ends(): Ends {
+      const last = { name: named(posed(at)), pose: whole(at) };
+      if (!before || !start || !trip) return { first: null, last, by: [] };
+      const name = named(posed(before));
+      const set =
+        start.midway && !compared()
+          ? { name: `On the way to ${name}`, pose: start.pose }
+          : { name, pose: whole(before) };
+      return { first: set, last, by: trip.to.by.slice(0, -1) };
     },
     /** the two poses of that way */
     between: (): Between | null => before && { from: posed(before), to: posed(at) },

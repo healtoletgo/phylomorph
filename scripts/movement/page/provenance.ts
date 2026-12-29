@@ -1,7 +1,7 @@
 // What the body on the stage was made from: the recordings, who made them, on what terms, and the pages they were fetched from.
 import { type Entry, type From, fromOf } from '../library.ts';
 import type { Source, Take } from '../take.ts';
-import { element, say } from './messages.ts';
+import { element, entitle, say } from './messages.ts';
 
 const made = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -27,7 +27,8 @@ const count = (n: number, one: string, many = `${one}s`): string => `${n.toLocal
 export function takeFrom(take: Take): void {
   const { source, says, name, sizes, person, times } = take;
   const seconds = ((times.at(-1) ?? 0) - (times[0] ?? 0)).toFixed(1);
-  const head = made('p', made('strong', says || name), ` · ${name} · ${seconds} s · sizes ${sizes}`);
+  entitle(says || name, [name, ...(source.url === 'webcam' ? [] : [`by ${person}`])].join(' · '));
+  const head = made('p', made('strong', name), ` · ${seconds} s · sizes ${sizes}`);
   // (a time that was not written down is not guessed)
   const when = source.recorded
     ? new Date(source.recorded).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' })
@@ -57,24 +58,23 @@ export function poseFrom(
   play: (take: string, seconds: number) => void,
 ): void {
   const about = element('about');
+  const known = (how: string): void => entitle(pose.name, [...pose.synonyms, how].join(' · '));
   const head = made('p', made('strong', pose.name));
-  if (pose.synonyms.length) head.append(`, also called ${pose.synonyms.join(', ')}`);
-  if (pose.variantOf) head.append(` · a variant of ${pose.variantOf.pose}`);
   if (pose.page) {
     const source = from.find((one) => pose.sources.includes(one.source));
     if (!source) {
       say(`Nothing says on what terms "${pose.name}" was made.`);
+      known('made by hand');
       about.replaceChildren(head);
       return;
     }
-    head.append(' · made by hand, from no recording');
+    known('made by hand, from no recording');
     about.replaceChildren(head, made('p', 'Its own file: ', link(pose.page)), terms(source), made('small', OWN));
     return;
   }
   const takes = Object.entries(pose.takes ?? {});
-  head.append(
-    ` · the middle of ${count(pose.holds, 'moment')} in ${count(takes.length, 'take')} by ${count(pose.people, 'person', 'people')}`,
-  );
+  known(`from ${count(takes.length, 'take')} by ${count(pose.people, 'person', 'people')}`);
+  head.append(`, the middle of ${count(pose.holds, 'moment')}`);
   const by = new Map<From, [string, number[]][]>();
   for (const one of takes) {
     const source = fromOf({ from: [...from] }, one[0]);

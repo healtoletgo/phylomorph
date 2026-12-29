@@ -33,9 +33,15 @@ export async function get(url: string, init?: RequestInit): Promise<Response> {
   if (!response.ok) throw new Error(`${url} answered ${response.status}: ${await response.text()}`);
   return response;
 }
+/** say over the stage what it shows, and quietly what more there is to say of it */
+export function entitle(doing: string, known: string): void {
+  element('doing').textContent = doing;
+  element('known').textContent = known;
+}
 /** show a button as one of the page's icons, with what it does as its name */
 export function iconOf(button: HTMLElement, icon: string, name: string): void {
   button.querySelector('use')?.setAttribute('href', `#icon-${icon}`);
-  button.title = name;
+  if (button.dataset['tip'] === undefined) button.title = name;
+  else button.dataset['tip'] = name;
   button.setAttribute('aria-label', name);
 }

@@ -1,5 +1,6 @@
 // The library as the body uses it: each entry a pose of our body, any of them found by words, and a way to it from wherever the
 // body is. The page and the scene both read it.
+
 import { type Body, fk, type Pose } from '../../src/arising/body.ts';
 import { ease, less, long, type Q, slerp, type V } from '../../src/arising/turns.ts';
 import { hash3 } from '../../src/language/hash.ts';
@@ -11,6 +12,7 @@ import { limbsOf, standing } from './reach.ts';
 import { rising } from './rising.ts';
 import { beside, planter, type Route, type Rules, router } from './route.ts';
 import { between, type Shape, shaper } from './shape.ts';
+import { named } from './take.ts';
 import { weigher } from './weight.ts';
 import { mirroredWay, type Went } from './went.ts';
 
@@ -408,7 +410,7 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
       const clears = clear(going, seconds);
       return {
         seconds,
-        by: way.map((i) => `${(entries[i >> 1] as Entry).name}${i % 2 ? ', other side' : ''}`),
+        by: way.map((i) => named({ pose: (entries[i >> 1] as Entry).name, otherSide: i % 2 === 1 })),
         at(time) {
           const pose = going(time);
           clears?.(pose, time);
