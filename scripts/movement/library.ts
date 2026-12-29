@@ -8,6 +8,7 @@ import { lifted } from './contacts.ts';
 import { kneeing } from './knees.ts';
 import { ranging } from './ranges.ts';
 import { limbsOf, standing } from './reach.ts';
+import { rising } from './rising.ts';
 import { beside, planter, type Route, type Rules, router } from './route.ts';
 import { between, type Shape, shaper } from './shape.ts';
 import { weigher } from './weight.ts';
@@ -266,6 +267,7 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
   const limbs = limbsOf(body, standing(body).wp);
   const planted = planter(body);
   const clear = clearing(body);
+  const rises = rising(body);
   const all = entries.flatMap((entry) => [poseOf(body, entry), poseOf(body, entry, true)]);
   const seen = all.map(cost.seen);
   const strain = (a: number, b: number): number => cost.strains(seen[a] as Looks, seen[b] as Looks);
@@ -387,7 +389,7 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
         here = there;
       });
       const seconds = legs.reduce((sum, leg) => sum + leg.seconds, 0);
-      const going = (time: number): Pose => {
+      const gone = (time: number): Pose => {
         let left = time;
         const leg = legs.find((one) => {
           if (left <= one.seconds || one === legs.at(-1)) return true;
@@ -395,8 +397,13 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
           return false;
         }) as Route;
         const pose = leg.at(left / leg.seconds);
-        const kept = { ...pose, q: pose.q.slice() };
-        return kept;
+        return { ...pose, q: pose.q.slice() };
+      };
+      const rise = rises(gone, seconds);
+      const going = (time: number): Pose => {
+        const pose = gone(time);
+        rise?.(pose, time);
+        return pose;
       };
       const clears = clear(going, seconds);
       return {

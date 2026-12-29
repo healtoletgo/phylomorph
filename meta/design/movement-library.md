@@ -89,13 +89,25 @@ NVIDIA's Kimodo runs on this computer (`kimodo.ts`, `kimodo.py`): it is told whe
 makes what is between, with no words. A clip of its is a take whose `generated` names the model, the seed, the two poses, and how far it was
 from them; `fitted.ts` puts it on our body and makes that up. Three rules:
 
-- **Only people teach how people move.** `index` and `learn` never read these takes.
+- **`index` and `learn` never read these takes.** What people do is learned from people. What Kimodo taught is below, by hand and by name.
 - **They stay on this computer,** and change no way that the library goes by itself, until Shawn chooses.
 - **The model fills the time that it is given,** and waits when it has too much, so the waits are cut.
 
 It needs, in `refs/mocap/kimodo/`: `src` (github.com/nv-tlabs/kimodo at e1c219c), `weights/Kimodo-SOMA-RP-v1.2` (Hugging Face, revision
 0e3c890, under the NVIDIA Open Model License, which Shawn accepted on 2026-12-29), `soma.json` (its skeleton's joints at rest) and `env` (Python 3.12
 with PyTorch 2.9.1: the newest has lost a part that Kimodo uses; `installed.txt` lists the rest).
+
+### What Kimodo taught
+
+Shawn asked for its habits in the big moves (2026-12-29). They are rules with a few numbers, measured in 45 clips that go up from the floor or
+down to it, and 26 long steps; none of its clips is in them. Small moves are as they were.
+
+- **Getting up, the body folds** (`rising.ts`): the trunk leans 28 to 38 degrees ahead and the hips go back, so that the weight is over the
+  feet. Ours leaned back by 2 to 9. The three recorded people who get up cleanly lean 28 to 41. Going down it is six tenths of that.
+- **A hand that bears the body stays** until the feet have the weight, or it is out of the arm's reach. It is let go early where the next pose is
+  far from the hand.
+- **A long step rises** (`LONG_LIFTS` in `route.ts`): 18 cm into Warrior II. Kimodo lifts 25 there, and recorded people 7 in steps as long, but
+  most of those are martial artists, who glide.
 
 ## Commands
 
