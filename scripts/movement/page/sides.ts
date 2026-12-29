@@ -1,0 +1,188 @@
+// Side by side: several ways between the same two poses, each in its own part of the stage, on one clock.
+import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
+import { fitted } from '../fitted.ts';
+import type { Between, Generated, Posed, Take } from '../take.ts';
+import type { Way } from './going.ts';
+import type { Listed } from './list.ts';
+import { element, get, say, words } from './messages.ts';
+
+/** seconds that all stand still before they go again */
+const HOLDS = 0.8;
+/** the seeds that our own way is tried with, beside the usual one, which has none */
+const SEEDS = [1, 2];
+/** a part of the stage that is this wide for its height has room for a body with its arms out */
+const ROOMY = 0.8;
+
+interface Shown extends Way {
+  name: string;
+  /** what else is said of it on its part of the stage */
+  more: string;
+}
+export interface Side {
+  within: HTMLElement;
+  sk: Skeleton;
+}
+export const named = ({ pose, otherSide }: Posed): string => `${pose}${otherSide ? ', other side' : ''}`;
+const same = (a: Between, b: Between): boolean =>
+  (['from', 'to'] as const).every((end) => a[end].pose === b[end].pose && a[end].otherSide === b[end].otherSide);
+
+/** @param between the two poses now, or null until the body has gone from one to another
+ * @param wayOf our own way from the first exactly to the second
+ * @param takes those that there are, and whether more can be generated
+ * @param changed after it is turned on or off, and @param again reads the takes again */
+export function sideBySide(
+  body: Body,
+  between: () => Between | null,
+  wayOf: (seed?: number) => Way,
+  takes: () => { takes: readonly Listed[]; generates: boolean },
+  changed: () => void,
+  again: () => Promise<void>,
+) {
+  const [toggle, row, parts, more] = [
+    element<HTMLInputElement>('sides'),
+    element('ways'),
+    element('parts'),
+    element<HTMLButtonElement>('generate'),
+  ];
+  /** the names of the ways that are not shown; those of a new pair are, but for our own seeds beside what was generated */
+  let hidden = new Set<string>();
+  let ways: Shown[] = [];
+  let pair: Between | null = null;
+  let built = 0;
+  let [gone, playing] = [0, true];
+  let generating = false;
+
+  const shown = (): Shown[] => ways.filter(({ name }) => !hidden.has(name));
+  const longest = (): number => Math.max(0.001, ...shown().map(({ seconds }) => seconds));
+
+  async function generated(one: Listed & { generated: Generated }, start: Pose, end: Pose): Promise<Shown> {
+    const url = `take/${encodeURIComponent(one.source)}/${encodeURIComponent(one.file)}`;
+    const take = (await (await get(url)).json()) as Take;
+    const poses = fitted(body, take, start, end);
+    const seconds = (take.times.at(-1) as number) - (take.times[0] as number);
+    const at = (time: number): Pose =>
+      poses[Math.round((Math.max(0, Math.min(seconds, time)) / seconds) * (poses.length - 1))] as Pose;
+    const [first, last] = one.generated.missed.map((x) => (100 * x).toFixed(0));
+    return { name: `Kimodo, seed ${one.generated.seed}`, more: `ends moved ${first} and ${last} cm`, seconds, at };
+  }
+  /** the ways of the pair that there is now */
+  async function build(): Promise<void> {
+    const mine = ++built;
+    pair = between();
+    [ways, gone] = [[], 0];
+    if (!pair) return;
+    const usual = wayOf();
+    const made: Shown[] = [{ name: 'Usual', more: '', ...usual }];
+    for (const seed of SEEDS) made.push({ name: `Usual, seed ${seed}`, more: '', ...wayOf(seed) });
+    const wanted = pair;
+    const theirs = takes().takes.filter(
+      (one): one is Listed & { generated: Generated } => !!one.generated && same(one.generated.between, wanted),
+    );
+    const [start, end] = [usual.at(0), usual.at(usual.seconds)];
+    const read = await Promise.all(
+      theirs.map((one) =>
+        generated(one, start, end).catch((error: unknown) => {
+          say(`${one.says} could not be shown: ${words(error)}`);
+          return null;
+        }),
+      ),
+    );
+    if (mine !== built) return;
+    ways = [...made, ...read.filter((one) => one !== null)];
+    hidden = new Set(theirs.length ? SEEDS.map((seed) => `Usual, seed ${seed}`) : []);
+    lay();
+  }
+  /** a part of the stage for each that is shown, as large as they can be, and a button for each that there is */
+  function lay(): void {
+    const some = shown();
+    const { clientWidth: wide, clientHeight: high } = parts;
+    const sizes = some.map((_, i) => Math.min(wide / (i + 1) / ROOMY, high / Math.ceil(some.length / (i + 1))));
+    parts.style.setProperty('--columns', String(Math.max(1, sizes.indexOf(Math.max(...sizes)) + 1)));
+    parts.replaceChildren(
+      ...some.map(({ name, seconds, more: also }) => {
+        const part = document.createElement('div');
+        part.textContent = [name, `${seconds.toFixed(1)} s`, ...(also ? [also] : [])].join(' · ');
+        return part;
+      }),
+    );
+    row.replaceChildren(
+      ...ways.map(({ name }) => {
+        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+        button.setAttribute('aria-pressed', String(!hidden.has(name)));
+        button.onclick = () => {
+          if (hidden.has(name)) hidden.delete(name);
+          else if (some.length > 1) hidden.add(name);
+          else return say('One way at least is shown. Pick another before you put this one away.', 'note');
+          lay();
+        };
+        return button;
+      }),
+    );
+    const any = ways.some(({ name }) => name.startsWith('Kimodo'));
+    more.hidden = any || !takes().generates;
+    more.disabled = generating;
+    more.textContent = generating ? 'Generating three, about half a minute…' : 'Generate with Kimodo';
+  }
+  function update(): void {
+    document.querySelector('main')?.classList.toggle('sides', toggle.checked);
+    toggle.disabled = !between();
+    element('sides-row').hidden = !toggle.checked;
+    if (toggle.checked) build().catch((error: unknown) => say(`The ways could not be shown: ${words(error)}`));
+  }
+  toggle.onchange = () => {
+    playing = true;
+    update();
+    changed();
+  };
+  addEventListener('resize', () => {
+    if (toggle.checked) lay();
+  });
+  more.onclick = async () => {
+    const wanted = between();
+    if (!wanted || generating) return;
+    generating = true;
+    lay();
+    try {
+      await get('generate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(wanted),
+      });
+      say(
+        `Kimodo generated three ways: ${named(wanted.from)} → ${named(wanted.to)}. They are among the takes too.`,
+        'note',
+      );
+      await again();
+    } catch (error) {
+      say(`Kimodo could not generate ${named(wanted.from)} → ${named(wanted.to)}: ${words(error)}`);
+    } finally {
+      generating = false;
+      if (toggle.checked) await build();
+    }
+  };
+  update();
+  return {
+    on: (): boolean => toggle.checked && ways.length > 0,
+    asked: (): boolean => toggle.checked,
+    /** another pair of poses, or other takes */
+    update,
+    seconds: longest,
+    gone: (): number => Math.min(gone, longest()),
+    playing: (): boolean => playing,
+    play(): void {
+      playing = !playing;
+    },
+    seek(to: number): void {
+      [gone, playing] = [to, false];
+    },
+    /** each body so many seconds later, and the part it is drawn in; one that is there waits for the others */
+    after(seconds: number): Side[] {
+      if (playing) gone = gone > longest() + HOLDS ? 0 : gone + seconds;
+      return shown().flatMap((one, i) => {
+        const within = parts.children[i];
+        return within ? [{ within: within as HTMLElement, sk: fk(body, one.at(Math.min(gone, one.seconds))) }] : [];
+      });
+    },
+    doing: () => ({ sideBySide: shown().map(({ name }) => name), between: pair, seconds: gone, playing }),
+  };
+}

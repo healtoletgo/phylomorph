@@ -118,11 +118,12 @@ const stays = (entry: Entry): boolean => (weight(fk(body, poseOf(body, entry))) 
 const stands = ({ holds, people }: Group): boolean =>
   people > 1 || ((holds.length > 1 || (holds[0] as Hold).long >= HELD) && holds[0]?.source !== 'videos');
 
-/** the takes there are, as source/name.json, without what was recorded at this machine's own camera */
+/** the takes there are, as source/name.json, without what was recorded at this machine's own camera and what a model made: only people
+ * teach how people move */
 export function takeFiles(): string[] {
   const files = fs
     .readdirSync(kept('takes'))
-    .filter((source) => source !== 'webcam')
+    .filter((source) => source !== 'webcam' && source !== 'kimodo')
     .flatMap((source) => fs.readdirSync(kept('takes', source)).map((name) => `${source}/${name}`))
     .filter((name) => name.endsWith('.json'));
   if (!files.length) throw new Error('There are no takes. Run movement.ts fetch, then movement.ts read.');

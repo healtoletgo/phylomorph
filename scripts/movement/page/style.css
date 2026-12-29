@@ -275,6 +275,51 @@ main:has(#closeups:checked) #near {
   background: #3a414c;
   transform: scaleY(var(--apart, 1));
 }
+/* (the ways side by side: the stage draws each body where its own part is) */
+#parts {
+  display: none;
+  position: absolute;
+  inset: 0;
+  grid-template-columns: repeat(var(--columns, 1), 1fr);
+  grid-auto-rows: 1fr;
+  pointer-events: none;
+}
+main.sides #parts {
+  display: grid;
+}
+main.sides #near,
+main.sides .toggle:has(#closeups),
+main.sides .toggle:has(#figure) {
+  display: none;
+}
+#parts div {
+  border: 1px solid #3a414c;
+  padding: 26px 10px 0;
+  color: #c3c9d1;
+  min-width: 0;
+}
+#sides-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px 0;
+}
+#ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#ways button {
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+#ways button[aria-pressed="true"] {
+  background: #33465f;
+  border-color: #6d8bb3;
+}
+.toggle:has(:disabled) {
+  opacity: 0.4;
+}
 video,
 #marks {
   display: block;

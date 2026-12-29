@@ -37,6 +37,13 @@ export function takeFrom(take: Take): void {
     element('about').replaceChildren(head, made('p', own, made('br'), `Licence: ${source.licence}`));
     return;
   }
+  if (take.generated) {
+    const { model, seed, missed } = take.generated;
+    const [first, last] = missed.map((x) => (100 * x).toFixed(1));
+    const how = `Generated, not recorded, by ${model}, seed ${seed}. It was ${first} cm from the first pose and ${last} cm from the last.`;
+    element('about').replaceChildren(head, made('p', how), terms(source));
+    return;
+  }
   const file = `Performer: ${person} · ${when ? `Recorded ${when} · ` : ''}SHA-256 of the file: ${source.sha256}`;
   element('about').replaceChildren(head, terms(source), made('small', file));
 }

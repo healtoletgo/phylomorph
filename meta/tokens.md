@@ -652,3 +652,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-28 | builder | a piece of a kept picture holds several steps; grass by part (on its branch, not merged) | 217,349 | 41 calls |
 | 2026-12-28 | builder | water that moves by itself in a kept picture | 281,662 | 97 calls |
 | 2026-12-29 | orin (Opus) | Review of how the pose list is named, grouped and searched | 99,934 | movement |
+| 2026-12-29 | orin (Opus) | Review of ways side by side, the slider of a way, and generated takes | 49,941 | movement |

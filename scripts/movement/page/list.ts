@@ -1,5 +1,6 @@
 // The lists of takes, by source, and of poses, as far as they match what is sought.
 import type { Entry } from '../library.ts';
+import type { Generated } from '../take.ts';
 import { POSITIONS, type Position } from '../traits.ts';
 import { say } from './messages.ts';
 
@@ -9,6 +10,8 @@ export interface Listed {
   name: string;
   says: string;
   seconds: number;
+  /** where a model generated it */
+  generated?: Generated;
 }
 
 /** fill a list with a button for each, under headings in the order in which they first come, each with how many are under it */
