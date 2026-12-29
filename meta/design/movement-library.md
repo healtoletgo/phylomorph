@@ -62,6 +62,11 @@ webcam ────────────────────────�
   published. Where it
   finds no believable way it says which two poses have none.
 
+**An upper arm rolls no further than people's do.** Over the library and its takes it stays within about 90° of a middle that goes with the way the
+arm points (`ROLLED`, `UPWARD` in `retarget.ts`). A camera sees depth poorly, so a straight arm often looks a little bent backwards, and to follow
+that the shoulder was rolled right round. A bend that only an impossible roll would explain is now not believed, and the arm is shown straight; one
+that is clearly bent, past about 75°, is still followed whatever it says.
+
 ## Names
 
 A pose's official name is its id: "T-pose", "Chair Pose". One made by hand is called what its source calls it. A recorded one is
