@@ -1,6 +1,6 @@
 // The way people went from one pose of the library to another: the middle of what several were recorded doing, which the body goes by
 // in place of a way of its own (link.ts finds them, route.ts goes by them).
-import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
+import { type Body, fk, type Pose } from '../../src/arising/body.ts';
 import { ease, less, mix, plus, type Q, qmul, slerp, times, turned, undo, type V } from '../../src/arising/turns.ts';
 import { facing } from './shape.ts';
 
@@ -48,20 +48,6 @@ function counts(share: number): [first: number, counts: [number, number, number,
 }
 const within = (i: number): number => Math.max(0, Math.min(MOMENTS - 1, i));
 
-/** where a body that goes this way from a pose will stand: `to`, moved and turned as people were */
-export function endOf(body: Body, went: Went, bones: readonly string[], from: Skeleton): { yaw: number; hips: V } {
-  const root = bones.indexOf('root');
-  const yaw = facing(body, from);
-  const last = whole(went.turns[MOMENTS - 1] as number[], root);
-  const first = whole(went.turns[0] as number[], root);
-  const heading = (turn: Q): number => {
-    const [ahead, left] = [turned(turn, [0, 0, 1]), turned(turn, [1, 0, 0])];
-    return Math.hypot(ahead[0], ahead[2]) > 0.35 ? Math.atan2(ahead[0], ahead[2]) : Math.atan2(-left[2], left[0]);
-  };
-  const gone = less(went.place[MOMENTS - 1] as V, went.place[0] as V);
-  const hips = plus(from.wp[body.h.parents.indexOf(-1)] as V, turned(about(yaw), times([gone[0], 0, gone[2]], 1e-3)));
-  return { yaw: yaw + heading(last) - heading(first), hips };
-}
 /** The body on the way from one pose to another as people went. The two are not quite those that people were in: what each differs by is
  * brought along, less of the first and more of the last. */
 export function goingBy(

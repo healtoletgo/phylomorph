@@ -14,6 +14,7 @@ import {
   turned,
   turnTo,
   undo,
+  unit,
   type V,
 } from '../../src/arising/turns.ts';
 import { arming, armTime } from './arms.ts';
@@ -133,16 +134,21 @@ const feetOf = (sk: Skeleton, body: Body, side: Side): { ankle: V; toe: V; q: Q 
   toe: sk.wp[body.h.bones.indexOf(`toe2-1.${side}`)] as V,
   q: sk.wq[body.h.bones.indexOf(`foot.${side}`)] as Q,
 });
-/** Set `to` down beside `from` so that a person gets there with the fewest steps and the least turning: with one of its feet, or
- * the middle of both, where that of `from` is. */
+/** how level a trunk is that lies, as a share of its length that goes up */
+const LIES = 0.5;
+/** The turn that has `to` face as `from` does. Of two that lie, their heads point the same way: one who rolls over faces the other way. */
+function facingAs(body: Body, a: Skeleton, b: Skeleton): number {
+  const [low, high] = ['root', 'neck01'].map((name) => body.h.bones.indexOf(name)) as [number, number];
+  const [was, is] = [a, b].map((sk) => unit(less(sk.wp[high] as V, sk.wp[low] as V))) as [V, V];
+  if (Math.abs(was[1]) < LIES && Math.abs(is[1]) < LIES)
+    return round(Math.atan2(is[0], is[2]), Math.atan2(was[0], was[2]));
+  return round(facing(body, b), facing(body, a));
+}
+/** Set `to` down beside `from`: facing the same way, as nobody turns for no reason, and with one of its feet, or the middle of both, where
+ * that of `from` is, whichever takes the fewest steps. */
 export function beside(body: Body, from: Pose, to: Pose): Pose {
   const [a, b] = [fk(body, from), fk(body, to)];
-  const heading = (sk: Skeleton, sides: readonly Side[]): number => {
-    if (sides.length > 1) return facing(body, sk);
-    const foot = feetOf(sk, body, sides[0] as Side);
-    const way = less(foot.toe, foot.ankle);
-    return Math.atan2(way[0], way[2]);
-  };
+  const turn = facingAs(body, a, b);
   const spot = (sk: Skeleton, sides: readonly Side[]): V =>
     flat(
       times(
@@ -157,11 +163,10 @@ export function beside(body: Body, from: Pose, to: Pose): Pose {
       if (sides.length === 1) continue;
     }
     const centre = spot(b, sides);
-    const set = moved(body, to, round(heading(b, sides), heading(a, sides)), centre, less(spot(a, sides), centre));
+    const set = moved(body, to, turn, centre, less(spot(a, sides), centre));
     const now = fk(body, set);
     const gone = SIDES.map((side) => long(flat(less(feetOf(now, body, side).toe, feetOf(a, body, side).toe))));
-    const turns = Math.abs(round(facing(body, a), facing(body, now)));
-    const cost = gone.reduce((sum, far) => sum + far + (far > STAYS ? 0.15 : 0), 0) + 0.25 * turns;
+    const cost = gone.reduce((sum, far) => sum + far + (far > STAYS ? 0.15 : 0), 0);
     if (cost < least) [best, least] = [set, cost];
   }
   return best;
