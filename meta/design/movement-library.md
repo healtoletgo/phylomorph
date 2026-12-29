@@ -72,6 +72,13 @@ fours, Balanced on the hands, Upside down), and all else is said under the stage
 back from where the points are; `PLACED` in `names.ts` puts the few that a person would look for elsewhere. The filter and the search use the
 same words, with what people were doing and any feeling that they acted.
 
+## Straight there
+
+Whoever goes from one pose to another goes straight there, unless they can't. So the body does: from standing to standing in one move, and
+from or to the floor by way of other poses only where a limb would have to pass through the body, or the weight would have nothing to bear it.
+It goes on facing the way it faced; of two poses that lie, the head stays at the same end. (Until 2026-12-29 the way was the cheapest by
+many small moves, and each pose was set down in line with a foot: from Mountain to hands in prayer took eight poses and a turn of 37°.)
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by
