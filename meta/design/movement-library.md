@@ -84,6 +84,12 @@ from or to the floor by way of other poses only where a limb would have to pass 
 It goes on facing the way it faced; of two poses that lie, the head stays at the same end. (Until 2026-12-29 the way was the cheapest by
 many small moves, and each pose was set down in line with a foot: from Mountain to hands in prayer took eight poses and a turn of 37°.)
 
+Where the way it chose has something wrong as it would be shown (`troubles.ts`: a limb through the body, nothing under the weight, a joint
+or the trunk bent far more than at either end, the hips up and down), it is tried again by way of the few poses that people of every kind go
+by when they change what they rest on, such as hands and knees, a squat or sitting (`WAYPOSTS`), and goes by one that is clearly sounder. In
+180 pairs taken at random that it was not made with, 119 had something no recorded person does, and 75 have now (2026-12-29). Of the poses
+that came from still pictures, the yoga ones, no way in or out was ever recorded, and most of what is left is there.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by

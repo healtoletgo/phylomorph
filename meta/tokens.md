@@ -656,3 +656,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-29 | web-fetch | Reading of the terms of NVIDIA's Kimodo and its weights | 26,696 | movement |
 | 2026-12-29 | orin (Opus) | Review of the movement page's viewing area, before it was built | 61,865 | movement |
 | 2026-12-29 | orin (Opus) | Review of the same as built, with its address and in-between poses | 84,392 | movement |
+| 2026-12-29 | web-fetch | Terms of NVIDIA's models and of Bones SEED, MOYO and 3DYoga90; MotionBricks' documents (three) | 119,711 | movement |
+| 2026-12-29 | general-purpose (Opus) | Other models that move between poses, and MotionBricks made ready to try | 174,876 | movement |
