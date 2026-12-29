@@ -26,11 +26,20 @@ import { apart, ranging } from './ranges.ts';
 
 export { apart };
 
+const RADIANS = Math.PI / 180;
 const NONE: Q = [0, 0, 0, 1];
 const X: V = [1, 0, 0];
 /** a limb straighter than the first of these (as the sine of its bend) does not say which way its hinge goes; one more bent
  * than the second does */
 const SAYS = [0.12, 0.35] as const;
+/** How an upper arm is rolled about its own length, degrees, from how it is on an arm straight out to the side: for one that is level, and
+ * how much less for one straight up than for that. It is the middle of what people do, measured over the library and its takes; they go
+ * so far to either side of it, and what is further than that by the second number nobody does. */
+const [ROLLED, UPWARD] = [-33, -54];
+const [EITHER, NOBODY] = [90, 20];
+/** an arm less bent than the first of these (as the sine) may only look bent, as a camera sees depth poorly; one more bent than the second
+ * is */
+const SLIGHT = [0.75, 0.97] as const;
 /** how high an arm goes, as the sine of its angle over level, before and until the shoulder itself has risen with it, and by how much, radians */
 const RISES = [-0.3, 0.95] as const;
 const SHRUG = 0.42;
@@ -60,23 +69,57 @@ const turnAbout = (axis: V, angle: number): Q => {
 function hinging() {
   const hinges = new Map<string, { way: V; hinge: V }>();
   /** The way a limb's hinge goes: as its bend shows, or for a straight one as it was, carried along by the limb.
-   * @param hint what else shows it, for a limb too straight to @param sure how surely, 0 to 1 */
-  return (limb: string, carrier: Q, first: V, second: V, start: [V, V], hint?: V, sure = 0): V => {
+   * @param more what else shows it, for a limb too straight to, and how surely, 0 to 1; and by the way the limb goes, in its carrier, the
+   * middle of how its hinge can be: a slight bend that would need the limb rolled as nobody's is, is not believed
+   * @returns the hinge, and how little the bend is believed, 0 to 1 */
+  return (
+    limb: string,
+    carrier: Q,
+    first: V,
+    second: V,
+    start: [V, V],
+    { hint, sure = 0, usual }: { hint?: V | undefined; sure?: number; usual?: (way: V) => V } = {},
+  ): { hinge: V; doubt: number } => {
     const back = undo(carrier);
     const way = turned(back, first);
     const last = hinges.get(limb) ?? { way: start[0], hinge: start[1] };
     const square = (v: V): V => unit(plus(v, way, -dot(v, way)));
     const was = square(turned(turnTo(last.way, way), last.hinge));
     const seen = cross(first, second);
-    const says = ease(SAYS[0], SAYS[1], long(seen));
+    const about = (a: V, b: V): number => Math.atan2(dot(cross(a, b), way), dot(a, b));
+    const mid = usual && square(usual(way));
+    const slight = 1 - ease(SLIGHT[0], SLIGHT[1], long(seen));
+    const most = EITHER * RADIANS;
+    const past = mid && long(seen) > 1e-6 ? Math.abs(about(mid, square(turned(back, seen)))) - most : 0;
+    const doubt = slight * ease(0, NOBODY * RADIANS, past);
+    const says = ease(SAYS[0], SAYS[1], long(seen)) * (1 - doubt);
     let to = hint && sure > 0 ? unit(mix(was, square(turned(back, hint)), sure)) : was;
     if (says > 0) to = unit(mix(to, square(turned(back, seen)), says));
+    if (mid) {
+      const rolled = about(mid, to);
+      const over = rolled - Math.max(-most, Math.min(most, rolled));
+      to = turned(turnAbout(way, -over * slight), to);
+    }
     // (turned about the limb, never through it, and no faster than a limb rolls)
-    const angle = Math.atan2(dot(cross(was, to), way), dot(was, to));
+    const angle = about(was, to);
     const hinge = square(turned(turnAbout(way, Math.max(-ROLLS, Math.min(ROLLS, angle))), was));
     hinges.set(limb, { way, hinge });
-    return turned(carrier, hinge);
+    return { hinge: turned(carrier, hinge), doubt };
   };
+}
+/** by the way an upper arm goes from its chest, the middle of how people's elbows have their hinge there */
+function elbowHinge(side: Side, restUpper: V, restHinge: V): (way: V) => V {
+  const out: V = [side === 'L' ? 1 : -1, 0, 0];
+  const level = turned(turnTo(restUpper, out), restHinge);
+  return (way) => {
+    const rolled = out[0] * (ROLLED + UPWARD * way[1]) * RADIANS;
+    return turned(turnAbout(way, rolled), turned(turnTo(out, way), level));
+  };
+}
+/** the way a forearm goes, as far as an elbow could do it about its hinge: not back past straight, nor aside */
+function bentBy(upper: V, fore: V, hinge: V): V {
+  const by = Math.atan2(dot(cross(upper, fore), hinge), dot(upper, fore));
+  return turned(turnAbout(hinge, Math.max(0, by)), upper);
 }
 /** Hands and feet as they are on their limbs: one that is not seen stays as it was, and one that comes back is caught up with. */
 function ending() {
@@ -242,7 +285,7 @@ export function retargeter(body: Body) {
         half(`arm.${side}`, 'elbow', `upperarm01.${side}`, unit(less(elbow, shoulder)), names.slice(2));
         return;
       }
-      const [upper, fore] = [unit(less(elbow, shoulder)), unit(less(wrist, elbow))];
+      const [upper, seenFore] = [unit(less(elbow, shoulder)), unit(less(wrist, elbow))];
       const [restUpper, restFore] = [
         unit(less(rest[`elbow.${side}`], rest[`shoulder.${side}`])),
         unit(less(rest[`wrist.${side}`], rest[`elbow.${side}`])),
@@ -251,7 +294,10 @@ export function retargeter(body: Body) {
       const lift = SHRUG * ease(RISES[0], RISES[1], dot(upper, turned(high, [0, 1, 0])));
       give(`clavicle.${side}`, qmul(high, turnAbout([0, 0, 1], side === 'L' ? lift : -lift)));
       const usual = unit(cross(restUpper, restFore));
-      const hinge = hingeOf(`arm.${side}`, high, upper, fore, [restUpper, usual]);
+      const { hinge, doubt } = hingeOf(`arm.${side}`, high, upper, seenFore, [restUpper, usual], {
+        usual: elbowHinge(side, restUpper, usual),
+      });
+      const fore = doubt > 0 ? unit(mix(seenFore, bentBy(upper, seenFore, hinge), doubt)) : seenFore;
       give(`upperarm01.${side}`, frameTo(restUpper, usual, upper, hinge));
       const turn = frameTo(restFore, usual, fore, hinge);
       give(`lowerarm01.${side}`, turn);
@@ -300,7 +346,7 @@ export function retargeter(body: Body) {
       const toe = points[`toe.${side}`];
       const across = toe ? cross(unit(less(toe, ankle)), shin) : undefined;
       const sure = across ? ease(0.3, 0.7, long(across)) : 0;
-      const hinge = hingeOf(`leg.${side}`, low, thigh, shin, [restThigh, X], across, sure);
+      const { hinge } = hingeOf(`leg.${side}`, low, thigh, shin, [restThigh, X], { hint: across, sure });
       give(`upperleg01.${side}`, frameTo(restThigh, X, thigh, hinge));
       const turn = frameTo(restShin, X, shin, hinge);
       give(`lowerleg01.${side}`, turn);
