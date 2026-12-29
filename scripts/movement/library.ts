@@ -173,7 +173,8 @@ export interface Links {
   /** the names of the entries, in the order the numbers mean */
   poses: string[];
   links: [to: number, cost: number][][];
-  /** the ways that people were recorded going: for each entry, to others numbered in the same way. They go one way only */
+  /** the ways that people were recorded going, and those a model generated: for each entry, to others numbered in the same way. They go
+   * one way only */
   went: [to: number, Went][][];
   /** the bones that those are told by */
   bones: string[];
@@ -270,6 +271,10 @@ const [POSTS_TRIED, WORTH] = [14, 0.3];
 const [TAUGHT_TRIED, EACH] = [6, 0.15];
 /** a body this near to a pose is in it, degrees */
 const THERE = 6;
+/** a pose's two sides this near to each other, degrees, are as good as one: standing with the hands down they are 9 apart */
+const EVEN = 10;
+/** a body that sets off by the square of the time goes by this power of it evenly, nearly */
+const THROUGH = 0.7;
 
 /** within how many seconds of either end of a way the joints come to be kept in their ranges */
 const RANGES_IN = 0.25;
@@ -278,6 +283,8 @@ const RANGES_IN = 0.25;
 export interface Way {
   seconds: number;
   by: string[];
+  /** the models that generated any of it */
+  models: string[];
   at: (seconds: number) => Pose;
 }
 /** The library's poses, both sides of each, as the ways between them are found. */
@@ -332,8 +339,37 @@ function soonest(least: readonly number[]): { add: (i: number) => void; next: ()
     },
   };
 }
+/** The ways between poses that people went or a model generated, on either side, and which of them begin where a body is. */
+function waysGone({ all, seen, links }: Known) {
+  const from: Map<number, Went>[] = all.map(() => new Map());
+  links.went.forEach((list, k) => {
+    for (const [to, way] of list) {
+      from[2 * k]?.set(to, way);
+      from[across(2 * k)]?.set(across(to), mirroredWay(way, links.bones));
+    }
+  });
+  // (a pose that is as good as the same on its other side is gone to there by the same way, if none of its own is known)
+  const even = seen.map((one, i) => between(one.shape, (seen[across(i)] as Looks).shape) < EVEN);
+  for (const ways of from)
+    for (const [to, way] of [...ways]) if (even[to] && !ways.has(across(to))) ways.set(across(to), way);
+  /** the poses, by their places, that a body is as good as in, the nearest first */
+  const isIn = (here: Looks): number[] =>
+    seen
+      .map((one, i) => [i, between(here.shape, one.shape)] as const)
+      .filter(([, far]) => far < THERE)
+      .sort((a, b) => a[1] - b[1])
+      .map(([i]) => i);
+  return {
+    isIn,
+    from: (a: number): ReadonlyMap<number, Went> => from[a] as Map<number, Went>,
+    /** the way to a pose from any of those that the body is in */
+    to: (poses: readonly number[], to: number): Went | undefined =>
+      poses.map((a) => from[a]?.get(to)).find((way) => way !== undefined),
+  };
+}
+type Gone = ReturnType<typeof waysGone>;
 /** The cheapest ways from where a body is to a pose, by others where that is better. */
-function searching({ all, seen, entries, links, cost }: Known) {
+function searching({ all, seen, entries, links, cost }: Known, gone: Gone) {
   const strain = (a: number, b: number): number => cost.strains(seen[a] as Looks, seen[b] as Looks);
   // (each link goes both ways, and between the other sides of both as well)
   const from: [number, number][][] = all.map(() => []);
@@ -349,20 +385,19 @@ function searching({ all, seen, entries, links, cost }: Known) {
       }
   });
 
-  // (what people did is the better way: it costs a share of what a made one does, and is no stop)
-  const went = new Map<number, Went>();
-  links.went.forEach((list, k) => {
-    for (const [to, one] of list)
-      for (const [a, b, way] of [
-        [2 * k, to, one],
-        [across(2 * k), across(to), mirroredWay(one, links.bones)],
-      ] as const) {
-        went.set(a * all.length + b, way);
-        from[a]?.push([b, SEEN * cost.far(seen[a] as Looks, seen[b] as Looks) + LEG]);
-      }
+  // (what people did is the better way: it costs a share of what a made one does, and going on by it is no stop. What a model generated
+  // costs the same as a made one: it begins and ends still, so to go on by it is to stop)
+  const costs = (way: Went, a: Looks, b: Looks, falls: () => number): number =>
+    'people' in way ? SEEN * cost.far(a, b) + LEG : cost.far(a, b) + cost.strains(a, b) + falls();
+  all.forEach((_, a) => {
+    for (const [b, way] of gone.from(a)) {
+      const falls = (): number => cost.falls(all[a] as Pose, all[b] as Pose);
+      from[a]?.push([b, costs(way, seen[a] as Looks, seen[b] as Looks, falls)]);
+    }
   });
+  const goesOn = (way: Went | undefined): boolean => way !== undefined && 'people' in way;
   const rare = (i: number): number => ((entries[i >> 1] as Entry).people < 2 ? RARE : 0);
-  const wentTo = (a: number, b: number): Went | undefined => went.get(a * all.length + b);
+  const wentTo = (a: number, b: number): Went | undefined => gone.from(a).get(b);
 
   /** which of the library's poses to go by, the last of them where it goes: the cheapest way */
   function by(start: Pose, to: number): number[] {
@@ -374,6 +409,17 @@ function searching({ all, seen, entries, links, cost }: Known) {
     for (const [i, c] of near.slice(0, NEAREST))
       least[i] =
         c + cost.strains(here, seen[i] as Looks) + cost.falls(start, all[i] as Pose) + (i === to ? 0 : STOP + rare(i));
+    // (from a pose that ways begin in, they can be gone at once)
+    const begins = new Set<number>();
+    const isIn = gone.isIn(here);
+    for (const a of isIn)
+      for (const [i, way] of gone.from(a)) {
+        const falls = (): number => cost.falls(start, all[i] as Pose);
+        const c = costs(way, here, seen[i] as Looks, falls) + (i === to ? 0 : (goesOn(way) ? 0 : STOP) + rare(i));
+        if (gone.to(isIn, i) !== way || c >= (least[i] as number)) continue;
+        least[i] = c;
+        begins.add(i);
+      }
     const waits = soonest(least);
     const done = new Set<number>();
     while (!done.has(to)) {
@@ -381,14 +427,14 @@ function searching({ all, seen, entries, links, cost }: Known) {
       if (next < 0) break; // (nothing leads there: it goes straight)
       if (done.has(next)) continue;
       // (the links are known not to whip; a first step from where the body is has to be asked, and only once it is the best)
-      if ((before[next] as number) < 0 && cost.whips(start, all[next] as Pose)) {
+      if ((before[next] as number) < 0 && !begins.has(next) && cost.whips(start, all[next] as Pose)) {
         least[next] = Infinity;
         continue;
       }
       done.add(next);
       for (const [i, c] of from[next] as [number, number][]) {
         const through =
-          (least[next] as number) + c + (i === to || wentTo(next, i) ? 0 : STOP) + (i === to ? 0 : rare(i));
+          (least[next] as number) + c + (i === to || goesOn(wentTo(next, i)) ? 0 : STOP) + (i === to ? 0 : rare(i));
         if (through >= (least[i] as number)) continue;
         [least[i], before[i]] = [through, next];
         waits.add(i);
@@ -396,27 +442,31 @@ function searching({ all, seen, entries, links, cost }: Known) {
     }
     const way = [to];
     while ((before[way[0] as number] as number) >= 0) way.unshift(before[way[0] as number] as number);
-    return fewest(start, way);
+    return fewest(start, way, isIn);
   }
   /** The same way by as few of its poses as will do. Links lead only to what is near (link.ts), so that a way by them has many that the
    * body would do as well without. */
-  function fewest(start: Pose, way: readonly number[]): number[] {
+  function fewest(start: Pose, way: readonly number[], isIn: readonly number[]): number[] {
     const poses = [start, ...way.map((i) => all[i] as Pose)];
     const looks = poses.map(cost.seen);
     const least = [0, ...way.map(() => Infinity)];
     const before = poses.map(() => 0);
     for (let till = 1; till < poses.length; till++)
       for (let since = till - 1; since >= 0; since--) {
-        const recorded = since > 0 && since === till - 1 && wentTo(way[since - 1] as number, way[till - 1] as number);
+        const next = way[till - 1] as number;
+        const went =
+          since < till - 1 ? undefined : since ? wentTo(way[since - 1] as number, next) : gone.to(isIn, next);
         const [a, b] = [poses[since], poses[till]] as [Pose, Pose];
         const [here, there] = [looks[since], looks[till]] as [Looks, Looks];
         const far = cost.far(here, there);
-        // (where people were seen to go on, it is no stop, as in the search: charged for one, hardly a recorded way was left)
-        const stops = till === poses.length - 1 ? 0 : (recorded ? 0 : STOP) + rare(way[till - 1] as number);
+        // (where one was seen to go on, it is no stop, as in the search: charged for one, hardly a recorded way was left)
+        const stops = till === poses.length - 1 ? 0 : (goesOn(went) ? 0 : STOP) + rare(next);
         let through =
-          (least[since] as number) + stops + (recorded ? SEEN * far + LEG : far + cost.strains(here, there));
+          (least[since] as number) +
+          stops +
+          (went ? costs(went, here, there, () => 0) : far + cost.strains(here, there));
         if (through >= (least[till] as number)) continue;
-        if (!recorded) through += cost.falls(a, b);
+        if (!goesOn(went)) through += cost.falls(a, b);
         // (one step was asked beforehand; one that leaves some out has to be asked)
         if (through >= (least[till] as number) || (since < till - 1 && cost.whips(a, b))) continue;
         [least[till], before[till]] = [through, since];
@@ -425,10 +475,10 @@ function searching({ all, seen, entries, links, cost }: Known) {
     for (let k = poses.length - 1; k > 0; k = before[k] as number) kept.unshift(way[k - 1] as number);
     return kept;
   }
-  return { by, wentTo };
+  return { by };
 }
 /** Other ways to try where the cheapest has something wrong: by a pose that people of every kind go by, and as it is taught. */
-function trying({ seen, entries, cost }: Known): (start: Pose, to: number) => number[][] {
+function trying({ seen, entries, cost }: Known, gone: Gone): (start: Pose, to: number) => number[][] {
   const places = new Map(entries.map((entry, i) => [entry.name, i]));
   const placed = (name: string): number => {
     const i = places.get(name);
@@ -438,11 +488,13 @@ function trying({ seen, entries, cost }: Known): (start: Pose, to: number) => nu
   const posts = WAYPOSTS.flatMap((name) => [2 * placed(name), 2 * placed(name) + 1]);
   // (a variant is gone into as its pose is)
   const waysIn = new Map([...WAY_IN].map(([pose, before]) => [placed(pose), placed(before)]));
-  const wayIn = (i: number): number | undefined => {
+  const wayIn = (i: number, out = false): number | undefined => {
     const entry = entries[i >> 1] as Entry;
     const before = waysIn.get(i >> 1) ?? (entry.variantOf && waysIn.get(placed(entry.variantOf.pose)));
     if (before === undefined) return undefined;
-    // (from whichever side of it is nearer)
+    const went = [2 * before, 2 * before + 1].find((k) => (out ? gone.from(i).has(k) : gone.from(k).has(i)));
+    if (went !== undefined) return went;
+    // (from the side of it that a way is known from, or else whichever is nearer)
     const [one, other] = [2 * before, 2 * before + 1].map((k) => cost.far(seen[k] as Looks, seen[i] as Looks));
     return 2 * before + ((other as number) < (one as number) ? 1 : 0);
   };
@@ -461,9 +513,8 @@ function trying({ seen, entries, cost }: Known): (start: Pose, to: number) => nu
         .slice(0, count)
         .map(([way]) => way);
     // as it is taught: out of the one pose and into the other, straight between the two or by way of a pose that all go by
-    const near = seen.map((one) => between(here.shape, one.shape));
-    const at = near.indexOf(Math.min(...near));
-    const [out, into] = [(near[at] as number) < THERE ? wayIn(at) : undefined, wayIn(to)];
+    const [at] = gone.isIn(here);
+    const [out, into] = [at === undefined ? undefined : wayIn(at, true), wayIn(to)];
     const ends = (middle: number[]): number[] =>
       [out, ...middle, into]
         .flatMap((i) => (i === undefined ? [] : [i]))
@@ -486,6 +537,12 @@ function trying({ seen, entries, cost }: Known): (start: Pose, to: number) => nu
     ];
   };
 }
+/** How far along a way that begins and ends still a body is, that goes on through its first pose or its last: it is quicker there. */
+function unresting(share: number, from: boolean, to: boolean): number {
+  const begun = from ? share ** THROUGH : share;
+  const ended = to ? 1 - (1 - share) ** THROUGH : share;
+  return begun + (ended - begun) * share;
+}
 /** Ways from where the body is to any pose, by way of others where that is better. */
 export function traveller(body: Body, rules: Rules, entries: readonly Entry[], links: Links) {
   if (links.poses.length !== entries.length || entries.some((entry, i) => entry.name !== links.poses[i]))
@@ -501,20 +558,22 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
   const all = entries.flatMap((entry) => [poseOf(body, entry), poseOf(body, entry, true)]);
   const seen = all.map(cost.seen);
   const known: Known = { all, seen, entries, links, cost };
-  const { by, wentTo } = searching(known);
-  const ways = trying(known);
+  const gone = waysGone(known);
+  const { by } = searching(known, gone);
+  const ways = trying(known, gone);
   /** the way by some of the library's poses, as it is shown */
   function shown(start: Pose, way: readonly number[], seed?: number): Way {
     const legs: Route[] = [];
     let here = start;
+    const isIn = gone.isIn(cost.seen(start));
+    const went = way.map((i, k) => gone.to(k > 0 ? [way[k - 1] as number] : isIn, i));
     way.forEach((i, k) => {
-      const seenGoing = k > 0 ? wentTo(way[k - 1] as number, i) : undefined;
       const goal = all[i] as Pose;
       const there = planted(here, beside(body, here, goal));
       const going = {
         passes: { from: k > 0, to: k < way.length - 1 },
         sources: (entries[i >> 1] as Entry).sources,
-        ...{ went: seenGoing, toldBy: links.bones },
+        ...{ went: went[k], toldBy: links.bones },
       };
       let leg: Route | null = null;
       // (nobody goes a way that whips a limb round: another is drawn, and if none will do it is the usual one)
@@ -526,25 +585,29 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
       here = there;
     });
     const seconds = legs.reduce((sum, leg) => sum + leg.seconds, 0);
-    const gone = (time: number): Pose => {
+    const legAt = (time: number): Pose => {
       let left = time;
-      const leg = legs.find((one) => {
-        if (left <= one.seconds || one === legs.at(-1)) return true;
-        left -= one.seconds;
+      const leg = legs.find((each) => {
+        if (left <= each.seconds || each === legs.at(-1)) return true;
+        left -= each.seconds;
         return false;
       }) as Route;
-      const pose = leg.at(left / leg.seconds);
+      const k = legs.indexOf(leg);
+      const one = went[k];
+      const share = Math.max(0, Math.min(1, left / leg.seconds));
+      const pose = leg.at(one && 'model' in one ? unresting(share, k > 0, k < legs.length - 1) : share);
       return { ...pose, q: pose.q.slice() };
     };
-    const rise = rises(gone, seconds);
+    const rise = rises(legAt, seconds);
     const going = (time: number): Pose => {
-      const pose = gone(time);
+      const pose = legAt(time);
       rise?.(pose, time);
       return pose;
     };
     const clears = clear(going, seconds);
     return {
       seconds,
+      models: [...new Set(went.flatMap((one) => (one && 'model' in one ? [one.model] : [])))],
       by: way.map((i) => named({ pose: (entries[i >> 1] as Entry).name, otherSide: i % 2 === 1 })),
       at(time) {
         const pose = going(time);
@@ -566,12 +629,21 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
   }
   /** The poses to go by: the cheapest way's, or where that has something wrong another's that has much less. */
   function soundest(start: Pose, to: number): readonly number[] {
-    const usual = by(start, to);
+    // (nobody goes to a pose that they are in)
+    const isIn = gone.isIn(cost.seen(start));
+    const settingOff = (list: readonly number[]): readonly number[] =>
+      list.length > 1 && isIn.includes(list[0] as number) ? list.slice(1) : list;
+    // (a way that is known straight from the one to the other is the first choice)
+    if (gone.to(isIn, to)) {
+      const way = shown(start, [to]);
+      if (!trouble(way.at, way.seconds)) return [to];
+    }
+    const usual = settingOff(by(start, to));
     const way = shown(start, usual);
     let [best, least]: [readonly number[], number] = [usual, trouble(way.at, way.seconds) - WORTH];
     if (least <= 0) return best;
     for (const others of ways(start, to)) {
-      const goes = [...others.filter((i) => i >> 1 !== to >> 1), to];
+      const goes = settingOff([...others.filter((i) => i >> 1 !== to >> 1), to]);
       const one = shown(start, goes);
       const more = EACH * (others.length - 1);
       const wrong = trouble(one.at, one.seconds, least - more) + more;

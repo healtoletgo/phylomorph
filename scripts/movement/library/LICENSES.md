@@ -2,7 +2,7 @@
 
 What is in this folder is under [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-nc-sa/4.0/) ([LICENSE](LICENSE)), but for the parts named next. Use it for anything that is not commercial. Say where it is from, and if you share a changed version, share it on the same terms.
 
-**Some of it stays under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)** ([LICENSE-SHAREALIKE](LICENSE-SHAREALIKE)), which allows commercial use, as it was made from work whose own terms ask for that and let nobody add to them: the poses in `poses.json` whose `sources` name `yoga`, those whose `takes` are from a video that `from` gives as CC BY-SA, their entries in `links.json`, and [ways-in.ts](../ways-in.ts).
+**Some of it stays under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)** ([LICENSE-SHAREALIKE](LICENSE-SHAREALIKE)), which allows commercial use, as it was made from work whose own terms ask for that and let nobody add to them: the poses in `poses.json` whose `sources` name `yoga`, those whose `takes` are from a video that `from` gives as CC BY-SA, their entries in `links.json`, the ways in `generated.json`, all of which go to one of those poses or from one, and [ways-in.ts](../ways-in.ts).
 
 Until 2026-12-29 all of it was published under CC BY-SA 4.0, and copies taken then keep those terms.
 
@@ -24,4 +24,5 @@ We changed all of it: recordings were put on our body, and poses, rules of movem
 | CMU's own: free, but the data may not be resold | CMU                                                                           |
 
 - **UMONS-TAICHI** is used as it was published at [Zenodo](https://zenodo.org/records/2784581), under CC BY 4.0. Its README on GitHub names CC BY-NC-SA 4.0 instead, and this library's terms fit either.
+- **`generated.json`** was learned from moves that NVIDIA's Kimodo-SOMA-RP-v1.2 made on our computer, under the [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/), by which NVIDIA claims nothing in what the model makes. Those moves are not here.
 - `index` and `learn` refuse a recording whose licence forbids sharing a changed version. One that forbids only commercial use can be taken (`fits` in [library-files.ts](../library-files.ts)).

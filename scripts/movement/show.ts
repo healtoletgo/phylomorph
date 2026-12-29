@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 import { kept } from './kept.ts';
 import { hasKimodo, makeMoves } from './kimodo.ts';
 import { poseOf, traveller } from './library.ts';
-import { wholeLibrary, wholeLinks, wholeRules } from './library-files.ts';
+import { recordedLinks, wholeLibrary, wholeLinks, wholeRules } from './library-files.ts';
 import { POINTS, type Point } from './points.ts';
 import { body } from './rig.ts';
 import { type Between, checked, type Generated, type Take } from './take.ts';
@@ -175,7 +175,7 @@ async function bodyOf(req: IncomingMessage): Promise<string> {
   return Buffer.concat(parts).toString('utf8');
 }
 
-/** the library as the ways are made of it, read when the first is asked for */
+/** the library as the ways are made of it, but for those a model generated, which would shape what is made next; read when the first is asked for */
 let going: { poses: ReturnType<typeof wholeLibrary>['poses']; to: ReturnType<typeof traveller>['to'] } | null = null;
 /** Have Kimodo make moves between two poses of the library, as long as ours takes, and to where ours would come to. */
 function generate(text: string): Promise<number> {
@@ -187,7 +187,7 @@ function generate(text: string): Promise<number> {
   }
   if (!going) {
     const { poses } = wholeLibrary();
-    going = { poses, to: traveller(body, wholeRules(), poses, wholeLinks()).to };
+    going = { poses, to: traveller(body, wholeRules(), poses, recordedLinks()).to };
   }
   const { poses, to } = going;
   const find = (end: 'from' | 'to'): { pose: string; otherSide: boolean; at: number } => {

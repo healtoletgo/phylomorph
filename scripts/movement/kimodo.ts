@@ -28,11 +28,12 @@ import { body } from './rig.ts';
 import { facing } from './shape.ts';
 import { type Between, checked, type Take } from './take.ts';
 
-const RATE = 30;
+export const RATE = 30;
 /** how many are made at once, and the shortest and longest that the model makes, frames */
-const SEEDS = [17, 41, 83];
+export const SEEDS = [17, 41, 83];
 const [SHORTEST, LONGEST] = [24, 300];
 const REVISION = '0e3c89024d896064b6851201373f7834784a386b';
+export const MODEL = `Kimodo-SOMA-RP-v1.2, ${REVISION}`;
 /** joints that go slower than this between them are still, metres a second, and for so long that they wait, frames */
 const [STILL, WAITS] = [0.12, 9];
 /** and that only where they are this near to the pose, metres: some stop short of it, and go on */
@@ -42,7 +43,7 @@ interface Bones {
   bones: [name: string, parent: string | null][];
   rest: V[];
 }
-interface Made {
+export interface Made {
   seed: number;
   joints: V[][];
   turns: [V, V, V][][];
@@ -68,7 +69,7 @@ function turnOf([[a, b, c], [d, e, f], [g, h, i]]: [V, V, V]): Q {
 const legOf = (hip: V, knee: V, ankle: V): number => long(less(hip, knee)) + long(less(knee, ankle));
 
 /** the model's skeleton: its 30 joints that are asked for, and the 77 it answers with */
-function skeleton() {
+export function skeleton() {
   const read = JSON.parse(fs.readFileSync(kept('kimodo', 'soma.json'), 'utf8')) as Record<
     'somaskel30' | 'somaskel77',
     Bones
@@ -87,7 +88,7 @@ const still = (): Float32Array =>
   Float32Array.from({ length: body.h.bones.length * 4 }, (_, i) => (i % 4 === 3 ? 1 : 0));
 
 /** where the model's 30 joints are when its body stands as ours does: every part goes the same way, by its own lengths */
-function jointsAs({ read, at, scale }: ReturnType<typeof skeleton>, pose: Pose): V[] {
+export function jointsAs({ read, at, scale }: ReturnType<typeof skeleton>, pose: Pose): V[] {
   const sk = fk(body, pose);
   const p = pointsOf(body, sk) as Required<Points>;
   const own = (bone: string): Q => sk.wq[body.h.bones.indexOf(bone)] as Q;
@@ -157,7 +158,7 @@ function jointsAs({ read, at, scale }: ReturnType<typeof skeleton>, pose: Pose):
 }
 /** What was made without the waits before and after it, as the model fills the time that it is given: from its fastest frame, to where it
  * is as good as still for a while, either way. */
-function moves({ seed, joints, turns }: Made): Made {
+export function moves({ seed, joints, turns }: Made): Made {
   const between = (a: V[], b: V[]): number => a.reduce((sum, p, k) => sum + long(less(p, b[k] as V)), 0) / a.length;
   const fast = joints.map((now, i) => {
     const before = joints[Math.max(0, i - 1)] as V[];
@@ -179,7 +180,7 @@ function moves({ seed, joints, turns }: Made): Made {
   return { seed, joints: joints.slice(first, last), turns: turns.slice(first, last) };
 }
 /** one that was made, as the points of a take, put back where our body was */
-function pointsMade(kin: ReturnType<typeof skeleton>, { joints, turns }: Made, back: (p: V) => V): V[][] {
+export function pointsMade(kin: ReturnType<typeof skeleton>, { joints, turns }: Made, back: (p: V) => V): V[][] {
   const index = new Map(kin.read.somaskel77.bones.map(([bone], i) => [bone, i]));
   return joints.map((at, k) => {
     const turn = turns[k] as [V, V, V][];
@@ -212,7 +213,7 @@ function pointsMade(kin: ReturnType<typeof skeleton>, { joints, turns }: Made, b
     return MADE_OF.map((name) => back(p[name] as V));
   });
 }
-const MADE_OF = POINTS.filter((name) =>
+export const MADE_OF = POINTS.filter((name) =>
   /^(head|nose|neck|ear|shoulder|elbow|wrist|knuckle\.(index|little)|hip|knee|ankle|toe)(\.|$)/.test(name),
 );
 
@@ -248,7 +249,7 @@ export async function makeMoves(between: Between, start: Pose, end: Pose, second
         ...{ format: 'take 1', name: `kimodo ${id} ${k + 1}`, person: 'nobody: a model made it' },
         ...{ says: `${said}, seed ${one.seed}`, sizes: 'measured' },
         generated: {
-          model: `Kimodo-SOMA-RP-v1.2, ${REVISION}`,
+          model: MODEL,
           seed: one.seed,
           between,
           missed: missedBy(kin, one, put(first), put(last)),
@@ -256,8 +257,8 @@ export async function makeMoves(between: Between, start: Pose, end: Pose, second
         source: {
           url: 'https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2',
           licence:
-            'the model: NVIDIA Open Model License, https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/ — what it makes stays on this computer until its terms are settled',
-          credit: `Made by NVIDIA Kimodo-SOMA-RP-v1.2, revision ${REVISION}, with no words and seed ${one.seed}`,
+            'the model: NVIDIA Open Model License, https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/, by which NVIDIA claims nothing in what it makes. The moves themselves are kept on this computer; ways learned from them are in the library (generate.ts)',
+          credit: `Made by NVIDIA ${MODEL}, with no words and seed ${one.seed}`,
           sha256: createHash('sha256').update(JSON.stringify(one.joints)).digest('hex'),
         },
         ...{ worked: [], points: MADE_OF, times: points.map((_, i) => i / RATE), frames: points },
@@ -268,6 +269,22 @@ export async function makeMoves(between: Between, start: Pose, end: Pose, second
   } finally {
     busy = false;
   }
+}
+/** Make many, to be found in the folder `out` under their ids: this may take hours, and says on stderr how far it is. */
+export function runMany(jobs: readonly object[], out: string): Promise<void> {
+  if (!hasKimodo()) throw new Error(`Kimodo is not on this computer: ${needs().join(', ')} are needed.`);
+  const script = new URL('kimodo.py', import.meta.url).pathname;
+  return new Promise((done, fail) => {
+    const python = spawn(kept('kimodo', 'env/bin/python'), ['-W', 'ignore', script, kept('kimodo'), out], {
+      stdio: ['pipe', 'ignore', 'inherit'],
+    });
+    python.on('error', fail);
+    python.stdin?.on('error', fail);
+    python.on('close', (code, signal) =>
+      code === 0 ? done() : fail(new Error(`Kimodo stopped (${signal ?? code}). What it said is above.`)),
+    );
+    python.stdin?.end(JSON.stringify({ jobs }));
+  });
 }
 /** the longest that three may take, ms */
 const PATIENCE = 180_000;

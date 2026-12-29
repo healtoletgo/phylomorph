@@ -4,7 +4,7 @@ import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.
 import { less, type Q, qmul, slerp, turned, type V } from '../../src/arising/turns.ts';
 import { SIDES, type Side } from './points.ts';
 import { between, facing, type Shape, shaper } from './shape.ts';
-import { bonesOf, MOMENTS, type Step, type Went } from './went.ts';
+import { bonesOf, MOMENTS, type Step, type Told, type Went } from './went.ts';
 
 /** a body this near a pose is in it, or passes it, degrees; the same as for a hold */
 const SAME = 17;
@@ -77,7 +77,7 @@ export function onces(
   }
   return out;
 }
-function told(
+export function told(
   body: Body,
   sks: (f: number) => Skeleton,
   poses: readonly Pose[],
@@ -147,6 +147,11 @@ const apart = (a: Once, b: Once): number =>
 
 /** the middle of what several people did between two poses, each person counting once; none if fewer than two did much the same */
 export function middleOf(all: readonly Once[]): Went | null {
+  const middle = middleBy(all);
+  return middle && { people: middle.persons, ...middle.told };
+}
+/** the same of what was done by any, and by how many of them */
+export function middleBy(all: readonly Once[]): { persons: number; told: Told } | null {
   if (new Set(all.map((one) => one.person)).size < 2) return null;
   const some = all.filter((_, i) => i % Math.ceil(all.length / 60) === 0);
   const sums = some.map((one) => some.reduce((sum, other) => sum + Math.min(60, apart(one, other)), 0));
@@ -155,6 +160,10 @@ export function middleOf(all: readonly Once[]): Went | null {
   const by = new Map<string, number>();
   for (const { person } of alike) by.set(person, (by.get(person) ?? 0) + 1);
   if (by.size < 2) return null;
+  return { persons: by.size, told: averaged(alike, best, by) };
+}
+/** the mean of ways that are much alike, `best` among them, where those of one person count together as one */
+export function averaged(alike: readonly Once[], best: Once, by: ReadonlyMap<string, number>): Told {
   const count = (one: Once): number => 1 / (by.get(one.person) as number) / by.size;
   const mean = (of: (one: Once) => number): number => alike.reduce((sum, one) => sum + of(one) * count(one), 0);
   const turns = best.turns.map((list, m) =>
@@ -188,7 +197,6 @@ export function middleOf(all: readonly Once[]): Went | null {
     ) as [number, number];
   }) as [Step, Step];
   return {
-    people: by.size,
     seconds: Math.round(100 * Math.exp(mean((one) => Math.log(one.seconds)))) / 100,
     place,
     turns,

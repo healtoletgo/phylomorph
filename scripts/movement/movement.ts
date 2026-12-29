@@ -1,5 +1,6 @@
 // The movement library's one command (meta/design/movement-library.md).
 import { fetchAll } from './fetch.ts';
+import { generateAll } from './generate.ts';
 import { indexAll } from './index.ts';
 import { learnAll } from './learn.ts';
 import { linkAll } from './link.ts';
@@ -33,6 +34,10 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
   link: {
     does: 'find which poses go well to which, after index and learn',
     run: linkAll,
+  },
+  generate: {
+    does: 'have Kimodo go into each pose that has a way it is taught, and out of it, and keep the ways with nothing wrong',
+    run: generateAll,
   },
   show: {
     does: 'serve the library’s page to this machine: show [port]',

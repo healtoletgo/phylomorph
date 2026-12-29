@@ -102,6 +102,12 @@ NVIDIA's MotionBricks was tried on the same 13 (its weights under the NVIDIA Ope
 makes a move in under a second on the processor alone, and only one for each pair. It had more wrong than Kimodo, and far from everyday poses
 it loses its way: to Wild thing it lies down first. Kimodo stays the one to learn from.
 
+**Ways learned from it** (`movement.ts generate`, 2026-12-29). Nobody was recorded going to a yoga pose, so Kimodo goes into each from the pose
+it is taught from, and out again, three times each. What it made is told as a recorded way is, and judged as the page shows it. It is kept only
+with none of the twelve faults that people's own moves are measured by, and if it does not go round about: 236 of 476. The body then rolls into
+a spinal twist where our own way sat up first. Such a way begins and ends still, so in the middle of a longer one it counts as a stop. Shawn
+chose that these ways are published, and the moves they were learned from are not.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by
@@ -113,7 +119,7 @@ makes what is between, with no words. A clip of its is a take whose `generated` 
 from them; `fitted.ts` puts it on our body and makes that up. Three rules:
 
 - **`index` and `learn` never read these takes.** What people do is learned from people. What Kimodo taught is below, by hand and by name.
-- **They stay on this computer,** and change no way that the library goes by itself, until Shawn chooses.
+- **They stay on this computer.** Only the ways that `generate` learned from its own moves are in the library (below).
 - **The model fills the time that it is given,** and waits when it has too much, so the waits are cut.
 
 It needs, in `refs/mocap/kimodo/`: `src` (github.com/nv-tlabs/kimodo at e1c219c), `weights/Kimodo-SOMA-RP-v1.2` (Hugging Face, revision

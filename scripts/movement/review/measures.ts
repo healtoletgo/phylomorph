@@ -1,5 +1,6 @@
 // What can be measured of how a body goes from one pose to another, the same for a made way and for one that somebody was recorded
 // going, so that the one can be held against the other (meta/reviews/transitions.md).
+import fs from 'node:fs';
 import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
 import { less, long, mix, type Q, slerp, type V } from '../../../src/arising/turns.ts';
 import { type Bar, barsOf, gap, HEAD, TRUNK } from '../clear.ts';
@@ -200,4 +201,25 @@ export function headings(body: Body, poses: readonly Pose[]): number[] {
     was = yaw;
     return sum;
   });
+}
+
+type Theirs = Record<keyof Measures, [half: number, tenths: number, most: number]>;
+let theirs: Theirs | null = null;
+/** what half, nine tenths and 97 in 100 of people's own moves have less than, by each measure (people.ts) */
+export function peoples(): Theirs {
+  theirs ??= JSON.parse(fs.readFileSync(new URL('people.json', import.meta.url), 'utf8'))[
+    'half, nine tenths and 97 in 100 have less than'
+  ] as Theirs;
+  return theirs;
+}
+/** the faults of a way: whatever it has more of than all but 3 in 100 of people's own moves */
+export const faultsOf = (is: Measures): (keyof Measures)[] =>
+  NAMES.filter((name) => is[name] > peoples()[name][2] + 1e-6);
+/** the measures of a way that is still to be looked at */
+export function measuringWays(body: Body): (at: (seconds: number) => Pose, seconds: number) => Measures {
+  const measure = measuring(body);
+  return (at, seconds) => {
+    const count = Math.max(4, Math.round(seconds * RATE));
+    return measure(Array.from({ length: count + 1 }, (_, i) => at((seconds * i) / count)));
+  };
 }
