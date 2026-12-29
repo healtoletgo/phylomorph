@@ -102,6 +102,12 @@ NVIDIA's MotionBricks was tried on the same 13 (its weights under the NVIDIA Ope
 makes a move in under a second on the processor alone, and only one for each pair. It had more wrong than Kimodo, and far from everyday poses
 it loses its way: to Wild thing it lies down first. Kimodo stays the one to learn from.
 
+**Ways learned from it** (`movement.ts generate`, 2026-12-29). Nobody was recorded going to a yoga pose, so Kimodo goes into each from the pose
+it is taught from, and out again, three times each. What it made is told as a recorded way is, and is kept only with none of the twelve
+faults that people's own moves are measured by: about one in three. The body then rolls into a spinal twist where our own way sat up first,
+and steps wide before it sinks into Goddess. Such a way begins and ends still, so in the middle of a longer one it counts as a stop. Shawn
+chose that these ways are published, and the moves they were learned from are not.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by

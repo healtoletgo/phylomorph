@@ -1,6 +1,10 @@
 """Moves made between two poses by NVIDIA's Kimodo, on this computer: kimodo.ts gives it the poses and reads what it makes.
 
     kimodo.py FOLDER < request.json > made.json
+    kimodo.py FOLDER OUT < requests.json
+
+The second makes many, a few at a time, and puts what it made for each in OUT, under its id. It leaves out those that are there, so that
+it goes on from where it was stopped.
 
 FOLDER has `src` (Kimodo's own code), and `weights`. Nothing is asked of the network, and no words are given to the model: its text
 encoder is another model, and an empty prompt is a row of noughts to it (kimodo_model.py, `_generate`).
@@ -8,6 +12,7 @@ encoder is another model, and an empty prompt is a row of noughts to it (kimodo_
 import json
 import os
 import sys
+import time
 
 os.environ["PYTORCH_ENABLE_MPS_FALLBACK"] = "1"  # (one step of laying out what is asked has no graphics version)
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -23,6 +28,7 @@ from kimodo.model.load_model import load_model  # noqa: E402
 
 MODEL = "Kimodo-SOMA-RP-v1.2"
 STEPS = 100
+AT_ONCE = 6  # of many
 HOLD = 2  # frames at each end that are the pose, so that it begins and ends still
 
 
@@ -46,14 +52,59 @@ for module in model.modules():
 model.to(device)
 model.device = device
 
+
+
+def ask_of(one):
+    """its first pose and its last, which are where joints are: it is told nothing of how they turn"""
+    frames = one["frames"]
+    ends = torch.tensor([one["start"]] * HOLD + [one["end"]] * HOLD, device=device, dtype=torch.float32)
+    at = torch.tensor([*range(HOLD), *range(frames - HOLD, frames)], device=device)
+    turns = torch.eye(3, device=device).expand(len(at), ends.shape[1], 3, 3)
+    return FullBodyConstraintSet(model.skeleton, at, ends, turns)
+
+
+def many(folder_out):
+    jobs = [one for one in asked["jobs"] if not os.path.exists(os.path.join(folder_out, one["id"] + ".json"))]
+    each = [(one, seed) for one in jobs for seed in one["seeds"]]
+    kept = {}
+    for start in range(0, len(each), AT_ONCE):
+        began = time.time()
+        some = each[start : start + AT_ONCE]
+        torch.manual_seed(1000 + start)  # (they are drawn together, so a seed only tells those of one id apart)
+        out = model(
+            [""] * len(some),
+            [one["frames"] for one, _ in some],
+            STEPS,
+            constraint_lst=[[ask_of(one)] for one, _ in some],
+            cfg_weight=[0.0, 2.0],
+            progress_bar=lambda x: x,
+            return_numpy=True,
+        )
+        for k, (one, seed) in enumerate(some):
+            n = one["frames"]
+            joints, rotations = out["posed_joints"][k][:n], out["global_rot_mats"][k][:n]
+            if joints.shape != (n, 77, 3) or not (abs(joints).max() < 100):
+                raise RuntimeError(f"Kimodo made numbers that are no body's for {one['id']}, {joints.shape}.")
+            got = kept.setdefault(one["id"], [])
+            got.append({"seed": seed, "joints": joints.round(5).tolist(), "turns": rotations.round(5).tolist()})
+            if len(got) == len(one["seeds"]):
+                path = os.path.join(folder_out, one["id"] + ".json")
+                with open(path + ".part", "w") as file:
+                    json.dump(got, file)
+                os.rename(path + ".part", path)
+                del kept[one["id"]]
+        print(f"kimodo: {start + len(some)} of {len(each)}, {time.time() - began:.0f} s", file=sys.stderr, flush=True)
+
+
+if len(sys.argv) > 2:
+    many(sys.argv[2])
+    sys.exit()
+
 frames = asked["frames"]
-ends = torch.tensor([asked["start"]] * HOLD + [asked["end"]] * HOLD, device=device, dtype=torch.float32)
-at = torch.tensor([*range(HOLD), *range(frames - HOLD, frames)], device=device)
-turns = torch.eye(3, device=device).expand(len(at), ends.shape[1], 3, 3)  # (it is told only where joints are)
+ask = ask_of(asked)
 made = []
 for seed in asked["seeds"]:
     torch.manual_seed(seed)
-    ask = FullBodyConstraintSet(model.skeleton, at, ends, turns)
     out = model(
         "", frames, STEPS, constraint_lst=[ask], cfg_weight=[0.0, 2.0], progress_bar=lambda x: x, return_numpy=True
     )

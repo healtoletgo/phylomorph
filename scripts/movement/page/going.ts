@@ -164,7 +164,7 @@ export function going(
       pose: poses[at.entry]?.name,
       variant: variantsOf(poses[at.entry] as Entry).indexOf(poses[at.entry] as Entry),
       otherSide: at.mirrored,
-      ...(trip && { by: trip.to.by, seconds: trip.gone, of: trip.to.seconds }),
+      ...(trip && { by: trip.to.by, generatedBy: trip.to.models, seconds: trip.gone, of: trip.to.seconds }),
       cameFrom: before && posed(before),
     }),
   };

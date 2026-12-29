@@ -1,5 +1,6 @@
 // What can be measured of how a body goes from one pose to another, the same for a made way and for one that somebody was recorded
 // going, so that the one can be held against the other (meta/reviews/transitions.md).
+import fs from 'node:fs';
 import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
 import { less, long, mix, type Q, slerp, type V } from '../../../src/arising/turns.ts';
 import { type Bar, barsOf, gap, HEAD, TRUNK } from '../clear.ts';
@@ -200,4 +201,19 @@ export function headings(body: Body, poses: readonly Pose[]): number[] {
     was = yaw;
     return sum;
   });
+}
+
+/** the faults of a whole way: whatever is worse than in all but 3 in 100 of people's own moves (people.json) */
+export function faulting(body: Body): (at: (seconds: number) => Pose, seconds: number) => (keyof Measures)[] {
+  const measure = measuring(body);
+  const file = new URL('people.json', import.meta.url);
+  const people = JSON.parse(fs.readFileSync(file, 'utf8'))['half, nine tenths and 97 in 100 have less than'] as Record<
+    keyof Measures,
+    [number, number, number]
+  >;
+  return (at, seconds) => {
+    const count = Math.max(4, Math.round(seconds * RATE));
+    const is = measure(Array.from({ length: count + 1 }, (_, i) => at((seconds * i) / count)));
+    return NAMES.filter((name) => is[name] > people[name][2] + 1e-6);
+  };
 }

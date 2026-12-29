@@ -1,14 +1,14 @@
-// The way people went from one pose of the library to another: the middle of what several were recorded doing, which the body goes by
-// in place of a way of its own (link.ts finds them, route.ts goes by them).
+// A way that was gone from one pose of the library to another, which the body goes by in place of one of its own (route.ts): the middle of
+// what several people were recorded doing (link.ts), or what a model generated (generate.ts).
 import { type Body, fk, type Pose } from '../../src/arising/body.ts';
 import { ease, less, mix, plus, type Q, qmul, slerp, times, turned, undo, type V } from '../../src/arising/turns.ts';
 import { facing } from './shape.ts';
 
 /** a way is told at so many moments, as far apart in time, its first and last among them */
 export const MOMENTS = 9;
-/** What several people did between two poses. */
-export interface Went {
-  people: number;
+/** What was done between two poses, and who did it: so many people, or a model, by its name. */
+export type Went = Told & ({ people: number } | { model: string });
+export interface Told {
   seconds: number;
   /** at each moment: where the hips are from where they began, and their height, as the body faced when it began, thousandths of a metre */
   place: [number, number, number][];
