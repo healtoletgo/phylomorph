@@ -653,3 +653,6 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-28 | builder | water that moves by itself in a kept picture | 281,662 | 97 calls |
 | 2026-12-29 | orin (Opus) | Review of how the pose list is named, grouped and searched | 99,934 | movement |
 | 2026-12-29 | orin (Opus) | Review of ways side by side, the slider of a way, and generated takes | 49,941 | movement |
+| 2026-12-29 | web-fetch | Reading of the terms of NVIDIA's Kimodo and its weights | 26,696 | movement |
+| 2026-12-29 | orin (Opus) | Review of the movement page's viewing area, before it was built | 61,865 | movement |
+| 2026-12-29 | orin (Opus) | Review of the same as built, with its address and in-between poses | 84,392 | movement |

@@ -45,7 +45,7 @@ export interface State {
 const SAYS = 1600;
 export function copying(body: Body, now: () => State): void {
   const button = element('copy');
-  const usual = button.title;
+  const usual = button.getAttribute('aria-label') ?? 'Copy';
   let done = 0;
   button.onclick = async () => {
     try {
@@ -56,6 +56,7 @@ export function copying(body: Body, now: () => State): void {
           ...{
             what: 'the movement library, as it is now',
             when: new Date().toISOString(),
+            address: location.href,
             browser: navigator.userAgent,
           },
           ...rest,

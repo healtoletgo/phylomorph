@@ -1,3 +1,28 @@
+/* The look is Bell & Silence by night, with its colour jobs: sage for controls, lake blue for what is selected and for focus. The stage reads
+ * --stage and --floor (gl.ts). */
+:root {
+  --bg: #1d241b;
+  --surface: #273024;
+  --sunk: #172015;
+  --ink: #f3eee4;
+  --muted: #a9b09d;
+  --line: #36412f;
+  --sage: #a9bb88;
+  --button: #b5c391;
+  --button-ink: #1d241b;
+  --select: #7cc0dc;
+  --selected: color-mix(in srgb, var(--select) 20%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 8%, transparent);
+  --stage: #222a20;
+  --floor: #3c4836;
+  color-scheme: dark;
+  accent-color: var(--sage);
+}
+:focus-visible,
+.toggle:has(:focus-visible) {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
 /* (over whatever an element's own rule says) */
 [hidden] {
   display: none !important;
@@ -11,10 +36,12 @@ body {
   display: grid;
   grid-template-columns: 18rem 1fr;
   grid-template-rows: 100%;
-  background: #15181d;
-  color: #d8dce2;
+  background: var(--bg);
+  color: var(--ink);
   font:
-    13px / 1.4 system-ui,
+    13px / 1.4 "Montserrat",
+    "Avenir Next",
+    system-ui,
     sans-serif;
 }
 aside {
@@ -44,8 +71,8 @@ aside {
 /* (a box to tick, shown as its icon) */
 .toggle {
   position: relative;
-  background: #262b33;
-  border: 1px solid #3a414c;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 4px;
   padding: 4px 8px;
   cursor: pointer;
@@ -58,15 +85,12 @@ aside {
   cursor: pointer;
 }
 .toggle:has(:checked) {
-  background: #33465f;
-  border-color: #6d8bb3;
-}
-.toggle:has(:focus-visible) {
-  outline: 2px solid #8fb8ea;
+  background: var(--selected);
+  border-color: var(--select);
 }
 p {
   margin: 0;
-  color: #9aa2ad;
+  color: var(--muted);
 }
 #list {
   list-style: none;
@@ -81,8 +105,8 @@ p {
   width: 22px;
   height: 22px;
   margin: 32px auto;
-  border: 2px solid #3a414c;
-  border-top-color: #cfd5dd;
+  border: 2px solid var(--line);
+  border-top-color: var(--sage);
   border-radius: 50%;
   animation: turning 0.9s linear infinite;
 }
@@ -96,13 +120,13 @@ p {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #15181d;
+  background: var(--bg);
 }
 #list h2 {
   font-size: 12px;
   margin: 0;
   padding: 6px 4px 4px;
-  color: #9aa2ad;
+  color: var(--muted);
 }
 #list button {
   display: block;
@@ -114,19 +138,25 @@ p {
   padding: 3px 4px;
 }
 #list button[aria-current="true"] {
-  background: #33435a;
+  background: var(--selected);
 }
 button,
+select,
 input {
   font: inherit;
   color: inherit;
-  background: #262b33;
-  border: 1px solid #3a414c;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 4px;
   padding: 4px 8px;
 }
-button:enabled {
+button:enabled,
+select {
   cursor: pointer;
+}
+button:enabled:hover,
+.toggle:not(:has(:checked, :disabled)):hover {
+  background-image: linear-gradient(var(--hover), var(--hover));
 }
 main {
   position: relative;
@@ -148,56 +178,14 @@ main {
   touch-action: none;
   cursor: grab;
 }
-#times {
-  position: absolute;
-  top: 8px;
-  left: 10px;
-  color: #9aa2ad;
-  pointer-events: none;
-}
-#messages {
-  position: absolute;
-  top: 42px;
-  left: 10px;
-  right: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: 40%;
-  overflow: auto;
-}
-#messages li {
-  background: #5a2c2ce6;
-  border-radius: 4px;
-  padding: 6px 8px;
-  margin-bottom: 4px;
-}
-#messages li.note {
-  background: #2c3f5ae6;
-}
-#player {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-}
-/* (a few lines, and the rest is scrolled to, so that the stage has the room) */
-#caption {
-  flex: none;
-  height: 4.2em;
-  overflow: auto;
-  padding: 0 10px 6px;
-  color: #a9afb8;
-}
 #about p {
   margin: 0 0 6px;
 }
 #about strong {
-  color: #d8dce2;
+  color: var(--ink);
 }
 #about a {
-  color: #8fb8ea;
+  color: var(--select);
 }
 #about ul {
   margin: 4px 0 8px;
@@ -215,14 +203,6 @@ main {
 #picture.mirrored {
   transform: scaleX(-1);
 }
-#viewing {
-  display: flex;
-  gap: 6px;
-  position: absolute;
-  top: 6px;
-  right: 10px;
-  z-index: 1;
-}
 /* The stage draws in these, wherever they are: the face in the one corner and the hands, twice as wide, in the other, with the body
  * between them. */
 #near {
@@ -235,7 +215,7 @@ main {
   gap: 6px;
   pointer-events: none;
 }
-main:has(#closeups:checked) #near {
+main:not(.sides):has(#closeups:checked) #near {
   display: flex;
 }
 /* (where it is wide and low, the corners have more room) */
@@ -257,8 +237,8 @@ main:has(#closeups:checked) #near {
   aspect-ratio: 1;
   box-sizing: border-box;
   padding: 3px 7px;
-  border: 1px solid #3a414c;
-  color: #c3c9d1;
+  border: 1px solid var(--line);
+  color: var(--muted);
 }
 #near #near-hands {
   position: relative;
@@ -272,7 +252,7 @@ main:has(#closeups:checked) #near {
   left: 50%;
   width: 1px;
   height: 100%;
-  background: #3a414c;
+  background: var(--line);
   transform: scaleY(var(--apart, 1));
 }
 /* (the ways side by side: the stage draws each body where its own part is) */
@@ -292,18 +272,6 @@ main.sides .toggle:has(#closeups),
 main.sides .toggle:has(#figure) {
   display: none;
 }
-#parts div {
-  border: 1px solid #3a414c;
-  padding: 26px 10px 0;
-  color: #c3c9d1;
-  min-width: 0;
-}
-#sides-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 10px 0;
-}
 #ways {
   display: flex;
   flex-wrap: wrap;
@@ -314,8 +282,8 @@ main.sides .toggle:has(#figure) {
   border-radius: 12px;
 }
 #ways button[aria-pressed="true"] {
-  background: #33465f;
-  border-color: #6d8bb3;
+  background: var(--selected);
+  border-color: var(--select);
 }
 .toggle:has(:disabled) {
   opacity: 0.4;
@@ -348,45 +316,10 @@ video,
   white-space: nowrap;
 }
 #kinds button[aria-pressed="true"] {
-  background: #33465f;
+  background: var(--selected);
 }
 #kinds button:disabled {
   opacity: 0.4;
-}
-#going {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-}
-#pace {
-  vertical-align: middle;
-}
-#going > :not(#variants) {
-  flex: none;
-}
-/* (some poses have a hundred: they are one line, scrolled along) */
-#variants:not([hidden]) {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-#numbers {
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  min-width: 0;
-}
-#numbers button {
-  flex: none;
-  min-width: 2.2em;
-  padding: 2px 6px;
-}
-#numbers button[aria-current="true"] {
-  background: #33465f;
-  border-color: #6d8bb3;
 }
 #recording {
   display: flex;
@@ -418,7 +351,7 @@ video,
   gap: 4px;
 }
 #filters legend {
-  color: #9aa2ad;
+  color: var(--muted);
   padding: 0 0 3px;
 }
 #filters button {
@@ -426,25 +359,325 @@ video,
   border-radius: 12px;
 }
 #filters button[aria-pressed="true"] {
-  background: #33465f;
-  border-color: #6d8bb3;
+  background: var(--selected);
+  border-color: var(--select);
 }
 #filters button:disabled {
   opacity: 0.4;
 }
+/* What is shown, over the stage at its top left. (what is written lets a drag through to the stage; its buttons don't) */
+#title {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  right: 190px;
+  pointer-events: none;
+}
+#title :is(button, select) {
+  pointer-events: auto;
+}
+#title h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+#toward {
+  color: var(--muted);
+}
+#title p {
+  margin-top: 4px;
+  max-width: 72ch;
+}
+/* (what a take is of is written as its source has it) */
+#doing {
+  display: inline-block;
+}
+#doing::first-letter {
+  text-transform: uppercase;
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#posed {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.quiet {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin-left: 4px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.quiet:hover {
+  color: var(--ink);
+}
+#viewing {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+#copy {
+  margin-left: 8px;
+}
+main:not([data-kind="pose"]) :is(#posed, .end, #names, #back, #comparing, #wandering),
+main[data-kind="webcam"] #bar,
+main.sides #posed {
+  display: none;
+}
+/* (each icon says what it does at once) */
+[data-tip] {
+  position: relative;
+}
+[data-tip]:is(:hover, :focus-visible, :has(:focus-visible))::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#viewing [data-tip]::after,
+#caption [data-tip]::after {
+  top: calc(100% + 8px);
+  bottom: auto;
+  left: auto;
+  right: 0;
+  transform: none;
+}
+:is(#first, #comparing, #wandering, #last)[data-tip]::after {
+  transform: none;
+}
+#first[data-tip]::after {
+  left: 0;
+}
+:is(#comparing, #wandering, #last)[data-tip]::after {
+  left: auto;
+  right: 0;
+}
+#caption {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 0 auto;
+  width: min(26rem, 100%);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 16px 18px;
+  background: var(--surface);
+  color: var(--muted);
+}
+#caption h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--ink);
+}
+#caption p {
+  overflow-wrap: anywhere;
+}
+#sources-close {
+  float: right;
+}
+/* (over whatever else is low on the stage) */
+#messages {
+  position: absolute;
+  z-index: 4;
+  inset: auto 14px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 40%;
+  overflow: auto;
+}
+#messages li {
+  width: fit-content;
+  max-width: 80ch;
+  margin: 6px auto 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #6b2f1c;
+  color: #fff;
+  cursor: pointer;
+}
+#messages li.note {
+  background: var(--ink);
+  color: var(--bg);
+}
+#parts div {
+  display: flex;
+  align-items: flex-end;
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  color: var(--ink);
+  min-width: 0;
+}
+#sides-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px 0;
+}
+/* The move, from the one pose to the other; a take has the same bar without its ends. */
+#bar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 12px;
+}
+#between {
+  grid-column: 2;
+  min-width: 0;
+}
+#last {
+  grid-column: 3;
+}
+.end {
+  padding: 0;
+  border-radius: 8px;
+  background: var(--sunk);
+}
+.end canvas {
+  display: block;
+  width: 104px;
+  height: 104px;
+}
+#bar.mirrored canvas {
+  transform: scaleX(-1);
+}
+#names {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+#last-name {
+  text-align: right;
+}
+#by {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  max-width: 44ch;
+}
+#seek {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  padding: 0;
+}
+#acts {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+#acts > :last-child {
+  justify-content: flex-end;
+}
+#clock {
+  min-width: 6.5em;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--button);
+  color: var(--button-ink);
+}
+#back {
+  border-color: transparent;
+  background: none;
+}
+/* (nothing has moved yet: there is one pose, and what to do next) */
+main[data-kind="pose"] #bar.waiting :is(#seek, #clock, #pace, #back, #play, #comparing) {
+  display: none;
+}
+main[data-kind="pose"] #bar.waiting #names {
+  grid-template-columns: 1fr auto;
+}
+main[data-kind="pose"] #bar.waiting #by {
+  max-width: none;
+  font-size: 14px;
+  text-align: left;
+}
+main[data-kind="pose"] #bar.waiting #first-name {
+  display: none;
+}
 /* (a narrow window has the list under the body) */
 @media (max-width: 640px) {
-  #going {
-    flex-wrap: wrap;
-  }
-  #variants:not([hidden]) {
-    flex-basis: 100%;
-  }
   body {
     grid-template-columns: 100%;
     grid-template-rows: 62% 38%;
   }
   aside {
     order: 1;
+  }
+  #title {
+    top: 10px;
+    left: 12px;
+    right: 12px;
+  }
+  #title h1 {
+    font-size: 20px;
+    padding-right: 170px;
+  }
+  #viewing {
+    top: 8px;
+    right: 10px;
+  }
+  /* (the controls have the whole width, under the poses and what is between them) */
+  #bar {
+    gap: 4px 8px;
+    padding: 8px;
+  }
+  #between {
+    display: contents;
+  }
+  #names,
+  #seek {
+    grid-column: 2;
+  }
+  .end {
+    grid-row: 1 / 3;
+  }
+  #acts {
+    grid-column: 1 / -1;
+  }
+  .end canvas {
+    width: 64px;
+    height: 64px;
+  }
+  #names {
+    font-size: 12px;
+  }
+  #acts .toggle span {
+    display: none;
+  }
+  #clock {
+    min-width: 0;
   }
 }

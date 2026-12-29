@@ -1,7 +1,7 @@
 // The filter of the poses and of the takes: what each is of, told from what its recording says of itself and from what is down.
 import { type Body, fk } from '../../../src/arising/body.ts';
 import { type Entry, poseOf } from '../library.ts';
-import { PLACED } from '../names.ts';
+import { IN_BETWEEN, PLACED } from '../names.ts';
 import { type Points, pointsOf } from '../points.ts';
 import { type Traits, traitsOf } from '../traits.ts';
 import type { Listed } from './list.ts';
@@ -74,7 +74,16 @@ const OF_TAKES: Groups<Listed> = {
 
 /** What is picked of each group: anything of a group's picked, and of every group that has any.
  * @param rowOf what stands for one in the list, the same for all that share a row there */
-function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => void, rowOf: (one: T) => unknown) {
+function filterOf<T>(
+  all: () => readonly T[],
+  groups: Groups<T>,
+  changed: () => void,
+  rowOf: (one: T) => unknown,
+  /** what is left out until its button is pressed, and the button's word */
+  rest?: { says: string; is: (one: T) => boolean },
+) {
+  let withRest = false;
+  const leftOut = (one: T): boolean => !withRest && !!rest?.is(one);
   const picked = new Map(Object.keys(groups).map((group) => [group, new Set<string>()]));
   const known = new Map<T, Record<string, readonly string[]>>();
   const of = (one: T): Record<string, readonly string[]> => {
@@ -89,15 +98,32 @@ function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => 
     [...picked].every(([group, some]) => group === but || !some.size || of(one)[group]?.some((what) => some.has(what)));
   const clear = (): void => {
     for (const some of picked.values()) some.clear();
+    withRest = false;
     changed();
   };
+  function restButton(): HTMLElement[] {
+    if (!rest) return [];
+    const rows = new Set(all().filter(rest.is).map(rowOf));
+    const button = Object.assign(document.createElement('button'), {
+      ...{ type: 'button', textContent: `${rest.says} ${rows.size}` },
+    });
+    button.setAttribute('aria-pressed', String(withRest));
+    button.onclick = () => {
+      withRest = !withRest;
+      changed();
+    };
+    const set = document.createElement('fieldset');
+    set.append(Object.assign(document.createElement('legend'), { textContent: 'Also show' }), button);
+    return [set];
+  }
   return {
     passes: (one: T) => passes(one),
+    leftOut,
     /** all that it is, in words, to be searched */
     saysOf: (one: T): string => Object.values(of(one)).flat().join(' '),
     /** what it is of a group, the first if it is several */
     isOf: (one: T, group: string): string => of(one)[group]?.[0] ?? 'Not said',
-    count: () => [...picked.values()].reduce((sum, some) => sum + some.size, 0),
+    count: () => [...picked.values()].reduce((sum, some) => sum + some.size, withRest ? 1 : 0),
     /** the buttons, each with how many it would show beside what the other groups let through */
     show(box: HTMLElement): void {
       const parts = Object.keys(groups).map((group) => {
@@ -105,7 +131,7 @@ function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => 
         for (const one of all())
           for (const what of of(one)[group] ?? []) {
             const some = rows.get(what) ?? new Set();
-            if (passes(one, group)) some.add(rowOf(one));
+            if (passes(one, group) && !leftOut(one)) some.add(rowOf(one));
             rows.set(what, some);
           }
         const counts = [...rows].map(([what, { size }]) => [what, size] as const);
@@ -128,16 +154,16 @@ function filterOf<T>(all: () => readonly T[], groups: Groups<T>, changed: () => 
       });
       const cleared = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Clear' });
       cleared.onclick = clear;
-      cleared.disabled = [...picked.values()].every((some) => !some.size);
-      box.replaceChildren(...parts, cleared);
+      cleared.disabled = !withRest && [...picked.values()].every((some) => !some.size);
+      box.replaceChildren(...restButton(), ...parts, cleared);
     },
   };
 }
-/** say which names in PLACED no pose has, as those poses are then under a heading that nobody meant */
+/** say which names in PLACED and IN_BETWEEN no pose has, as those poses are then not where somebody meant them */
 function checkPlaced(poses: readonly Entry[]): void {
   const names = new Set(poses.map((pose) => pose.name));
-  const none = Object.values(PLACED).flatMap((some) => some.filter((name) => !names.has(name)));
-  if (none.length) say(`names.ts places poses that the library has not: ${none.join(', ')}.`);
+  const none = [...Object.values(PLACED).flat(), ...IN_BETWEEN].filter((name) => !names.has(name));
+  if (none.length) say(`names.ts places or leaves out poses that the library has not: ${none.join(', ')}.`);
 }
 export function filtering(
   body: Body,
@@ -153,7 +179,10 @@ export function filtering(
     button.setAttribute('aria-expanded', String(!box.hidden));
   };
   const filters = {
-    poses: filterOf(poses, ofPoses(body), changed, variantsOf),
+    poses: filterOf(poses, ofPoses(body), changed, variantsOf, {
+      says: 'In-between poses',
+      is: ({ name, variantOf }) => IN_BETWEEN.has(variantOf?.pose ?? name),
+    }),
     takes: filterOf(takes, OF_TAKES, changed, (take) => take),
   };
   return {
