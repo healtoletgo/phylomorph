@@ -6,7 +6,7 @@ import { less, long, mix, type Q, slerp, type V } from '../../../src/arising/tur
 import { type Bar, barsOf, gap, HEAD, TRUNK } from '../clear.ts';
 import { SIDES } from '../points.ts';
 import { between, facing, type Shape, shaper } from '../shape.ts';
-import { weigher } from '../weight.ts';
+import { RISES, unborne, weigher } from '../weight.ts';
 
 /** looks a second: recordings differ, so all are measured at one rate */
 export const RATE = 30;
@@ -27,7 +27,7 @@ export interface Measures {
   bobs: number;
   /** a foot on the floor going along it, metres in all */
   slides: number;
-  /** the weight outside what bears it, metres, in the worst fifth of the way, over what it is at its ends */
+  /** the weight outside what bears it, metres, over the whole way, beyond a line between its ends (`unborne`) */
   falls: number;
   /** a forearm, hand or shin in another part of the body, metres deeper than at the ends */
   through: number;
@@ -38,6 +38,8 @@ export interface Measures {
   /** seconds for each thirty degrees between its ends */
   slow: number;
 }
+/** a way as it was measured, and how much higher the hips end than they began, metres: by that it is held against people's */
+export type Measured = Measures & { rises: number };
 export const NAMES = [
   ...(['fast', 'jolt', 'spin', 'halts', 'round', 'bobs'] as const),
   ...(['slides', 'falls', 'through', 'leans', 'strays', 'slow'] as const),
@@ -78,7 +80,7 @@ const DEGREES = 180 / Math.PI;
 const most = (list: readonly number[]): number => list.reduce((a, b) => Math.max(a, b), 0);
 
 /** measure a way given at `RATE` looks a second */
-export function measuring(body: Body): (poses: readonly Pose[]) => Measures {
+export function measuring(body: Body): (poses: readonly Pose[]) => Measured {
   const at = (name: string): number => {
     const i = body.h.bones.indexOf(name);
     if (i < 0) throw new Error(`The body has no bone "${name}", which its way is measured by.`);
@@ -162,8 +164,6 @@ export function measuring(body: Body): (poses: readonly Pose[]) => Measures {
     const straight = ends.reduce((sum, k) => sum + long(less(last.wp[k] as V, first.wp[k] as V)), 0);
     const high = sks.map((sk) => (sk.wp[root] as V)[1]);
     const outs = sks.map((sk) => weight(sk) ?? 0.3);
-    const borne = Math.max(outs[0] as number, outs.at(-1) as number);
-    const worst = [...outs].sort((a, b) => b - a)[Math.floor(n * 0.1)] as number;
     const [deepA, deepB] = [deep(first), deep(last)];
     const through = most(
       sks.flatMap((sk) => deep(sk).map((d, k) => d - Math.max(deepA[k] as number, deepB[k] as number))),
@@ -186,8 +186,9 @@ export function measuring(body: Body): (poses: readonly Pose[]) => Measures {
         high.slice(1).reduce((sum, y, i) => sum + Math.abs(y - (high[i] as number)), 0) -
           Math.abs((high.at(-1) as number) - (high[0] as number)),
       ),
-      falls: Math.max(0, worst - borne),
+      falls: unborne(outs),
       leans: Math.max(0, most(sks.map(lean)) - Math.max(lean(first), lean(last))),
+      rises: (high.at(-1) as number) - (high[0] as number),
       slow: ((n - 1) / RATE / Math.max(15, far)) * 30,
     };
   };
@@ -204,19 +205,23 @@ export function headings(body: Body, poses: readonly Pose[]): number[] {
 }
 
 type Theirs = Record<keyof Measures, [half: number, tenths: number, most: number]>;
-let theirs: Theirs | null = null;
-/** what half, nine tenths and 97 in 100 of people's own moves have less than, by each measure (people.ts) */
-export function peoples(): Theirs {
+/** the sorts of move that are measured apart: one that ends about as high as it began, and one up or down */
+export const SORTS = ['level', 'up or down'] as const;
+export type Sort = (typeof SORTS)[number];
+export const sortOf = ({ rises }: Pick<Measured, 'rises'>): Sort => (Math.abs(rises) > RISES ? 'up or down' : 'level');
+let theirs: Record<Sort, Theirs> | null = null;
+/** what half, nine tenths and 97 in 100 of people's own moves of a sort have less than, by each measure (people.ts) */
+export function peoples(sort: Sort): Theirs {
   theirs ??= JSON.parse(fs.readFileSync(new URL('people.json', import.meta.url), 'utf8'))[
     'half, nine tenths and 97 in 100 have less than'
-  ] as Theirs;
-  return theirs;
+  ] as Record<Sort, Theirs>;
+  return theirs[sort];
 }
-/** the faults of a way: whatever it has more of than all but 3 in 100 of people's own moves */
-export const faultsOf = (is: Measures): (keyof Measures)[] =>
-  NAMES.filter((name) => is[name] > peoples()[name][2] + 1e-6);
+/** the faults of a way: whatever it has more of than all but 3 in 100 of people's own moves of its sort */
+export const faultsOf = (is: Measured): (keyof Measures)[] =>
+  NAMES.filter((name) => is[name] > peoples(sortOf(is))[name][2] + 1e-6);
 /** the measures of a way that is still to be looked at */
-export function measuringWays(body: Body): (at: (seconds: number) => Pose, seconds: number) => Measures {
+export function measuringWays(body: Body): (at: (seconds: number) => Pose, seconds: number) => Measured {
   const measure = measuring(body);
   return (at, seconds) => {
     const count = Math.max(4, Math.round(seconds * RATE));

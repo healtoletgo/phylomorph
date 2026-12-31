@@ -104,7 +104,7 @@ it loses its way: to Wild thing it lies down first. Kimodo stays the one to lear
 
 **Ways learned from it** (`movement.ts generate`, 2026-12-29). Nobody was recorded going to a yoga pose, so Kimodo goes into each from the pose
 it is taught from, and out again, three times each. What it made is told as a recorded way is, and judged as the page shows it. It is kept only
-with none of the twelve faults that people's own moves are measured by, and if it does not go round about: 236 of 476. The body then rolls into
+with none of the twelve faults that people’s own moves of the same sort (level, or up or down) are measured by, and if it does not go round about: 236 of 476. The body then rolls into
 a spinal twist where our own way sat up first. Such a way begins and ends still, so in the middle of a longer one it counts as a stop. Shawn
 chose that these ways are published, and the moves they were learned from are not.
 

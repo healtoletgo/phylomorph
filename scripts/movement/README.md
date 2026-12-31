@@ -79,7 +79,7 @@ To go to a pose, `traveller` in [library.ts](library.ts) takes any pose the body
 
 A way goes by as few poses as will do. Where people were recorded going from one pose to the next, the body goes as they did (`went` in `links.json`): of the steps that could, about two in three do. Nobody was recorded going to the yoga poses, which came from still pictures: into those and out of them a way that NVIDIA's Kimodo generated is gone, where it has none of the twelve faults that [measures.ts](review/measures.ts) counts (`library/generated.json`). Everywhere else the way is made: feet with nowhere to go stay planted, the hips go over the standing foot, each arm has its own time ([arms.ts](arms.ts)), and limbs are carried round the body ([clear.ts](clear.ts)).
 
-`node scripts/movement/review/round.ts N out.png` draws the way between two random poses as 20 moments from two sides, and holds it against 774 recorded moves; `round.ts every 60 2000` measures 60 of them. What ten rounds of that brought, and what they did not, is in [the review](../../meta/reviews/transitions.md).
+`node scripts/movement/review/round.ts N out.png` draws the way between two random poses as 20 moments from two sides, and holds it against 801 recorded moves, those that go up or down apart from the others; `round.ts every 60 2000` measures 60 of them. What ten rounds of that brought, and what they did not, is in [the review](../../meta/reviews/transitions.md).
 
 ### How well it moves
 

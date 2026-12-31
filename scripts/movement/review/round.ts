@@ -9,7 +9,7 @@ import { hash3 } from '../../../src/language/hash.ts';
 import { body } from '../rig.ts';
 import { facing } from '../shape.ts';
 import { filming } from './film.ts';
-import { faultsOf, measuring, NAMES, peoples, RATE } from './measures.ts';
+import { faultsOf, measuring, NAMES, peoples, RATE, sortOf } from './measures.ts';
 
 const words = process.argv.slice(2);
 const other = words.indexOf('--of');
@@ -17,7 +17,6 @@ const of = other < 0 ? new URL('../', import.meta.url).href : `${pathToFileURL(w
 if (other >= 0) words.splice(other, 2);
 const { traveller, poseOf } = (await import(`${of}library.ts`)) as typeof import('../library.ts');
 const files = (await import(`${of}library-files.ts`)) as typeof import('../library-files.ts');
-const theirs = peoples();
 
 const poses = files.everyPose();
 const { to } = traveller(body, files.wholeRules(), poses, files.wholeLinks());
@@ -42,10 +41,10 @@ if (words[0] === 'every') {
     (list.sort((a, b) => a - b)[Math.floor(list.length / 2)] as number).toFixed(2);
   for (const name of NAMES) {
     const list = all.map(({ is }) => is[name]);
-    const past = list.filter((x) => x > theirs[name][2]).length;
+    const past = all.filter(({ is }) => is[name] > peoples(sortOf(is))[name][2]).length;
     const line = [name.padEnd(8), `past people's 97th in ${String(Math.round((100 * past) / count)).padStart(3)}%`];
     process.stdout.write(
-      `${line.join(' ')}   middle ${middle(list)}, people's ${theirs[name][0]}, their 97th ${theirs[name][2]}\n`,
+      `${line.join(' ')}   middle ${middle(list)}, people's ${peoples('level')[name][0]}, up or down ${peoples('up or down')[name][0]}\n`,
     );
   }
   const flags = all.map(({ is }) => faultsOf(is).length);
@@ -64,7 +63,7 @@ if (words[0] === 'every') {
   process.stdout.write(`by ${way.by.join(' → ')}\n`);
   for (const name of NAMES)
     process.stdout.write(
-      `${faultsOf(is).includes(name) ? '!!' : '  '} ${name.padEnd(8)} ${is[name].toFixed(2).padStart(7)}   people ${theirs[name].join(' / ')}\n`,
+      `${faultsOf(is).includes(name) ? '!!' : '  '} ${name.padEnd(8)} ${is[name].toFixed(2).padStart(7)}   people ${peoples(sortOf(is))[name].join(' / ')}\n`,
     );
   filming(body)(words[1], all, facing(body, fk(body, all[0] as Pose)));
 }
