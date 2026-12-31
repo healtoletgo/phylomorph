@@ -4,6 +4,8 @@ import { less, long, type Q, type V } from '../../src/arising/turns.ts';
 import { type Bar, barsOf, gap, HEAD, TRUNK } from './clear.ts';
 import { SIDES } from './points.ts';
 import { type Measures, peoples, sortOf } from './review/measures.ts';
+import { rolledBy } from './rolls.ts';
+import { rollsOf } from './route.ts';
 import { unborne, weigher } from './weight.ts';
 
 /** looks a second, and at least so many */
@@ -34,12 +36,18 @@ const angle = (a: V, b: V): number =>
   Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (long(a) * long(b))))) *
   (180 / Math.PI);
 
+/** Nobody goes over the head onto the shoulders, or off them over it: a way that is a whole turn out of how far it is to roll back has so much
+ * wrong, more than a way that a model generated is let have (`LIKED` in library.ts). */
+const TUMBLES = 3;
+
 /** at every so many looks, sparser first; the last is all of them */
 const SPARSELY = [4, 2, 1];
 interface Look {
   /** where the joints are whose speed is seen, and how the bones are turned */
   joints: V[];
   turns: Q[];
+  /** and the hips in the world */
+  hips: Q;
   seconds: number;
   deep: number[];
   bent: number[];
@@ -125,12 +133,20 @@ export function troubling(body: Body): (at: (seconds: number) => Pose, seconds: 
       seconds,
       joints: joints.map(at),
       turns: turning.map((i) => [...pose.q.subarray(4 * i, 4 * i + 4)] as unknown as Q),
+      hips: [...pose.q.subarray(4 * root, 4 * root + 4)] as unknown as Q,
       deep: pairs.map(([a, b, c, d, thick]) => Math.max(0, thick - gap(at(a), at(b), at(c), at(d)))),
       bent: bends.map(([a, b, c]) => angle(less(at(a), at(b)), less(at(c), at(b)))),
       high: at(root)[1],
       lean: angle(less(at(neck), at(root)), [0, 1, 0]),
       out: weight({ wp, ...rest }) ?? 0.3,
     };
+  };
+  const rolls = rollsOf(body);
+  const tumbles = (looks: readonly Look[], ends: readonly [Pose, Pose]): number => {
+    const back = rolls.between(fk(body, ends[0]), fk(body, ends[1]));
+    if (back === null) return 0;
+    const gone = looks.slice(1).reduce((sum, one, i) => sum + rolledBy((looks[i] as Look).hips, one.hips), 0);
+    return Math.abs(gone - back) > 180 ? TUMBLES : 0;
   };
   return (at, seconds, enough = Infinity) => {
     const count = Math.max(LEAST, Math.round(seconds * LOOKS));
@@ -146,7 +162,8 @@ export function troubling(body: Body): (at: (seconds: number) => Pose, seconds: 
     for (const every of SPARSELY) {
       for (let i = 0; i < count; i += every) see(i);
       const wrong = amount(found(Object.values(looks), first, last), last.high - first.high, every === 1);
-      if (every === 1 || wrong >= enough) return wrong;
+      if (every === 1) return wrong + tumbles(looks, [at(0), at(seconds)]);
+      if (wrong >= enough) return wrong;
     }
     throw new Error('A way was never looked at in full (SPARSELY in troubles.ts must end with 1).');
   };

@@ -4,6 +4,7 @@ import { type Body, fk, type Pose, type Skeleton, skinned } from '../../src/aris
 import { ease, less, long, plus, type Q, turned, undo, type V } from '../../src/arising/turns.ts';
 import { handsOver } from './contacts.ts';
 import type { limbsOf } from './reach.ts';
+import { rollsOf } from './route.ts';
 
 /** the ways that a part of the body can have down: its outermost points in each are those that can touch the floor first */
 const WAYS: readonly V[] = [-1, 0, 1].flatMap((x) =>
@@ -28,6 +29,8 @@ const SEAT = /^(root|upperleg|spine0[45])/;
 const STRETCHES = 0.05;
 /** nor is any part of it looked at that is all higher than this: some other is always lower */
 const FAR_UP = 0.4;
+/** so does a face that looks up by the second of these, as a height of 1, and by the first none of it: nobody hops who is rolling on the back */
+const ON_BACK = [0.3, 0.6] as const;
 /** hips this low, metres, let the whole body down on the floor, and from the second of these up none of it: only there does anyone hop */
 const LETS_DOWN = [0.4, 0.6] as const;
 
@@ -96,16 +99,18 @@ function lowest(body: Body): (sk: Skeleton) => Lowest {
 }
 const LOWEST = new WeakMap<Body, (sk: Skeleton) => Lowest>();
 /** how high a pose is over the floor, metres */
-export function over(body: Body, pose: Pose): Lowest {
+export function over(body: Body, pose: Pose, sk = fk(body, pose)): Lowest {
   const low = LOWEST.get(body) ?? lowest(body);
   LOWEST.set(body, low);
-  return low(fk(body, pose));
+  return low(sk);
 }
 /** Put a pose on the floor: raised if it would be under it, and let down if it is over it: a pose that is `held` always, and one on
- * the way to another where its hips are low. Hands that would then be under it are raised by their arms. */
+ * the way to another where its hips are low or it is on its back. Hands that would then be under it are raised by their arms. */
 export function onFloor(body: Body, pose: Pose, limbs: ReturnType<typeof limbsOf>, held = false): void {
-  const { hands, rest, under } = over(body, pose);
-  const down = held ? 1 : 1 - ease(...LETS_DOWN, pose.p[1]);
+  const sk = fk(body, pose);
+  const { hands, rest, under } = over(body, pose, sk);
+  const falls = Math.max(1 - ease(...LETS_DOWN, pose.p[1]), ease(...ON_BACK, rollsOf(body).looksUp(sk)));
+  const down = held ? 1 : falls;
   const high = under > 0 ? -under : down * Math.max(0, Math.min(hands, rest));
   if (high) pose.p = plus(pose.p, [0, -high, 0]);
   // (that takes long, and most hands are well over it)

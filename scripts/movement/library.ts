@@ -144,7 +144,7 @@ const REACH = 60;
  * body went from standing to the floor by 4 poses, and by 10 in one time of ten; at 3 by 2 and 4, and with less wrong.) */
 const STOP = 3;
 /** a metre up or down is as far as so many degrees */
-const UPWARD = 60;
+export const UPWARD = 60;
 
 /** how far outside what bears it, metres, a body's weight may go on the way without cost: 95 of 100 moments of tai chi are nearer */
 const LEANS = 0.11;

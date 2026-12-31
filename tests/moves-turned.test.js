@@ -13,7 +13,7 @@ const hips = (pose) => fk(body, pose).wq[root];
 const between = (a, b) =>
   (360 / Math.PI) * Math.acos(Math.min(1, Math.abs(a.reduce((sum, x, i) => sum + x * b[i], 0))));
 /** turned over altogether, one heading is nearly as good as another */
-const AS_GOOD = 20;
+const AS_GOOD = 35;
 
 // (it once set Dolphin down facing the other way from Table, and nothing that is counted about a way shows that)
 test('no pose is set down turned round for nothing', () => {

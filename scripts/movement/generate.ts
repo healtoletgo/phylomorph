@@ -10,7 +10,7 @@ import { atOnce } from './at-once.ts';
 import { fitted } from './fitted.ts';
 import { kept } from './kept.ts';
 import { jointsAs, MADE_OF, type Made, MODEL, moves, pointsMade, RATE, runMany, SEEDS, skeleton } from './kimodo.ts';
-import { type Entry, LIKED, poseOf, traveller, type Way } from './library.ts';
+import { type Entry, LIKED, poseOf, traveller, UPWARD, type Way } from './library.ts';
 import {
   digestOf,
   everyPose,
@@ -20,10 +20,11 @@ import {
   withGenerated,
   writeGenerated,
 } from './library-files.ts';
+import { IN_BETWEEN } from './names.ts';
 import { faultsOf, measuringWays } from './review/measures.ts';
 import { body } from './rig.ts';
-import { beside, router } from './route.ts';
-import { facing } from './shape.ts';
+import { beside, rollsOf, router } from './route.ts';
+import { between as apart, facing, shaper } from './shape.ts';
 import type { Between, Take } from './take.ts';
 import { troubling } from './troubles.ts';
 import { WAY_IN } from './ways-in.ts';
@@ -69,8 +70,30 @@ const LOW = [
   ...['Reverse warrior', 'Upward dog', 'Revolved easy seat', 'Crouching, face in the hands', 'Head to knee I'],
   ...['Camel', 'Uneven bridge'],
 ];
+/** every pose is gone into and out of from so many of them, the nearest: then any two are joined by moves that the model made */
+const NEAREST = 3;
+/** Of some poses, the nearest to each of the others that has a name of its own: first the nearest of all to each, then the next. */
+function nearest(entries: readonly Entry[], some: readonly number[]): (readonly [number, number])[][] {
+  const shape = shaper(body);
+  const looks = (i: number) => {
+    const pose = poseOf(body, entries[i] as Entry);
+    return { i, shape: shape(fk(body, pose)), high: pose.p[1] };
+  };
+  const stand = some.map(looks);
+  const near = entries.flatMap((entry, i) => {
+    if (entry.variantOf || IN_BETWEEN.has(entry.name) || some.includes(i)) return [];
+    const one = looks(i);
+    return [
+      stand
+        .map((to) => ({ to: to.i, far: Math.hypot(apart(one.shape, to.shape), UPWARD * (one.high - to.high)) }))
+        .sort((a, b) => a.far - b.far)
+        .map(({ to }) => [i, to] as const),
+    ];
+  });
+  return Array.from({ length: NEAREST }, (_, k) => near.map((list) => list[k] as readonly [number, number]));
+}
 /** What the model is to make, what matters most first: every pose from the one that it is taught from and back, down to the floor and up
- * from it, and between those that stand for the others. */
+ * from it, between those that stand for the others, and from every pose to those of them that are nearest and back. */
 export function pairsOf(entries: readonly Entry[]): Pair[][] {
   const at = (name: string): number => {
     const i = entries.findIndex((entry) => entry.name === name);
@@ -92,9 +115,16 @@ export function pairsOf(entries: readonly Entry[]): Pair[][] {
     both(some.flatMap((a, i) => some.slice(i + 1).map((b) => [a, b] as const)));
   const upAndDown = both(ON_FEET.flatMap((a) => LOW.map((b) => [a, b] as const)));
   const known = new Set<string>();
-  return [taught, upAndDown, between(LOW), between(ON_FEET)].map((some) =>
+  const placed = [taught, upAndDown, between(LOW), between(ON_FEET)].map((some) =>
+    some.map(([a, b]) => [at(a), at(b)] as const),
+  );
+  const near = nearest(entries, [...ON_FEET, ...LOW].map(at)).map((some) => [
+    ...some,
+    ...some.map(([a, b]) => [b, a] as const),
+  ]);
+  return [...placed, ...near].map((some) =>
     some
-      .map(([a, b]) => pair(at(a), at(b)))
+      .map(([a, b]) => pair(a, b))
       .filter(({ id }) => {
         const is = known.has(id);
         known.add(id);
@@ -114,7 +144,7 @@ export async function generateAll(words: string[]): Promise<void> {
   for (const what of ['asked', 'made']) fs.mkdirSync(kept('kimodo', 'ways', what), { recursive: true });
   const outdated = pairs.filter(isTurned());
   if (outdated.length)
-    process.stdout.write(`${outdated.length} moves were asked for with another turn, and are made again\n`);
+    process.stdout.write(`${outdated.length} moves were asked for with another turn or place, and are made again\n`);
   // (what was made for it is kept beside, and no longer read)
   for (const { id } of outdated)
     for (const what of ['asked', 'made'] as const)
@@ -152,6 +182,8 @@ const isGone = (made: Against, own: Against): boolean =>
 
 /** the hips are asked for turned this much otherwise than the pose is set down now, degrees: another move */
 const TURNED = 30;
+/** or to have it so far along the floor from there, metres, where one of the two is on the shoulders */
+const SLID = 0.2;
 /** whether a pair was asked for with the second pose turned another way than it is set down now */
 function isTurned(): (pair: Pair) => boolean {
   const entries = everyPose();
@@ -160,9 +192,13 @@ function isTurned(): (pair: Pair) => boolean {
     if (!fs.existsSync(fileOf('asked', id))) return false;
     const { between, last } = readOf<Asked>('asked', id);
     const first = poseOf(body, entries[from] as Entry);
-    const { q } = beside(body, first, poseOf(body, entries[to] as Entry, between.to.otherSide));
+    const next = poseOf(body, entries[to] as Entry, between.to.otherSide);
+    const { p, q } = beside(body, first, next);
     const near = [0, 1, 2, 3].reduce((sum, k) => sum + (q[root + k] as number) * (last.q[root + k] as number), 0);
-    return 2 * Math.acos(Math.min(1, Math.abs(near))) * (180 / Math.PI) > TURNED;
+    if (2 * Math.acos(Math.min(1, Math.abs(near))) * (180 / Math.PI) > TURNED) return true;
+    // (onto the shoulders the back stays where it is: asked for by where the feet are, the whole body slid over the floor)
+    const rolls = [first, next].some((pose) => rollsOf(body).isOn(fk(body, pose)));
+    return rolls && Math.hypot(p[0] - last.p[0], p[2] - last.p[2]) > SLID;
   };
 }
 /** of what was made for each pair, the way with the least wrong, if it is to be gone rather than our own */
