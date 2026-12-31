@@ -25,10 +25,13 @@ is named in the messages, never left out silently.
 - **The land** is cut into sheets by distance. A sheet's edge is the highest that the land between two distances rises, at every
   bearing. Near sheets are dark and far ones pale, with other papers laid in: white where the snow lies, blue where there is water,
   and a darker paper on the sides turned from the light.
-- **A tree** is asked for its rough shape: its own program is run with a coarse `finest`, and gives a crown's volume (its reach at 12
-  heights and 16 ways round), its trunks and their largest limbs (`plant-rough.ts`). The crown is one paper of one colour; each
+- **A tree** is asked for its rough shape: its own program is run with a coarse `finest`, and gives a crown's volume (its reach at 20
+  heights and 24 ways round), its trunks and their largest limbs (`plant-rough.ts`). The crown is one paper of one colour; each
   trunk with its limbs is another, those behind darker. Grass, flowers, reeds, ferns and shrubs are left out, and not worked out
   for any picture.
+- **Light and shade** (Shawn, 31 December): a hill, a crown, a trunk, a rock and a mountain are each two flat papers, one where the
+  scene's sun or moon meets it and one where it doesn't, with a cut edge between. Which way each faces is its own: the land's
+  slopes (`facings`), the crown's volume (`facesOf`), the rock's shape. No smooth shading. The person has one paper yet.
 - **The air** is the scene's own (`visibility`), and paper adds none.
 - **Rocks and people** have the outline that the scene's own have. Rocks and mountains have two tones, for a coarse shadow.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.

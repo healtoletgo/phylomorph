@@ -11,7 +11,7 @@ const [FINE, LEAST] = [0.07, 0.5];
 /** what of a crown's shoots are inside its outline: the few that stick out are not its shape */
 const [MOST, FEW] = [0.9, 0.05];
 /** shoots looked at, about: so many say what a crown's outline is */
-const LOOKED = 300;
+const LOOKED = 700;
 /** a limb is kept if it is so thick beside its trunk, and leaves it so low in the crown (a share of its depth) */
 const [THICK, LOW] = [0.3, 0.4];
 /** limbs a trunk at most, the thickest */

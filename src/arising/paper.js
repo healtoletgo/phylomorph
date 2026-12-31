@@ -20,7 +20,7 @@ import {
 } from './paper-wgsl.js';
 import { LAID as BODY, BUFFERS } from './people.js';
 import { pictures, shrinking } from './pictures.js';
-import { PLANT, WAYS } from './plant-looks.ts';
+import { FACES, FACES_UP, HEIGHTS, PLANT, WAYS } from './plant-looks.ts';
 import { estuary } from './shape.js';
 import { ask } from './worker.js';
 
@@ -97,6 +97,8 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
       { binding: 0, visibility: both, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: FRAGMENT, texture: unfiltered },
       { binding: 2, visibility: both, buffer: { type: 'read-only-storage' } },
+      { binding: 3, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
+      { binding: 4, visibility: FRAGMENT, sampler: {} },
     ],
   });
   const one = device.createBindGroupLayout({
@@ -161,7 +163,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
       make('mask', format, [layout, land], landed, ['whole', 'mask_fs'], { writeMask: 0 }, always),
       make('land', format, [layout, land], landed, ['whole', 'land_fs'], { blend: LAY.land }, always),
       ...['crown', 'wood'].flatMap((name) => [
-        make(name, format, [layout, tree], treed, [`${name}_vs`, 'tree_fs'], { blend: LAY.form }, onto, strip),
+        make(name, format, [layout, tree], treed, [`${name}_vs`, `${name}_fs`], { blend: LAY.form }, onto, strip),
         make(`${name}Shade`, format, [layout, tree], treed, [`${name}Shade_vs`, 'shade_fs'], shaded, over, strip),
       ]),
       make('card', format, [layout, card], carded, ['card_vs', 'card_fs'], { blend: LAY.form }, nearest, strip),
@@ -214,7 +216,7 @@ const numbersOf = ({ foot, half, tall, layer, person = 0, chance = 0, depth, ski
   ...skin,
   ...clothes,
 ];
-/** A line across a crown from side to side is never far inside the tips over and under it: half of what is missing is filled in.
+/** A line across a crown from side to side is never far inside the tips over and under it: a little of what is missing is filled in.
  * @param {number[]} side how far it comes at each height */
 function filled(side) {
   const out = side.slice();
@@ -222,7 +224,46 @@ function filled(side) {
     for (let a = 0; a < i; a++)
       for (let b = i + 1; b < side.length; b++)
         out[i] = Math.max(out[i], side[a] + ((side[b] - side[a]) * (i - a)) / (b - a));
-  return out.map((x, i) => (x + side[i]) / 2);
+  return out.map((x, i) => side[i] + 0.25 * (x - side[i]));
+}
+/** A number from -1 to 1 as a half float's bits. */
+function halfOf(/** @type {number} */ x) {
+  const size = Math.abs(x);
+  const sign = x < 0 ? 0x8000 : 0;
+  if (size < 2 ** -14) return sign;
+  const power = Math.floor(Math.log2(size));
+  return sign + (power + 15) * 1024 + Math.min(1023, Math.round((size / 2 ** power - 1) * 1024));
+}
+/** Which way a crown faces, over all the Eye sees of it, from its lowest up and from its left: its volume's own slopes (east, up,
+ * north), each a half float (a byte would step from one to the next). @param {import('./plant-rough.ts').Rough['crown']} crown @param {number[]} right to the right of who looks
+ * (x, z) */
+function facesOf({ low, high, reach }, [rx, rz]) {
+  const out = new Uint16Array(4 * FACES * FACES_UP);
+  const deep = (high - low) / HEIGHTS;
+  /** its reach at a height and a way round, both between those it is known at */
+  const at = (/** @type {number} */ h, /** @type {number} */ w) => {
+    const [a, b] = [Math.min(HEIGHTS - 1, Math.max(0, h)), ((((w / (2 * Math.PI)) * WAYS) % WAYS) + WAYS) % WAYS];
+    const [i, k] = [Math.min(HEIGHTS - 2, Math.floor(a)), Math.floor(b)];
+    const row = (/** @type {number[]} */ of) => of[k % WAYS] + (b - k) * (of[(k + 1) % WAYS] - of[k % WAYS]);
+    return row(reach[i]) + (a - i) * (row(reach[i + 1]) - row(reach[i]));
+  };
+  // (x and z go round from east by south: the Eye is a quarter turn on from its right)
+  const toRight = Math.atan2(rz, rx);
+  for (let j = 0; j < FACES_UP; j++)
+    for (let i = 0; i < FACES; i++) {
+      const w = toRight + Math.acos((2 * (i + 0.5)) / FACES - 1);
+      const h = ((j + 0.5) / FACES_UP) * HEIGHTS - 0.5;
+      const r = Math.max(at(h, w), 0.1);
+      const round = (at(h, w + 0.3) - at(h, w - 0.3)) / (0.6 * r);
+      const up = (at(h + 1.5, w) - at(h - 1.5, w)) / (3 * deep);
+      const [c, s] = [Math.cos(w), Math.sin(w)];
+      // (over its top it is round, whatever its reach there)
+      const lid = Math.max(0, (j + 0.5) / FACES_UP - 0.75) * 3;
+      const n = [c + round * s, lid - up, -(s - round * c)];
+      const long = Math.hypot(...n);
+      out.set([...n.map((x) => halfOf(x / long)), 0], 4 * (j * FACES + i));
+    }
+  return out;
 }
 /** A tree as its papers are cut, in the order of the program's Crown and Wood. @param {Float32Array} row its own of the plants'
  * table (plant-pieces.ts, layPlants) @param {import('./plant-rough.ts').Rough} rough @param {any[]} matters */
@@ -269,6 +310,7 @@ function treeOf(row, { crown, wood, matters: first }, matters) {
   };
   const foot = [x, y, -z];
   return {
+    faces: facesOf(crown, [right, south]),
     crown: (/** @type {number} */ depth) => [
       ...[...foot, depth, ...leaf, 0, ...(leaves.turns ? autumn : leaf), 0],
       ...[height * grown, chance, crown.low * grown, crown.high * grown],
@@ -470,6 +512,15 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     };
     const isOne = (/** @type {any} */ card) => card.from === 'trees';
     const crowns = listed(cards.filter(isOne), CROWN_NUMBERS, (card) => card.crown(card.depth));
+    const crownFaces = gpu.texture({
+      ...{ label: 'Arising paper crowns', format: 'rgba16float', usage: TEXTURE_BINDING | GPUTextureUsage.COPY_DST },
+      size: [FACES, FACES_UP, Math.max(1, places.length)],
+    });
+    for (const { at, faces: own } of cards.filter(isOne))
+      device.queue.writeTexture({ texture: crownFaces, origin: [0, 0, at] }, own, { bytesPerRow: 8 * FACES }, [
+        FACES,
+        FACES_UP,
+      ]);
     // (each tree's trunks and limbs, one tree after another)
     const strips = cards.filter(isOne).flatMap((card) => card.wood.map((/** @type {any} */ row) => ({ card, row })));
     const woods = listed(strips, WOOD_NUMBERS, ({ card, row }) => row(card.depth));
@@ -490,13 +541,28 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const cutFromOf = (/** @type {GPUTexture} */ texture) =>
       bound(drawn.card, [{ buffer: rows }, high, texture.createView({ dimension: '2d-array' }), smoothly]);
     const groups = {
-      trees: bound(drawn.tree, [{ buffer: crowns }, high, { buffer: woods }]),
+      trees: bound(drawn.tree, [
+        ...[{ buffer: crowns }, high, { buffer: woods }],
+        ...[crownFaces.createView({ dimension: '2d-array' }), smoothly],
+      ]),
       rocks: cutFromOf(stones),
       people: cutFromOf(people),
     };
     const old = laid;
     laid = {
-      ...{ from, cards, rows, crowns, woods, groups, people, persons, depth: deep(PERSON), sheets, stones },
+      ...{
+        from,
+        cards,
+        rows,
+        crowns,
+        woods,
+        groups,
+        people,
+        persons,
+        depth: deep(PERSON),
+        sheets: [...sheets, crownFaces],
+        stones,
+      },
       land: bound(drawn.land, [high, sheets[1].createView(), { buffer: paper }, sheets[2].createView()]),
     };
     bundles.clear();

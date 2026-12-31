@@ -4,6 +4,26 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'shaded',
+    'Pines, trunks, boulders, meadow and mountains, each cut from a lighter paper and a darker one, with the light from the right.',
+    '<b>16:01. Light and shade, by the real sun.</b> Hills, crowns, trunks, rocks and mountains are each two papers: one where the sun meets them and one where it does not. Crowns have fuller outlines.',
+  ],
+  [
+    'shaded-evening',
+    'The same view in the evening: the light is warm and comes from the left, so the shade is on the other side of every tree and rock.',
+    '<b>16:01. The same, at twenty past six in the evening.</b> The sun has gone round, and so has the shade.',
+  ],
+  [
+    'shaded-river',
+    'Hills with a shaded flank above the river, and round trees with a light side and a dark side.',
+    '<b>16:02. The hills by the river.</b>',
+  ],
+  [
+    'shaded-night',
+    'The same shapes at night, lit from the left by the moon, with glowing lines on the rocks.',
+    '<b>16:02. At night,</b> by the light of the moon.',
+  ],
+  [
     'rough',
     'Pines of different greens with plain crowns and trunks, pale blue hills behind the meadow, and mountains paler still.',
     '<b>15:53. Trees with their own shape, and air between the hills.</b> Each crown is the outline of that tree’s rough volume. Neighbours are different greens. The hills turn blue with distance.',
@@ -120,14 +140,15 @@ ${pictures.join('\n')}
 <ul><li>The land in 11 sheets, one behind another, with rock, snow, woods and water as papers laid in them.</li>
 <li>Each tree as flat papers: one for its crown, and one for each trunk with its largest limbs. The wind sways them a little.</li>
 <li>Rocks and the person, cut from their own outlines in the scene. The person still moves and breathes.</li>
+<li>Light and shade from the scene’s own sun and moon. Each hill, crown, trunk, rock and mountain has a lit paper and a shaded one, by which way it really faces. The person has only one yet.</li>
 <li>Hills that turn blue with distance. This is the scene’s own air, not something paper adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
 <li>Very faint shadows on forms and near land, and never on the sky.</li>
 <li>The scene’s own sky, unchanged: clouds, moon, stars and aurora.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.5 ms. This morning it took 2.9, and the scene as it is takes 6.4. Some 0.8 ms of the 1.5 is there even when nothing is drawn. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.7 ms. This morning it took 2.9, and the scene as it is takes 6.3. Some 0.8 ms of the 1.7 is there even when nothing is drawn. It has not been measured on a phone.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
-<ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. Paper then asks 92 trees for their rough shapes again, which takes a quarter of a second in the background. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>
+<ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. Paper then asks 92 trees for their rough shapes again, which takes about a third of a second in the background. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>
 <li><b>Which trees to ask is read from the detailed scene’s table,</b> so that has to be built before paper can ask anything.</li>
 <li><b>What to leave out is a rule written by hand.</b> Paper keeps the plants that have a trunk and drops the rest. Asked “what of you shows at this size?”, a reed should answer “nothing” by itself.</li>
 <li><b>Layers are known by name.</b> A list in the drawing code says which of them paper replaces. A new kind of form would have to be added to it.</li>
