@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { elbowsOf } from '../scripts/movement/elbow.ts';
 import { BLENDSHAPES, facer } from '../scripts/movement/face.ts';
+import { over } from '../scripts/movement/floor.ts';
 import { checkedPoses, traveller } from '../scripts/movement/library.ts';
 import { wholeLinks, wholeRules } from '../scripts/movement/library-files.ts';
 import { fingerPointsOf, pointsOf } from '../scripts/movement/points.ts';
@@ -43,7 +44,34 @@ test('every pose of the library stands on the floor, and says where it comes fro
   );
   for (const [i, pose] of poses.entries()) {
     const low = Math.min(...fk(body, stands(i)).wp.map((at) => at[1]));
-    assert.ok(low > 0.005 && low < 0.1, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
+    // (a chest that lies on the floor is this deep)
+    assert.ok(low > 0 && low < 0.12, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
+  }
+});
+test('a body rests on its skin: none of its poses is over the floor, and only a seat is pressed into it', () => {
+  for (const [i, pose] of poses.entries()) {
+    const { hands, rest, under } = over(body, stands(i));
+    const high = Math.min(hands, rest);
+    assert.ok(
+      high < 0.015 && under < 0.01,
+      `${pose.name}: ${high.toFixed(3)} m over the floor, ${under.toFixed(3)} under`,
+    );
+  }
+});
+test('nor does it leave the floor from one low pose to another', () => {
+  const at = (name) => poses.findIndex((pose) => pose.name === name);
+  for (const [from, to] of [
+    ['Garland', 'Seated forward bend I'],
+    ['Lying on the back', 'Happy baby'],
+  ]) {
+    const way = travel.to(stands(at(from)), at(to));
+    for (let t = 0; t <= way.seconds; t += 1 / 10) {
+      const { hands, rest } = over(body, way.at(t));
+      assert.ok(
+        Math.min(hands, rest) < 0.03,
+        `${from} → ${to}: ${Math.min(hands, rest).toFixed(3)} m up at ${t.toFixed(1)} s`,
+      );
+    }
   }
 });
 test('poses that do not say what they were made from are refused', () => {

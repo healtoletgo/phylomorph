@@ -21,6 +21,9 @@ const BEARS = 0.03;
 /** a trunk's joints are deep in it: lying, they are up to this high */
 const TRUNK = 0.17;
 
+/** the floor may be this far from where the joints that are lowest would have it, metres: the skin is what rests on it (floor.ts) */
+const OFF = 0.1;
+
 /** the corners of the smallest flat shape round some places, seen from above */
 function round(places: [number, number][]): [number, number][] {
   const sorted = [...places].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -45,7 +48,8 @@ export function weigher(body: Pick<Body, 'h'>): (sk: Pick<Skeleton, 'wp'>) => nu
   const bears = body.h.bones.flatMap((name, i) => {
     const flesh = FLESH.find(([which]) => which.test(name))?.[1];
     if (flesh === undefined) return [];
-    return [[i, /^(root|spine|neck|clavicle|shoulder01)/.test(name) ? TRUNK : flesh + BEARS] as const];
+    const high = /^(root|spine|neck|clavicle|shoulder01)/.test(name) ? TRUNK : flesh + BEARS;
+    return [[i, high, flesh] as const];
   });
   return ({ wp }) => {
     let [x, z] = [0, 0];
@@ -54,9 +58,11 @@ export function weigher(body: Pick<Body, 'h'>): (sk: Pick<Skeleton, 'wp'>) => nu
       x += (share * (a[0] + b[0])) / 2;
       z += (share * (a[2] + b[2])) / 2;
     }
+    const lowest = Math.min(...bears.map(([i, , flesh]) => (wp[i] as V)[1] - flesh));
+    const floor = Math.max(-OFF, Math.min(OFF, lowest));
     const corners = round(
       bears.flatMap(([i, high]) =>
-        (wp[i] as V)[1] < high ? [[(wp[i] as V)[0], (wp[i] as V)[2]] as [number, number]] : [],
+        (wp[i] as V)[1] - floor < high ? [[(wp[i] as V)[0], (wp[i] as V)[2]] as [number, number]] : [],
       ),
     );
     if (!corners.length) return null;

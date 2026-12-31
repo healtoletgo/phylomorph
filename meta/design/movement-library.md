@@ -129,14 +129,19 @@ the films are the reason for this, not the count.
 down facing as the last one did, and which way a body faces was read from its hips, or once they were tipped far over from the line through
 them: at that threshold it flipped. So Table → Dolphin turned by 178 degrees, and 168 of the 1020 moves that Kimodo was asked for had more than 60
 of needless turn in them. Now the hips go from the one pose to the other with no turn about the vertical (`facingAs` in `route.ts`). The
-213 moves that were asked for with another turn are to be made again, and until then the pairs among them go our own way: 642 go Kimodo's.
+The 213 moves that had been asked for with another turn were made again, and 796 of the 1,020 pairs now go Kimodo's way. Still wrong: from
+sitting or lying to Plow and Knees to the ears the body dives forward over its head, by Kimodo's way too, and does not roll back.
 Still wrong: our own way from sitting to Plow dives forward, which is the shorter turn, and does not roll back.
 
 **No far way round** (2026-12-31). From Garland to Seated forward bend I the body lay down on its back first, as on the straight way an arm
 touches the trunk, and a stop cost the same wherever it was. A way by other poses that is over half as far again as the straight one now has
 that held against it (`DETOUR` in `library.ts`). Charged from the first centimetre it took away good stops too: down from a handstand by one
-foot and then the other. Still wrong: lying on the back the skin is 5 cm above the floor, and folded forward it is 4 cm under it, as the
-joints are kept off the floor and not the skin, so the seat rises and sinks on the way.
+foot and then the other.
+
+**The body rests on its skin** (2026-12-31). Shawn saw the seat leave the floor. Joints had been kept at fixed heights over it, so lying on the
+back the skin was 5 cm over the floor and in a shoulder stand 4 to 7 cm in it, and between two low poses the body was only ever pushed up.
+Now what is lowest of the skin rests on it (`floor.ts`): in a pose always, and on the way wherever the hips are low. A seat may be pressed 3 cm
+into it, as else the legs would be in the air. Of 17 moves between low poses 11 had left the floor by over 3 cm, and none does now.
 
 ## Side by side, and what a model generates
 

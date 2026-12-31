@@ -17,7 +17,6 @@ import {
   type V,
 } from '../../src/arising/turns.ts';
 import { arming, armTime } from './arms.ts';
-import { lifted } from './contacts.ts';
 import { SIDES, type Side } from './points.ts';
 import { hingeOf, limbsOf, reach, standing } from './reach.ts';
 import { between, facing, type Shape, shaper } from './shape.ts';
@@ -463,7 +462,7 @@ export function router(body: Body, learned: Rules) {
         const hinge = turned(now.wq[limbs.foot[side].upper] as Q, bends);
         reach(body, pose, limbs.foot[side], put.goal, put.turn, hinge);
       }
-      lifted(body, [pose], limbs, [0]);
+      // (the floor is seen to once all else is done, by who shows it: library.ts)
       return pose;
     };
     return { seconds, far: whole, at };
