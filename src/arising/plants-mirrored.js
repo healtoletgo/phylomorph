@@ -73,7 +73,7 @@ export function mirroredTrees({ plants, reach, behind }, { heights, eye }, level
  *   that the plants are of, how many, and each program they have
  */
 export async function createMirroredTrees({ device, code, layout, group, stats, pictureValues }, asked) {
-  const { trees, pieces, table, leaves, matters, count, programs, side = SIDE } = asked;
+  const { trees, pieces, table, leaves, matters, count, programs } = asked;
   let { laid } = asked;
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const own = device.createBindGroupLayout({
@@ -92,7 +92,7 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
   const over = /** @type {const} */ ({ srcFactor: 'one', dstFactor: 'one-minus-src-alpha' });
   /** what pictures them, for plants whose shoots look these ways @param {string[]} known */
   const built = async (known) => {
-    const module = await compileWGSL(device, label, code + TREE_PICTURE_WGSL(side, count, known));
+    const module = await compileWGSL(device, label, code + TREE_PICTURE_WGSL(SIDE, count, known));
     stats.pipelineBuilds++;
     return device.createRenderPipelineAsync({
       label,
@@ -104,7 +104,7 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
   };
   let [pipeline, shrink] = await Promise.all([built(programs), shrinking(device)]);
   const gpu = allocator(device, stats);
-  const texture = pictures(gpu, label, side, trees.length);
+  const texture = pictures(gpu, label, SIDE, trees.length);
   const values = new Float32Array(PICTURED_ROW * trees.length);
   for (const [k, i] of trees.entries()) {
     const plant = laid.plants.subarray(i * PLANT, (i + 1) * PLANT);
@@ -127,8 +127,6 @@ export async function createMirroredTrees({ device, code, layout, group, stats, 
   return {
     texture,
     rows,
-    /** half its picture's width and its height as it is now, metres @param {number} k which of them */
-    sized: (k) => [3, 4].map((n) => values[k * PICTURED_ROW + n] * laid.plants[trees[k] * PLANT + 11]),
     /** Builds what pictures these ways too, and gives what puts it to use. @param {string[]} known */
     async learn(known) {
       const next = await built(known);

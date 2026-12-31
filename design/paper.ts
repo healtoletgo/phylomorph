@@ -4,6 +4,26 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'plain',
+    'Broad green sheets, plain cone-shaped pines, grey boulders, a seated person and white mountains, with faint shadows.',
+    '<b>15:45. Much less in it.</b> Every tree is one crown and one trunk. No grass, flowers, reeds, ferns or shrubs. All shadows are faint.',
+  ],
+  [
+    'plain-river',
+    'A blue river between smooth banks, a few boulders, and trees with plain round crowns.',
+    '<b>15:45. The river.</b> The reeds are gone, and the water is one sheet with no strips of bank across it.',
+  ],
+  [
+    'plain-side',
+    'Cone-shaped cedars and round birches with white trunks on green hills, under a wide blue sky.',
+    '<b>15:45. Turned to the birches and cedars.</b>',
+  ],
+  [
+    'plain-night',
+    'The same plain shapes in dark blue at night, with glowing lines on the rocks and an aurora above.',
+    '<b>15:45. At night.</b>',
+  ],
+  [
     'closed',
     'The meadow in broad green sheets, plain dark pines, boulders in two greys, and faceted snowy mountains.',
     '<b>12:00. Cut again after a review.</b> Every shape is closed and flat. Rocks and mountains have a lighter paper and a darker one for the side turned from the light. Each canopy is one colour. No blades of grass, no leaves.',
@@ -67,7 +87,7 @@ export const paper = () =>
     home: ['../', 'Phylomorph, home'],
     art: '../img/shore/',
     landscape: 'low',
-    nav: `<span class="label">Cut paper</span><ul><li><a href="#try">Try it</a></li><li><a href="#pictures">Pictures</a></li><li><a href="#stands">Where it stands</a></li></ul>
+    nav: `<span class="label">Cut paper</span><ul><li><a href="#try">Try it</a></li><li><a href="#pictures">Pictures</a></li><li><a href="#stands">Where it stands</a></li><li><a href="#hacks">Shortcuts</a></li></ul>
 <span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../arising/?eye">Open Arising</a></li></ul>`,
     main: `<article class="doc"><div class="head"><p class="lab">Work in progress · 31 December 2026</p>
 <h1>Cut paper</h1><p>The scene as sheets of coloured paper, each with a little shadow on what lies behind it, under the same real sky.</p></div>
@@ -77,19 +97,29 @@ export const paper = () =>
 ${pictures.join('\n')}
 <h2 id="stands">Where it stands</h2>
 <h3>Works now</h3>
-<ul><li>The land in 18 sheets, one behind another, with rock, snow, woods and water as papers laid in them.</li>
-<li>Trees, rocks and the person, each cut from its own outline in the scene. The person still moves and breathes.</li>
-<li>Tight shadows that fall away from the sun or the moon, on forms and near land and never on the sky.</li>
-<li>Near sheets are dark and far ones pale. The meadow’s beds have their flowers’ own colours.</li>
+<ul><li>The land in 11 sheets, one behind another, with rock, snow, woods and water as papers laid in them.</li>
+<li>Each tree as two flat papers, a crown and a trunk. The wind sways them a little.</li>
+<li>Rocks and the person, cut from their own outlines in the scene. The person still moves and breathes.</li>
+<li>Faint shadows on forms and near land, and never on the sky.</li>
 <li>The scene’s own sky, unchanged: clouds, moon, stars and aurora.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 2.9 ms, and the scene as it is takes 6.4 ms. Some 1.3 ms of each is there even when nothing is drawn, so the drawing itself is 1.6 ms against about 5: a little over three times less. About half of what is left is the real sky. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 ms. This morning it took 2.9, and the scene as it is takes 6.3. Some 0.75 ms of the 1.6 is there even when nothing is drawn. It has not been measured on a phone.</p>
+<h3 id="hacks">Shortcuts, and what should replace them</h3>
+<p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
+<ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. Paper uses at most 100 trees, at 24 numbers each. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>
+<li><b>The crowns are paper’s own guess.</b> A tree is not asked for its outline. Paper takes its height, width and taper from a table made for another purpose, and draws a cone, a round, or something between. A tree of any other shape would come out wrong.</li>
+<li><b>What to leave out is a rule written by hand.</b> Paper keeps the plants that have a trunk and drops the rest. Asked “what of you shows at this size?”, a reed should answer “nothing” by itself.</li>
+<li><b>Layers are known by name.</b> A list in the drawing code says which of them paper replaces. A new kind of form would have to be added to it.</li>
+<li><b>Rocks and the person go through full detail.</b> Each is drawn from its detailed shape and then traced, the person again for every picture.</li>
+<li><b>The land’s distances and tints are fixed numbers</b> that suit this one scene.</li></ul>
+<p>Two parts already work as they should. The land is asked only how high it is at certain points, and the sky is drawn only where no paper hides it.</p>
+<p><b>What would make it right:</b> a look says how fine it needs things, and each form answers at that size with its outline, its colour and where it stands. Part of this is there. The program that makes a plant is already told the finest size worth making, but that depends only on distance, never on the look. If the look could say it too, opening in paper need never make a leaf. That is a proposal, and it is not built.</p>
 <h3>What the review found</h3>
-<p>Shawn said some edges and shadows were not right, and that it needs no grass or leaves, simpler canopies, and coarse shadows in a second colour. A critic then went through the pictures and was harder on them: shadows like fog, some of them on the sky; rocks sliced by straight lines; mountains smeared into drips; holes in the trees; light rims like vinyl; and half the picture one pale green. The three newest pictures are the answer.</p>
+<p>Shawn said some edges and shadows were not right, and that it needs no grass or leaves, simpler canopies, and coarse shadows in a second colour. A critic then went through the pictures and was harder on them: shadows like fog, some of them on the sky; rocks sliced by straight lines; mountains smeared into drips; holes in the trees; light rims like vinyl; and half the picture one pale green. The pictures of 12:00 were the first answer. Shawn then asked for less again: single crowns, no grass at all, no flowers, and faint shadows.</p>
 <h3>Next</h3>
-<ul><li>Bring the cost down further, and measure it on a phone.</li>
-<li>The shadows between trees that stand close are still too wide, and one small spruce has a green trunk.</li>
-<li>Pebbles, mist, and movement on the water are not in paper yet.</li></ul></article>`,
+<ul><li>Ask the scene only for what paper needs, in place of the shortcuts above.</li>
+<li>Measure it on a phone.</li>
+<li>Mist, and movement on the water, are not in paper yet.</li></ul></article>`,
     style:
       fs.readFileSync(new URL('style.css', import.meta.url), 'utf8') +
       'figure{margin:0 0 2em}figure img{display:block;width:100%;height:auto;border-radius:10px}',

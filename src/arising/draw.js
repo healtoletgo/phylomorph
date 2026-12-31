@@ -35,7 +35,7 @@ function counted(pass, drew) {
 
 /** the layers that are the sky's, which paper leaves as they are; and those it takes the place of (paper.js) */
 const SKY = ['moons', 'night', 'clouds'];
-const UNDER_PAPER = ['mist', 'plants', 'water', 'rocks', 'stones', 'people', 'look', 'paper'];
+const UNDER_PAPER = ['mist', 'airborne', 'plants', 'water', 'rocks', 'stones', 'people', 'look', 'paper'];
 /** the most bands that what stands in the picture is cut into: its corners are worked out again for each */
 const PART_BANDS = 8;
 

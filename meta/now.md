@@ -1,10 +1,10 @@
 # Now
 
-**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. From 12:00, 31 December, its Kimodo run has the chip for 10 hours: no Chrome or push unless it pauses. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. Its Kimodo run shares the chip: no Chrome or push unless it pauses. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: the scene in cut paper (Shawn, 31 December)
 
-Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`design/paper.ts`): add pictures. **Next:** its cost (2.9 ms on the Mac against 6.4), tighter shadows between trees, then pebbles, mist, moving water.
+Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`design/paper.ts`): add pictures. 1.6 ms on the Mac against 6.3. **Next, on his word:** ask the scene only for what paper needs (its shortcuts end that page). Then mist, moving water.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 

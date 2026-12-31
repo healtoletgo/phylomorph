@@ -538,9 +538,8 @@ export async function createPlants(context, { things, land, river }) {
       ? inBand(shown, rows, stand.now, inRows(context.pictureValues()))
       : { lit: [[0, stats.drawn]], wood: [[0, woodSeen]] };
   const put = (pass, format) => (way, count, first, c) => draw(pass, pipelines[way].get(format), count, first, c);
-  const pictured = (/** @type {number[]} */ trees, side = 128) =>
+  const pictured = (/** @type {number[]} */ trees) =>
     createMirroredTrees(context, {
-      side,
       ...{ laid: stand.now, trees, pieces: stand.held.pieces, table: stand.now.table, leaves },
       ...{ matters: stand.matters, count: stand.room, programs: stand.programs() },
     });
@@ -585,10 +584,9 @@ export async function createPlants(context, { things, land, river }) {
       pass.setBindGroup(1, stand.now.shadeGroup);
       drawBoxes(pass, stand.now.behind.length);
     },
-    /** What stands there now, and pictures of these of them, by their numbers, seen from the Eye (paper.js).
-     * @param {number[]} trees */
+    /** What stands there now, and what it is of, each plant from its own first (paper.js). */
     standing: () => stand.now,
-    pictured,
+    matters: () => mattersOf(stand.known()),
     /** Pictures the trees that the water can turn back to the Eye, and gives them: null when there is none. */
     async mirror() {
       const trees = mirroredTrees(stand.now, land, river.levels);

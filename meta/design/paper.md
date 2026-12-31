@@ -23,14 +23,14 @@ rises, or when plants grow or are added, and a person moves all the time: then w
 is named in the messages, never left out silently.
 
 - **The land** is cut into sheets by distance. A sheet's edge is the highest that the land between two distances rises, at every
-  bearing. Near sheets are dark and far ones pale, with other papers laid in: white where the snow lies, blue where there is water, a
-  bed in its flowers' colour, and a darker paper on the sides turned from the light.
-- **Trees, rocks and people** are sheets with the outline that the scene's own have, smoothed as scissors would cut them. They stand
-  between the land's sheets by their distance.
-- **Every shape is closed and flat** (Shawn, 31 December): no blades of grass, no leaves, one colour to a canopy. Rocks and mountains
-  have two, for a coarse shadow across them.
+  bearing. Near sheets are dark and far ones pale, with other papers laid in: white where the snow lies, blue where there is water,
+  and a darker paper on the sides turned from the light.
+- **A tree** is two flat papers, a trunk and a crown of one colour and one plain outline (Shawn, 31 December). Grass, flowers,
+  reeds, ferns and shrubs are left out and not worked out for any picture.
+- **Rocks and people** have the outline that the scene's own have. Rocks and mountains have two tones, for a coarse shadow.
+- Each stands between the land's sheets by its distance. Every shape is closed and flat.
 - **The wind** bends a tree's sheet from its foot.
-- **Shadow** falls from each sheet on what lies close behind it, tight, and away from the light. It never falls on the sky.
+- **Shadow** falls from each sheet on what lies close behind it, tight, faint, and away from the light. It never falls on the sky.
 - **A sheet has one depth.** A form stands before it or behind it, and is never sliced by it.
 - **The sky, the clouds, the moon and the stars** are the scene's own, unchanged.
 
@@ -50,7 +50,18 @@ The hour, the season, the snow line and the weather change the papers' colours a
 Orin reviewed it: build it, once it says that outlines change; colours come from each form's own matter, and one cutter serves every
 form. Built as a prototype:
 
-- `paper-cut.js` cuts the land's 18 sheets, their water and their far woods, a few milliseconds at a time.
-- `paper.js` lays the larger trees, rocks and people flat in small pictures, and cuts again what changes. People are cut each picture.
-- `paper-wgsl.js` is how it looks: one program for the land and one for every sheet that stands by itself.
+- `paper-cut.js` cuts the land's 11 sheets, their water and their far woods, a few milliseconds at a time.
+- `paper.js` takes the larger trees' numbers, lays rocks and people flat in small pictures, and cuts again what changes.
+- `paper-wgsl.js` is how it looks: a program each for the land, for trees, and for rocks and people.
 - `paperDrawing` in `draw.js` draws the sky, then the paper; nothing else of the scene is drawn.
+
+## Shortcuts that stand against the principle (Shawn asked for these to be named, 31 December)
+
+A look should ask the scene, and only what is asked be worked out ([economy](../principles.md)). Each picture nearly keeps to
+that; opening does not. The list is public, at `/paper/#hacks` (`design/paper.ts`): the detailed scene is built whole and set aside
+(854,042 pieces of plants); crowns are worked backwards from the plants' table (`treeOf`) and shaped by paper's own `widthAt`;
+`isTree` stands in for “too fine to show”; `UNDER_PAPER` knows layers by name; rocks and people are traced from full detail; the
+distances in `ENDS` are fixed.
+
+**Proposal, not built, and Orin's to review first:** the look says the finest size it needs, and a form answers at that size with
+its outline, colour and place. A plant's program is given `finest` already (`plant-shapes.ts`), from its distance alone.

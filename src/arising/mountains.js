@@ -413,7 +413,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     const camera = model.hits();
     footprint = Math.hypot(...camera.slice(4, 7));
     target.setHits(camera);
-    target.setBlades?.(model.bladeValues(), model.bladeLengths());
+    // (paper has no grass)
+    if (!target.asPaper()) target.setBlades?.(model.bladeValues(), model.bladeLengths());
     target.setLight?.(model.lightValues());
     target.setStirs?.(world?.stirs ?? [], windClock.at, touches.now());
     return values;
