@@ -576,12 +576,19 @@ function unresting(share: number, from: boolean, to: boolean): number {
   return begun + (ended - begun) * share;
 }
 /** the poses to go by, the last of them where it goes; and where that is the only one, a way between two others like these to go as */
-interface Choice {
+export interface Choice {
   by: readonly number[];
   as?: Went;
 }
-/** Ways from where the body is to any pose, by way of others where that is better. */
-export function traveller(body: Body, rules: Rules, entries: readonly Entry[], links: Links) {
+/** Ways from where the body is to any pose, by way of others where that is better.
+ * @param all each entry's pose, and its other side, if that is known (stood.ts) */
+export function traveller(
+  body: Body,
+  rules: Rules,
+  entries: readonly Entry[],
+  links: Links,
+  all: readonly Pose[] = entries.flatMap((entry) => [poseOf(body, entry), poseOf(body, entry, true)]),
+) {
   if (links.poses.length !== entries.length || entries.some((entry, i) => entry.name !== links.poses[i]))
     throw new Error('The links are of another library than these poses. Run movement.ts link.');
   const route = router(body, rules);
@@ -592,7 +599,6 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
   const planted = planter(body);
   const clear = clearing(body);
   const rises = rising(body);
-  const all = entries.flatMap((entry) => [poseOf(body, entry), poseOf(body, entry, true)]);
   const seen = all.map(cost.seen);
   const known: Known = { all, seen, entries, links, cost };
   const gone = waysGone(known);
@@ -709,9 +715,15 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
     if (!last || !same) last = { p: [...start.p], q: start.q.slice(), to, way: soundest(start, to) };
     return last.way;
   };
+  const choose = (start: Pose, entry: number, mirrored = false): Choice =>
+    goesBy(start, 2 * entry + (mirrored ? 1 : 0));
   return {
-    /** the way to an entry, or to its other side; a seed makes it one of the many ways a person might go */
+    /** how to go to an entry, or to its other side: this is what takes long */
+    choose,
+    /** the way that was chosen; a seed makes it one of the many ways a person might go */
+    by: shown,
+    /** both at once */
     to: (start: Pose, entry: number, mirrored = false, seed?: number): Way =>
-      shown(start, goesBy(start, 2 * entry + (mirrored ? 1 : 0)), seed),
+      shown(start, choose(start, entry, mirrored), seed),
   };
 }

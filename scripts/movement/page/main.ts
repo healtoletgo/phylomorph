@@ -7,6 +7,7 @@ import { type Figure, figureOfBody, figureOfFace, figureOfPoints } from '../figu
 import type { Links, Poses } from '../library.ts';
 import type { Points } from '../points.ts';
 import type { Rules } from '../route.ts';
+import { stoodFrom } from '../stood.ts';
 import { named, type Take } from '../take.ts';
 import { variantsIn } from '../variants.ts';
 import { addressing, asked, type Shows, stopAt, takeName, tick } from './address.ts';
@@ -14,7 +15,7 @@ import { clocking, type Timed } from './clocking.ts';
 import { copying } from './copying.ts';
 import { endsOn } from './ends.ts';
 import { type Stage, stageOn } from './gl.ts';
-import { going } from './going.ts';
+import { going, type Library } from './going.ts';
 import { endLoading, type Listed } from './list.ts';
 import { listing } from './listing.ts';
 import { element, entitle, get, say, words } from './messages.ts';
@@ -200,11 +201,12 @@ function sayPose(
   const pair = trip.between();
   if (pair && compared) entitle(`${named(pair.from)} → ${named(pair.to)}`, '');
 }
-async function library() {
+async function library(body: Body): Promise<Library> {
   const { poses, from } = (await (await get('poses.json')).json()) as Pick<Poses, 'poses' | 'from'>;
   const rules = (await (await get('rules.json')).json()) as Rules;
   const links = (await (await get('links.json')).json()) as Links;
-  return { poses, from, rules, links, variantsOf: variantsIn(poses) };
+  const stood = stoodFrom(body, poses, await (await get('stood.bin')).arrayBuffer());
+  return { poses, from, rules, links, stood, variantsOf: variantsIn(poses) };
 }
 interface Takes {
   takes: Listed[];
@@ -224,7 +226,6 @@ async function start(): Promise<void> {
   const stage = stageOn(element<HTMLCanvasElement>('stage'), body);
   const { stand, draw, now: stood } = standing(body, stage);
   const faced = facer(body, (await (await get('blendshapes.json')).json()) as Blendshapes);
-  const figureBox = element<HTMLInputElement>('figure');
 
   // What the body is doing: going to a pose of the library, unless a take plays or the camera is open.
   let playing: Playing | null = null;
@@ -237,10 +238,9 @@ async function start(): Promise<void> {
     stand(fk(body, to), 0);
     figure = figureOfBody(body, stood() as Skeleton);
   };
-  // the poses
-  // (whether the body is in a pose of the library, or on its way to one; and how many takes were asked for)
+  // the poses: whether the body is in one of the library, or on its way to one; and how many takes were asked for
   let [posed, picked] = [true, 0];
-  const { poses, from, rules, links, variantsOf } = await library();
+  const all = await library(body);
   const arrive = () => {
     [playing, posed] = [null, true];
     picked++;
@@ -250,9 +250,10 @@ async function start(): Promise<void> {
     list.show();
     sides.update();
   };
-  const trip = going(body, rules, poses, links, variantsOf, arrive, () => sides.asked());
+  const known = () => posed && sayMove();
+  const trip = going(body, all, arrive, known, () => sides.asked());
   const stands = trip.now(); // (with its arms down, which is how it stands at ease)
-  const elbows = elbowsOf(body, poses);
+  const elbows = elbowsOf(body, all.poses);
   pose(stands);
   choosing((one) => {
     if (one === 'webcam') return cam.open();
@@ -267,15 +268,15 @@ async function start(): Promise<void> {
   const sides = sideBySide(
     body,
     trip.between,
-    trip.wayOf,
+    trip.waysOf,
     () => ({ takes: takes ?? [], generates }),
     () => sayMove(),
     () => loadList(),
   );
   const list = listing(
     body,
-    poses,
-    variantsOf,
+    all.poses,
+    all.variantsOf,
     () => takes,
     () => ({ pose: posed ? trip.entry() : null, take: playing?.take ?? null }),
     trip.go,
@@ -291,7 +292,7 @@ async function start(): Promise<void> {
     pick(t, seconds).catch((error: unknown) => say(`${t.name} could not be played: ${words(error)}`));
   };
   const sayMove = (): void => {
-    sayPose(trip, from, sides.asked(), takes ?? [], played);
+    sayPose(trip, all.from, sides.asked(), takes ?? [], played);
     showEnds(trip.ends(), sides.asked());
   };
   async function pick(t: Listed, seconds = 0, plays = true): Promise<void> {
@@ -341,12 +342,12 @@ async function start(): Promise<void> {
   /** the page as its address asks; a take can be asked for once it is known which there are */
   async function open(wants: Partial<Shows>): Promise<void> {
     if (wants.look) stage.look(wants.look);
-    if (wants.pose) trip.open(wants.pose, wants.from);
+    const setOff = !wants.pose || (await trip.open(wants.pose, wants.from));
     if (wants.take) await openTake(wants.take, wants.at).catch((error: unknown) => say(words(error)));
     list.reveal();
     tick();
-    // (how long the ways side by side are is known later, and they stop at their end by themselves)
-    if (!wants.take && wants.at !== undefined) {
+    // (how long the ways side by side are is known later; and whoever has picked something meanwhile has what they picked)
+    if (!wants.take && wants.at !== undefined && setOff) {
       if (sides.asked()) sides.seek(wants.at);
       else stopAt(wants.at, trip);
     }
@@ -387,7 +388,7 @@ async function start(): Promise<void> {
       worked ||= posing;
       if (posing && !sides.on()) pose(trip.after(dt));
       if (posing && sides.on()) stage.drawSides(sides.after(dt * paceNow()));
-      else draw(figureBox.checked ? figure : null);
+      else draw(element<HTMLInputElement>('figure').checked ? figure : null);
       if (!cam.live()) sayTime();
       if (opened) write(now);
       element('toward').hidden = !posing || sides.asked() || trip.gone() >= trip.seconds();

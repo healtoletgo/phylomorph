@@ -12,8 +12,8 @@ export interface Ends {
   /** null before the body has gone anywhere */
   first: End | null;
   last: End;
-  /** the poses that it goes through */
-  by: readonly string[];
+  /** the poses that it goes through, or null while the way is still being chosen */
+  by: readonly string[] | null;
 }
 /** @param move what is stopped at the end whose still is pressed
  * @returns shows the ends, and whether several ways are compared, which go through poses of their own */
@@ -42,9 +42,11 @@ export function endsOn(body: Body, stage: Stage, move: () => Timed) {
     element('bar').classList.toggle('waiting', !first);
     element('by').textContent = !first
       ? 'Pick another pose in the list, and the body goes to it.'
-      : by.length && !compared
-        ? `by way of ${by.join(', then ')}`
-        : '';
+      : !by
+        ? 'Choosing the way…'
+        : by.length && !compared
+          ? `by way of ${by.join(', then ')}`
+          : '';
   };
   let said: [Ends, boolean] | null = null;
   // (a still is as large as its place in the page, which a narrow window has smaller)

@@ -26,13 +26,13 @@ const same = (a: Between, b: Between): boolean =>
   (['from', 'to'] as const).every((end) => a[end].pose === b[end].pose && a[end].otherSide === b[end].otherSide);
 
 /** @param between the two poses now, or null until the body has gone from one to another
- * @param wayOf our own way from the first exactly to the second
+ * @param waysOf our own ways from the first exactly to the second, by their seeds; null if others were asked for since
  * @param takes those that there are, and whether more can be generated
  * @param changed after it is turned on or off, and @param again reads the takes again */
 export function sideBySide(
   body: Body,
   between: () => Between | null,
-  wayOf: (seed?: number) => Way,
+  waysOf: () => Promise<((seed?: number) => Way) | null>,
   takes: () => { takes: readonly Listed[]; generates: boolean },
   changed: () => void,
   again: () => Promise<void>,
@@ -73,6 +73,8 @@ export function sideBySide(
     if (!was || !pair || !same(was, pair)) gone = 0;
     ways = [];
     if (!pair) return;
+    const wayOf = await waysOf();
+    if (!wayOf || mine !== built) return;
     const usual = wayOf();
     const made: Shown[] = [{ name: 'Usual', more: '', ...usual }];
     for (const seed of SEEDS) made.push({ name: `Usual, seed ${seed}`, more: '', ...wayOf(seed) });
