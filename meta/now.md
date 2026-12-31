@@ -1,6 +1,6 @@
 # Now
 
-**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. From 11:00, 31 December, its Kimodo run has the chip for 10 hours: no Chrome or push unless it pauses. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. From 12:00, 31 December, its Kimodo run has the chip for 10 hours: no Chrome or push unless it pauses. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
