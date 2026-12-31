@@ -18,21 +18,22 @@ const AS_GOOD = 20;
 // (it once set Dolphin down facing the other way from Table, and nothing that is counted about a way shows that)
 test('no pose is set down turned round for nothing', () => {
   const entries = everyPose();
-  const turned = pairsOf(entries)
-    .flat()
-    .flatMap(({ from, to }) => {
-      const first = poseOf(body, entries[from]);
-      const set = beside(body, first, poseOf(body, entries[to]));
-      const start = hips(first);
-      const is = between(start, hips(set));
-      const least = Math.min(
-        ...[60, 90, 120, 180, 240, 270, 300].map((by) =>
-          between(start, hips(moved(body, set, (by * Math.PI) / 180, [0, 0, 0], [0, 0, 0]))),
-        ),
-      );
-      return is > least + AS_GOOD
-        ? [`${entries[from].name} → ${entries[to].name}: ${is.toFixed()}, not ${least.toFixed()}`]
-        : [];
-    });
+  const pairs = pairsOf(entries).flat();
+  const asked = new Set(pairs.flatMap(({ from, to }) => [from, to]));
+  const stands = new Map([...asked].map((i) => [i, poseOf(body, entries[i])]));
+  const turned = pairs.flatMap(({ from, to }) => {
+    const first = stands.get(from);
+    const set = beside(body, first, stands.get(to));
+    const start = hips(first);
+    const is = between(start, hips(set));
+    const least = Math.min(
+      ...[60, 90, 120, 180, 240, 270, 300].map((by) =>
+        between(start, hips(moved(body, set, (by * Math.PI) / 180, [0, 0, 0], [0, 0, 0]))),
+      ),
+    );
+    return is > least + AS_GOOD
+      ? [`${entries[from].name} → ${entries[to].name}: ${is.toFixed()}, not ${least.toFixed()}`]
+      : [];
+  });
   assert.deepEqual(turned, []);
 });

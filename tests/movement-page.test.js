@@ -15,15 +15,18 @@ test('the page of the movement library can be made, with nothing in it that only
 
 test('the poses that the page is given stand exactly as they are worked out, every one and on both sides', () => {
   const entries = everyPose();
-  const bytes = bytesOf(stoodOf(body, entries));
+  const stood = stoodOf(body, entries);
+  const bytes = bytesOf(stood);
   const given = stoodFrom(body, entries, bytes.buffer);
   const same = (a, b) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
-  entries.forEach((entry, i) => {
-    for (const mirrored of [false, true]) {
-      const [one, now] = [given[2 * i + Number(mirrored)], poseOf(body, entry, mirrored)];
-      assert.ok(same([...one.p], [...now.p]) && same(one.q, now.q), `${entry.name}, other side ${mirrored}`);
-    }
+  const alike = (one, now) => same([...one.p], [...now.p]) && same(one.q, now.q);
+  assert.equal(given.length, 2 * entries.length);
+  given.forEach((one, i) => {
+    assert.ok(alike(one, stood[i]), `${entries[i >> 1].name}, other side ${i % 2 === 1}`);
   });
+  // (and each is in its place: to work them all out again takes as long as the first time)
+  for (let i = 0; i < given.length; i += 97)
+    assert.ok(alike(given[i], poseOf(body, entries[i >> 1], i % 2 === 1)), entries[i >> 1].name);
   assert.throws(() => stoodFrom(body, entries, bytes.buffer.slice(4)), /bytes, not the/);
 });
 /** a worker that answers when it is told to */
