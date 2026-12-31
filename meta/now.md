@@ -2,17 +2,19 @@
 
 **Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. From 12:00, 31 December, its Kimodo run has the chip for 10 hours: no Chrome or push unless it pauses. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
-## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
+## First: the scene in cut paper (Shawn, 31 December)
+
+He asked for a new look: [`paper.md`](design/paper.md), designed, not built. **Next:** Orin's answer on the word, then build it as a prototype. Its last section says how.
+
+## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
 **Shawn: carry out [the plan](design/free.md), in charge, publish often, drive it to zero.** Numbers and tools: [the handoff](history/2026-12-29-performance/README.md).
 
 Live on the 29th, not measured on a phone yet: moving water in kept pictures, smaller programs built side by side, a coarse picture of every direction first. **Two things wait for him:** a Galaxy report (**just the benchmark**, `?eye&benchmark`), which says whether the parts stay and whether to try branch `window`; and his look at the water on the iPhone with `?eye&apart`, after which `SLOW` goes. **Next, without him:** smaller programs still, and the longest first.
 
-## Then: the other names the evaluator knows (Shawn, 27 December: start removing them)
+## And the other names the evaluator knows (Shawn, 27 December: start removing them)
 
 `seed` and `menu` are gone ([`no-seed.md`](design/no-seed.md), [`menu-is-a-plant.md`](design/menu-is-a-plant.md), which lists the known faults). The practices: [`leaves-made-of-less.md`](design/leaves-made-of-less.md). **For Shawn to judge:** the drop now comes in the first breath and closes after the last. **For Shawn:** a selection now takes the light and leaves the breath going; it used to end an attending. **Next:** [`names-left.md`](design/names-left.md), not built: `flowers` goes, `circle` is a strand. It waits for Shawn’s word.
-
-The review of 27 December is the seventh entry of `meta/vision-log.md`. Its other advice waits for his choice: pictures 17% slower since `bf1fedfe`, and a body of one's own.
 
 ## The plan, unless he chooses otherwise
 
@@ -23,7 +25,7 @@ The review of 27 December is the seventh entry of `meta/vision-log.md`. Its othe
 - **To mend, needing no choice:** sound that stops without a word (`sounds.js`); a person who stands still if `motion.bin` fails; no
   time limit on showing an added form. Keep `/forms/` true.
 
-The person: stop there unless asked. **Paused:** new features, the standing loop.
+The person: stop there unless asked. **Paused:** the standing loop.
 
 ## Waiting for Shawn
 
@@ -36,12 +38,11 @@ The person: stop there unless asked. **Paused:** new features, the standing loop
 
 ## Not checked
 
-The sliders with a real trackpad or finger; the view slider at a phone's width, and coming to rest on the Sun or the Moon. The 27th on an iPhone.
+The sliders with a real trackpad or finger; the view slider at a phone's width, and coming to rest on the Sun or the Moon.
 
 ## Settled
 
-What stands or appears is a **form**,
-never a “thing”, in words to Shawn.
+To Shawn, say **form**, never “thing”.
 
 ## Messages
 
