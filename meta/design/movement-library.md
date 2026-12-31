@@ -145,7 +145,8 @@ into it, as else the legs would be in the air. Of 17 moves between low poses 11 
 forward, and the shorter turn was gone; Kimodo's way did it too. How far a body is rolled back is now told of any pose (`rolls.ts`): 0
 upright, 90 lying, about 280 with the feet behind the head. Our own ways turn the hips by that, the back stays where it is on the floor,
 and a way that goes over the head has more wrong with it than any other is let have. A body that looks up is on its back, and is
-held to the floor.
+held to the floor. Between the shoulders and the feet it sits or lies on the way (`SPRINGS`), and going down to the floor and up
+again counts in the time it takes and not as bobbing: Inverted tortoise → Chair had sprung to its feet in 1.7 seconds, and takes 3.6.
 
 **Every pose joined by Kimodo** (asked for 2026-12-31). `generate` also has every pose with a name of its own gone into and out of from the
 three nearest of the 24 that stand for the rest: 1,832 more moves, about 10 hours, the nearest first. It can be stopped and goes on.

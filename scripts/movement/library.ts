@@ -1,7 +1,7 @@
 // The library as the body uses it: each entry a pose of our body, any of them found by words, and a way to it from wherever the
 // body is. The page and the scene both read it.
 
-import { type Body, fk, type Pose } from '../../src/arising/body.ts';
+import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
 import { ease, less, long, type Q, slerp, type V } from '../../src/arising/turns.ts';
 import { hash3 } from '../../src/language/hash.ts';
 import { clearing } from './clear.ts';
@@ -10,7 +10,7 @@ import { kneeing } from './knees.ts';
 import { ranging } from './ranges.ts';
 import { limbsOf, standing } from './reach.ts';
 import { rising } from './rising.ts';
-import { beside, planter, type Route, type Rules, router } from './route.ts';
+import { beside, planter, type Route, type Rules, rollsOf, router } from './route.ts';
 import { between, type Shape, shaper } from './shape.ts';
 import { named } from './take.ts';
 import { troubling } from './troubles.ts';
@@ -281,6 +281,11 @@ const [APART, NEEDLESS] = [70, 0.1];
  * time over that it is further yet: from squatting to folding forward over the legs one lay down on the back first (1.3), as an arm would
  * touch the body on the way that is straight. (Down from a handstand by one foot and then the other is 0.3.) */
 const DETOUR = { free: 0.5, costs: 2 };
+/** Between the shoulders and the feet one sits on the way: a leg of our own that goes from the one to the other, the hips over so many
+ * metres high where it stands, has so much held against it. */
+const SPRINGS = { stands: 0.45, costs: 2 };
+/** and by these it is always tried, however far they are from both */
+const SITS_BY = ['Staff', 'Lying on the back'];
 /** the hips' height is seen so many times on a way for that */
 const HIPS_SEEN = 24;
 /** a body this near to a pose is in it, degrees */
@@ -525,7 +530,7 @@ function searching({ all, seen, entries, links, cost }: Known, gone: Gone) {
   return { by };
 }
 /** Other ways to try where the cheapest has something wrong: by a pose that people of every kind go by, and as it is taught. */
-function trying({ seen, entries, cost }: Known, gone: Gone): (start: Pose, to: number) => number[][] {
+function trying({ seen, entries, cost }: Known, gone: Gone): (start: Pose, to: number, sits: boolean) => number[][] {
   const places = new Map(entries.map((entry, i) => [entry.name, i]));
   const placed = (name: string): number => {
     const i = places.get(name);
@@ -545,7 +550,8 @@ function trying({ seen, entries, cost }: Known, gone: Gone): (start: Pose, to: n
     const [one, other] = [2 * before, 2 * before + 1].map((k) => cost.far(seen[k] as Looks, seen[i] as Looks));
     return 2 * before + ((other as number) < (one as number) ? 1 : 0);
   };
-  return (start, to) => {
+  const seats = SITS_BY.flatMap((name) => [2 * placed(name), 2 * placed(name) + 1]);
+  return (start, to, sits) => {
     const here = cost.seen(start);
     const far = (way: readonly number[]): number =>
       [...way, to].reduce(
@@ -571,6 +577,12 @@ function trying({ seen, entries, cost }: Known, gone: Gone): (start: Pose, to: n
       .filter((way) => way.length);
     return [
       ...taught,
+      ...(sits
+        ? nearest(
+            seats.map((i) => [i]),
+            seats.length,
+          )
+        : []),
       ...nearest(
         posts.map((i) => [i]),
         POSTS_TRIED,
@@ -610,6 +622,7 @@ export function traveller(
   const cost = coster(body, rules);
   const range = ranging(body);
   const trouble = troubling(body);
+  const rolls = rollsOf(body);
   const limbs = limbsOf(body, standing(body).wp);
   const planted = planter(body);
   const clear = clearing(body);
@@ -699,6 +712,17 @@ export function traveller(
     const further = far / Math.max(1, gone.apart(here, stops.at(-1) as Looks)) - 1;
     return DETOUR.costs * Math.max(0, further - DETOUR.free);
   }
+  /** what is held against a way that goes from the shoulders to the feet, or back, with nothing between (`SPRINGS`) */
+  function springs(start: Pose, isIn: readonly number[], { by: way, as }: Choice): number {
+    const stops = [start, ...way.map((i) => all[i] as Pose)];
+    const does = way.some((i, k) => {
+      if (as ?? gone.to(k > 0 ? [way[k - 1] as number] : isIn, i)) return false;
+      const ends = [stops[k], stops[k + 1]] as [Pose, Pose];
+      const [a, b] = ends.map((pose) => fk(body, pose)) as [Skeleton, Skeleton];
+      return rolls.goesDown(a, b) && ends[rolls.isOn(a) ? 1 : 0].p[1] > SPRINGS.stands;
+    });
+    return does ? SPRINGS.costs : 0;
+  }
   /** How to go: the cheapest way, or where that has something wrong another that has much less. */
   function soundest(start: Pose, to: number): Choice {
     // (nobody goes to a pose that they are in)
@@ -720,20 +744,24 @@ export function traveller(
     const usual: Choice = { by: settingOff(by(start, to)) };
     const lent = gone.like(here, there).map((as): Choice => ({ by: [to], as }));
     const most = lent.length && gone.apart(here, there) > APART ? bobs(start, usual) + NEEDLESS : -Infinity;
-    const others = ways(start, to).map((some): [Choice, number] => [
+    // (from the shoulders to the feet there is no straight way for another to be longer than)
+    const sits = rolls.goesDown(fk(body, start), fk(body, all[to] as Pose));
+    const others = ways(start, to, sits).map((some): [Choice, number] => [
       { by: settingOff([...some.filter((i) => i >> 1 !== to >> 1), to]) },
       EACH * (some.length - 1),
     ]);
-    const round = detour(here, usual);
+    const roundabout = (choice: Choice): number => (sits ? 0 : detour(here, choice));
+    const round = roundabout(usual);
     let [best, least]: [Choice, number] = [straight, liked ? amiss - liked : Infinity];
     // (each with how much more than what is wrong with it is held against it: another than the usual is gone only if it is worth it)
     for (const [choice, more] of [
       ...lent.map((one): [Choice, number] => [one, bobs(start, one) < most ? -LENT : WORTH]),
       [usual, round] as [Choice, number],
       ...(round ? [[straight, WORTH] as [Choice, number]] : []),
-      ...others.map(([one, each]): [Choice, number] => [one, each + WORTH + detour(here, one)]),
+      ...others.map(([one, each]): [Choice, number] => [one, each + WORTH + roundabout(one)]),
     ]) {
-      const wrong = wrongWith(choice, least - more) + more;
+      const held = more + springs(start, isIn, choice);
+      const wrong = wrongWith(choice, least - held) + held;
       if (wrong < least) [best, least] = [choice, wrong];
       if (least <= 0) break;
     }

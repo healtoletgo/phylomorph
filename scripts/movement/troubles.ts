@@ -38,7 +38,7 @@ const angle = (a: V, b: V): number =>
 
 /** Nobody goes over the head onto the shoulders, or off them over it: a way that is a whole turn out of how far it is to roll back has so much
  * wrong, more than a way that a model generated is let have (`LIKED` in library.ts). */
-const TUMBLES = 3;
+const TUMBLES = 5;
 
 /** at every so many looks, sparser first; the last is all of them */
 const SPARSELY = [4, 2, 1];
@@ -67,7 +67,7 @@ const quickest = (looks: readonly Look[], far: (one: Look, was: Look) => number)
 /** how far the hips, the head and the hands go, all told, against how far off they end; where they hardly do it says little (`round`) */
 const [ENDS, OFF] = [4, 0.3];
 /** what is wrong in some looks at a way, in their order */
-function found(looks: readonly Look[], first: Look, last: Look): Wrong {
+function found(looks: readonly Look[], first: Look, last: Look, travels: number): Wrong {
   const most = (of: (one: Look) => number): number => looks.reduce((sum, one) => Math.max(sum, of(one)), 0);
   const gone = (one: Look, was: Look): number =>
     one.joints.slice(0, ENDS).reduce((sum, p, k) => sum + long(less(p, was.joints[k] as V)), 0);
@@ -79,9 +79,7 @@ function found(looks: readonly Look[], first: Look, last: Look): Wrong {
     ),
     falls: unborne(looks.map((one) => one.out)),
     leans: most((one) => one.lean) - Math.max(first.lean, last.lean),
-    bobs:
-      looks.slice(1).reduce((sum, one, i) => sum + Math.abs(one.high - (looks[i] as Look).high), 0) -
-      Math.abs(last.high - first.high),
+    bobs: looks.slice(1).reduce((sum, one, i) => sum + Math.abs(one.high - (looks[i] as Look).high), 0) - travels,
     fast: quickest(looks, (one, was) => Math.max(...one.joints.map((p, k) => long(less(p, was.joints[k] as V))))),
     spin: quickest(looks, (one, was) => Math.max(...one.turns.map((q, k) => turnedBy(q, was.turns[k] as Q)))),
     strays: most((one) =>
@@ -158,10 +156,11 @@ export function troubling(body: Body): (at: (seconds: number) => Pose, seconds: 
     see(0);
     see(count);
     const [first, last] = [looks[0], looks[count]] as [Look, Look];
+    const travels = rolls.travels(fk(body, at(0)), fk(body, at(seconds)));
     // (sparsely first: all but the weight can only be worse the more is looked at, so that a bad way is soon given up)
     for (const every of SPARSELY) {
       for (let i = 0; i < count; i += every) see(i);
-      const wrong = amount(found(Object.values(looks), first, last), last.high - first.high, every === 1);
+      const wrong = amount(found(Object.values(looks), first, last, travels), last.high - first.high, every === 1);
       if (every === 1) return wrong + tumbles(looks, [at(0), at(seconds)]);
       if (wrong >= enough) return wrong;
     }

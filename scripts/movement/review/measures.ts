@@ -4,6 +4,7 @@ import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/bo
 import { less, long, mix, type Q, slerp, type V } from '../../../src/arising/turns.ts';
 import { type Bar, barsOf, gap, HEAD, TRUNK } from '../clear.ts';
 import { SIDES } from '../points.ts';
+import { rollsOf } from '../route.ts';
 import { between, facing, type Shape, shaper } from '../shape.ts';
 import { RISES, unborne, weigher } from '../weight.ts';
 import people from './people.json' with { type: 'json' };
@@ -88,6 +89,7 @@ export function measuring(body: Body): (poses: readonly Pose[]) => Measured {
   };
   const shape = shaper(body);
   const weight = weigher(body);
+  const rolls = rollsOf(body);
   const bars = APART.map((pair) => pair.map(([from, to, thick]) => [at(from), at(to), thick] as const));
   const main = [
     'root',
@@ -183,8 +185,7 @@ export function measuring(body: Body): (poses: readonly Pose[]) => Measured {
       round: ends.reduce((sum, k) => sum + way(k), 0) / Math.max(0.3, straight),
       bobs: Math.max(
         0,
-        high.slice(1).reduce((sum, y, i) => sum + Math.abs(y - (high[i] as number)), 0) -
-          Math.abs((high.at(-1) as number) - (high[0] as number)),
+        high.slice(1).reduce((sum, y, i) => sum + Math.abs(y - (high[i] as number)), 0) - rolls.travels(first, last),
       ),
       falls: unborne(outs),
       leans: Math.max(0, most(sks.map(lean)) - Math.max(lean(first), lean(last))),

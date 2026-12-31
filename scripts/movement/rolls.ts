@@ -10,6 +10,8 @@ const [LOOKS_UP, HIPS_OVER] = [0.6, 0.1];
 const SIDEWAYS = 0.4;
 /** a neck this near the floor, metres, has the upper back on it */
 const BACK_DOWN = 0.32;
+/** rolled back further than this, degrees, it has been lying on the way to where it is */
+const LIES = 90;
 const DEGREES = 180 / Math.PI;
 
 export function rolling(body: Pick<Body, 'h'>, standing: Skeleton) {
@@ -28,7 +30,9 @@ export function rolling(body: Pick<Body, 'h'>, standing: Skeleton) {
   /** how far up the face looks: 1 lying on the back, 0 upright, -1 lying on the front */
   const looksUp = (sk: Skeleton): number => turned(sk.wq[head] as Q, front)[1];
   const isOn = (sk: Skeleton): boolean =>
-    looksUp(sk) > LOOKS_UP && (sk.wp[root] as V)[1] - (sk.wp[neck] as V)[1] > HIPS_OVER;
+    (sk.wp[neck] as V)[1] < BACK_DOWN &&
+    looksUp(sk) > LOOKS_UP &&
+    (sk.wp[root] as V)[1] - (sk.wp[neck] as V)[1] > HIPS_OVER;
   /** how far the hips are rolled back, degrees: 0 upright, 90 lying, 150 with the legs up and 280 with the feet behind the head */
   const back = (sk: Skeleton): number | null => {
     const way = ahead(sk);
@@ -40,11 +44,22 @@ export function rolling(body: Pick<Body, 'h'>, standing: Skeleton) {
   return {
     isOn,
     looksUp,
+    ahead,
+    /** whether a body goes down to the floor and up again on the way from the one to the other: from the shoulders to the feet, or back */
+    goesDown(a: Skeleton, b: Skeleton): boolean {
+      const [from, to] = [back(a), back(b)];
+      return (isOn(a) || isOn(b)) && from !== null && to !== null && from > LIES !== to > LIES;
+    },
     /** how far back a body rolls from one pose to another, degrees, where either is on the shoulders; null where neither is */
     between(a: Skeleton, b: Skeleton): number | null {
       if (!isOn(a) && !isOn(b)) return null;
       const [from, to] = [back(a), back(b)];
       return from === null || to === null ? null : to - from;
+    },
+    /** how far the hips have to go up and down between the two, metres */
+    travels(a: Skeleton, b: Skeleton): number {
+      const [from, to] = [a, b].map((sk) => (sk.wp[root] as V)[1]) as [number, number];
+      return this.goesDown(a, b) ? from + to : Math.abs(to - from);
     },
     /** where the upper back is on the floor, or would be if the body lay down from where it sits; null if it is neither */
     shoulders(sk: Skeleton): V | null {
