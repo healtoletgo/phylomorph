@@ -206,8 +206,11 @@ const placeIn = (what: string, p: V3): void => {
   if (!Number.isFinite(p[0] + p[1] + p[2])) throw new FieldError(`${what} is ${p.join(', ')}, and that is no place`);
 };
 
-/** A plant's pieces and its limbs, drawn by its form's program. */
-function build(t: Standing): { pieces: Piece[]; limbs: Limb[]; leaves: Broad[] } {
+/** A plant's pieces and its limbs, drawn by its form's program. `finest`: metres, what is smaller is not worth making. */
+function build(
+  t: Standing,
+  finest = LEAST * Math.hypot(...t.foot),
+): { pieces: Piece[]; limbs: Limb[]; leaves: Broad[] } {
   const out: Piece[] = [];
   const limbs: Limb[] = [];
   const leaves: Broad[] = [];
@@ -243,7 +246,7 @@ function build(t: Standing): { pieces: Piece[]; limbs: Limb[]; leaves: Broad[] }
   const { height, width, crownBase, trunkWidth, number, slope } = t;
   const one = {
     ...{ ...t.look.given, ...t.given, height, width, crownBase, trunkWidth, number },
-    ...{ finest: LEAST * far, climbEast: slope[0], climbSouth: slope[1] },
+    ...{ finest, climbEast: slope[0], climbSouth: slope[1] },
   };
   afresh();
   try {
@@ -312,6 +315,9 @@ export interface Built {
   out: number;
   up: number;
 }
+/** A plant as little of which is made as can be, its roots left out: nothing in it is finer than this, metres. */
+export const roughly = (t: Standing, finest: number): Piece[] =>
+  build(t, finest).pieces.filter(({ limb }) => limb !== ROOTED);
 export function plantOf(t: Standing): Built {
   const { pieces, limbs, leaves } = build(t);
   let [woody, out, up] = [0, 0, 0];

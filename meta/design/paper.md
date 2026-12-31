@@ -25,8 +25,11 @@ is named in the messages, never left out silently.
 - **The land** is cut into sheets by distance. A sheet's edge is the highest that the land between two distances rises, at every
   bearing. Near sheets are dark and far ones pale, with other papers laid in: white where the snow lies, blue where there is water,
   and a darker paper on the sides turned from the light.
-- **A tree** is two flat papers, a trunk and a crown of one colour and one plain outline (Shawn, 31 December). Grass, flowers,
-  reeds, ferns and shrubs are left out and not worked out for any picture.
+- **A tree** is asked for its rough shape: its own program is run with a coarse `finest`, and gives a crown's volume (its reach at 12
+  heights and 16 ways round), its trunks and their largest limbs (`plant-rough.ts`). The crown is one paper of one colour; each
+  trunk with its limbs is another, those behind darker. Grass, flowers, reeds, ferns and shrubs are left out, and not worked out
+  for any picture.
+- **The air** is the scene's own (`visibility`), and paper adds none.
 - **Rocks and people** have the outline that the scene's own have. Rocks and mountains have two tones, for a coarse shadow.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.
 - **The wind** bends a tree's sheet from its foot.
@@ -59,9 +62,9 @@ form. Built as a prototype:
 
 A look should ask the scene, and only what is asked be worked out ([economy](../principles.md)). Each picture nearly keeps to
 that; opening does not. The list is public, at `/paper/#hacks` (`design/paper.ts`): the detailed scene is built whole and set aside
-(854,042 pieces of plants); crowns are worked backwards from the plants' table (`treeOf`) and shaped by paper's own `widthAt`;
+(854,042 pieces of plants); which trees to ask is read from the detailed plants' table;
 `isTree` stands in for “too fine to show”; `UNDER_PAPER` knows layers by name; rocks and people are traced from full detail; the
 distances in `ENDS` are fixed.
 
-**Proposal, not built, and Orin's to review first:** the look says the finest size it needs, and a form answers at that size with
-its outline, colour and place. A plant's program is given `finest` already (`plant-shapes.ts`), from its distance alone.
+Trees are now asked at a coarse size, as all should be (`roughly`, in `plant-shapes.ts`). **Proposal, not built, and Orin's to review
+first:** the look says the finest size it needs when the scene opens, and every form answers at that size.

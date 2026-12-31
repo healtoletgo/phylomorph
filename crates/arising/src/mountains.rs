@@ -180,7 +180,15 @@ fn landscape(a: &Arena, sea: f32, meadow: &Meadow, on: Switches) -> V {
     });
     // (the air before the sky is the sky's own)
     let seen = a.when(a.less(c(0.), distance), background, || {
-        light::aerial(a, surface, horizon, a.x(weather), distance, height)
+        light::aerial(
+            a,
+            surface,
+            horizon,
+            a.x(weather),
+            distance,
+            height,
+            arriving.night,
+        )
     });
     sky.expose(a, seen)
 }

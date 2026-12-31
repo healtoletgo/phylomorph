@@ -37,7 +37,15 @@ pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 8] {
     let eye = a.x(a.input3(rows.eye, "eye height above the sea"));
     let height = a.sub(a.add(eye, a.y(place)), c(sea));
     let distance = a.sqrt(a.dot(place, place));
-    let air = aerial(a, point, horizon, a.x(weather), distance, height);
+    let air = aerial(
+        a,
+        point,
+        horizon,
+        a.x(weather),
+        distance,
+        height,
+        arriving.night,
+    );
     let exposed = Daylight::new(a, a.v([0., 1., 0.])).expose(a, point);
     let w = wind::frame(a, rows.wind);
     let blown = wind::wind(a, &w, place, a.x(point));
@@ -62,13 +70,19 @@ const MIST: f32 = 4.5;
 
 /// What is seen of `far` through the air: the part of its light that arrives, and the horizon's light the air adds in
 /// place of the rest, each colour by its own share. So a far shade turns blue first, and far snow a little warm. `k` is
-/// the clear air's extinction of green (1/m), `height` the far place's above the sea (m).
-pub(crate) fn aerial(a: &Arena, far: V, horizon: V, k: F, distance: F, height: F) -> V {
+/// the clear air's extinction of green (1/m), `height` the far place's above the sea (m). By night (`night`, 0 to 1) the eye
+/// sees little colour in what the air takes, as it sees little in the land (`byNight`): far snow under the moon stays pale.
+pub(crate) fn aerial(a: &Arena, far: V, horizon: V, k: F, distance: F, height: F, night: F) -> V {
     let c = |x| a.f(x);
     let mist = a.div(c(MIST), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
     let depth = a.mul(k, distance);
     let left = |clear: f32| a.exp(a.mul(c(-1.), a.mul(depth, a.add(c(clear), mist))));
-    let t = a.vec(left(CLEAR[0]), left(CLEAR[1]), left(CLEAR[2]));
+    let green = left(CLEAR[1]);
+    let t = a.mix(
+        a.vec(left(CLEAR[0]), green, left(CLEAR[2])),
+        a.vec(green, green, green),
+        a.mul(c(0.75), night),
+    );
     a.plus(horizon, day::product(a, a.minus(far, horizon), t))
 }
 
@@ -87,7 +101,7 @@ pub(crate) struct Arriving {
     horizon: V,
     horizon_way: V,
     /// how far the eye sees by night, 0 to 1
-    night: F,
+    pub night: F,
 }
 impl Arriving {
     pub fn new(a: &Arena, first: usize) -> Self {

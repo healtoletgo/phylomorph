@@ -90,7 +90,7 @@
                       "windSpeed": 2.5,
                       "windFrom": 81.5,
                       "windGust": 0.2,
-                      "visibility": 300,
+                      "visibility": 60,
                       "aurora": 0.45,
                       "mist": 0
                     },
@@ -128,7 +128,7 @@
                       "windSpeed": 2,
                       "windFrom": 81.5,
                       "windGust": 0.2,
-                      "visibility": 300,
+                      "visibility": 60,
                       "aurora": 0,
                       "mist": 0
                     },
@@ -201,7 +201,7 @@
                             "windSpeed": 2,
                             "windFrom": 81.5,
                             "windGust": 0.2,
-                            "visibility": 300,
+                            "visibility": 60,
                             "aurora": 1,
                             "mist": 0
                           },
@@ -256,7 +256,7 @@
                       "windSpeed": 6,
                       "windFrom": 81.5,
                       "windGust": 0.75,
-                      "visibility": 300,
+                      "visibility": 60,
                       "aurora": 0.45,
                       "mist": 0
                     },
@@ -312,7 +312,7 @@
                       "windSpeed": 7.326819764473624,
                       "windFrom": 81.5,
                       "windGust": 0.75,
-                      "visibility": 300,
+                      "visibility": 60,
                       "aurora": 0.45,
                       "mist": 0
                     },
@@ -481,7 +481,7 @@
     "windSpeed": 7.326819764473624,
     "windFrom": 81.5,
     "windGust": 0.75,
-    "visibility": 300,
+    "visibility": 60,
     "aurora": 0.45,
     "mist": 0
   },

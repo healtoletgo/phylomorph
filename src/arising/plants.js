@@ -584,8 +584,9 @@ export async function createPlants(context, { things, land, river }) {
       pass.setBindGroup(1, stand.now.shadeGroup);
       drawBoxes(pass, stand.now.behind.length);
     },
-    /** What stands there now, and what it is of, each plant from its own first (paper.js). */
+    /** What stands there now; the plants as they were asked for, with how they look; and what they are of (paper.js). */
     standing: () => stand.now,
+    asked: () => ({ plants: stand.asked(), looks: stand.known() }),
     matters: () => mattersOf(stand.known()),
     /** Pictures the trees that the water can turn back to the Eye, and gives them: null when there is none. */
     async mirror() {

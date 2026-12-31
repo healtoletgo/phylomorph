@@ -4,6 +4,26 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'rough',
+    'Pines of different greens with plain crowns and trunks, pale blue hills behind the meadow, and mountains paler still.',
+    '<b>15:53. Trees with their own shape, and air between the hills.</b> Each crown is the outline of that tree’s rough volume. Neighbours are different greens. The hills turn blue with distance.',
+  ],
+  [
+    'rough-side',
+    'Birches with several white trunks, leaning cedars, and trees by the river whose limbs fork under flat crowns.',
+    '<b>15:53. Trunks and limbs.</b> Each trunk under a crown is a paper of its own, with its largest limbs. Those that stand behind are darker.',
+  ],
+  [
+    'rough-river',
+    'The river, with forked trees on its far bank and blue-green hills behind.',
+    '<b>15:53. The river.</b>',
+  ],
+  [
+    'rough-night',
+    'The same shapes at night in dark blues and greys, with glowing lines on the rocks and an aurora above.',
+    '<b>15:53. At night.</b> The thicker air first turned the far snow amber. That is mended in the air itself, for every look.',
+  ],
+  [
     'plain',
     'Broad green sheets, plain cone-shaped pines, grey boulders, a seated person and white mountains, with faint shadows.',
     '<b>15:39. Much less in it.</b> Every tree is one crown and one trunk. No grass, flowers, reeds, ferns or shrubs. All shadows are faint.',
@@ -98,22 +118,23 @@ ${pictures.join('\n')}
 <h2 id="stands">Where it stands</h2>
 <h3>Works now</h3>
 <ul><li>The land in 11 sheets, one behind another, with rock, snow, woods and water as papers laid in them.</li>
-<li>Each tree as two flat papers, a crown and a trunk. The wind sways them a little.</li>
+<li>Each tree as flat papers: one for its crown, and one for each trunk with its largest limbs. The wind sways them a little.</li>
 <li>Rocks and the person, cut from their own outlines in the scene. The person still moves and breathes.</li>
-<li>Faint shadows on forms and near land, and never on the sky.</li>
+<li>Hills that turn blue with distance. This is the scene’s own air, not something paper adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
+<li>Very faint shadows on forms and near land, and never on the sky.</li>
 <li>The scene’s own sky, unchanged: clouds, moon, stars and aurora.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 ms. This morning it took 2.9, and the scene as it is takes 6.3. Some 0.75 ms of the 1.6 is there even when nothing is drawn. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.5 ms. This morning it took 2.9, and the scene as it is takes 6.4. Some 0.8 ms of the 1.5 is there even when nothing is drawn. It has not been measured on a phone.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
-<ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. Paper uses at most 100 trees, at 24 numbers each. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>
-<li><b>The crowns are paper’s own guess.</b> A tree is not asked for its outline. Paper takes its height, width and taper from a table made for another purpose, and draws a cone, a round, or something between. A tree of any other shape would come out wrong.</li>
+<ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. Paper then asks 92 trees for their rough shapes again, which takes a quarter of a second in the background. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>
+<li><b>Which trees to ask is read from the detailed scene’s table,</b> so that has to be built before paper can ask anything.</li>
 <li><b>What to leave out is a rule written by hand.</b> Paper keeps the plants that have a trunk and drops the rest. Asked “what of you shows at this size?”, a reed should answer “nothing” by itself.</li>
 <li><b>Layers are known by name.</b> A list in the drawing code says which of them paper replaces. A new kind of form would have to be added to it.</li>
 <li><b>Rocks and the person go through full detail.</b> Each is drawn from its detailed shape and then traced, the person again for every picture.</li>
 <li><b>The land’s distances and tints are fixed numbers</b> that suit this one scene.</li></ul>
-<p>Two parts already work as they should. The land is asked only how high it is at certain points, and the sky is drawn only where no paper hides it.</p>
-<p><b>What would make it right:</b> a look says how fine it needs things, and each form answers at that size with its outline, its colour and where it stands. Part of this is there. The program that makes a plant is already told the finest size worth making, but that depends only on distance, never on the look. If the look could say it too, opening in paper need never make a leaf. That is a proposal, and it is not built.</p>
+<p>Three parts already work as they should. <b>Each tree is asked for its own rough shape:</b> its form is told that nothing smaller than about a fifteenth of its height is worth making, and paper takes the outline of what comes back. This was a guess until now. The land is asked only how high it is at certain points. The sky is drawn only where no paper hides it.</p>
+<p><b>What would make it right:</b> a look says how fine it needs things, and each form answers at that size with its outline, its colour and where it stands. Trees do this now, when paper asks them. The page does not yet ask that way when it opens. If it did, opening in paper need never make a leaf. That part is a proposal, and it is not built.</p>
 <h3>What the review found</h3>
 <p>Shawn said some edges and shadows were not right, and that it needs no grass or leaves, simpler canopies, and coarse shadows in a second colour. A critic then went through the pictures and was harder on them: shadows like fog, some of them on the sky; rocks sliced by straight lines; mountains smeared into drips; holes in the trees; light rims like vinyl; and half the picture one pale green. The pictures of 12:00 were the first answer. Shawn then asked for less again: single crowns, no grass at all, no flowers, and faint shadows.</p>
 <h3>Next</h3>

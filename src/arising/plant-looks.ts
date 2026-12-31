@@ -8,6 +8,12 @@ import { PAINTED_WGSL, programAt, programsIn } from './painted.ts';
 /** numbers a plant in the table: its foot, height, crown, stem, and what its number gives it (plant-pieces.ts, ownOf) */
 export const PLANT = 16;
 
+// The rough shape of a tree (plant-rough.ts, and paper.js, which shows it):
+/** a crown's heights, and the ways round it, at each of which it reaches so far */
+export const [HEIGHTS, WAYS] = [12, 16];
+/** places along a trunk or a limb */
+export const PLACES = 8;
+
 type Matter = PlantMatter & { turns: boolean; falls: number };
 
 const ROW = 4 * (2 * 4 + 1); // numbers a matter

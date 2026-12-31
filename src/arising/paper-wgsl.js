@@ -3,6 +3,7 @@
 // themselves. A sheet is one flat colour, with the thin bright line of its cut edge and the shadow it lets fall.
 import { SOLID_PAINTED_WGSL } from './painted.ts';
 import { ENDS, FACE_HIGH, FACE_LOW, FACE_ROUND, FACE_TOP, ROUND, SHEETS } from './paper-cut.js';
+import { HEIGHTS, PLACES } from './plant-looks.ts';
 
 /** what both share @param {typeof import('./shape.js').estuary.materials} materials */
 const PAPER = (materials) => {
@@ -21,8 +22,6 @@ const ENDS = array<f32, SHEETS>(${ENDS.join('.0, ')}.0);
 const FACE_SIZE = vec2f(${FACE_ROUND}.0, ${FACE_HIGH}.0);
 const FACE_LOW = ${FACE_LOW};
 const FACE_SPAN = ${FACE_TOP - FACE_LOW};
-/** the air between is thicker before paper, so that each sheet stands apart from the next */
-const AIR = 2.0;
 /** which way shadows fall on the picture, east of where one looks and up: away from the light, and always down */
 fn fallsFrom(way: vec3f) -> vec2f {
   let l = lightWay();
@@ -105,22 +104,22 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
     }
     // the side turned from the light is cut from a paper a little darker
     let turned = dot(land.xyz, lit.light) - 0.62 * max(lit.light.y, 0.0) - 0.05 + 0.05 * tear;
-    colour *= mix(vec3f(0.82, 0.86, 0.92), vec3f(1.0), smoothstep(-0.8 * fine, 0.8 * fine, turned));
+    colour *= mix(vec3f(0.89, 0.92, 0.95), vec3f(1.0), smoothstep(-0.8 * fine, 0.8 * fine, turned));
   }
   // the shadow of the sheets before it: faint, and tight along their edges
   let reach = 0.0022 + 0.004 * smoothstep(3.0, 40.0, 60.0 / far);
   var over = -1e9;
   for (var j = max(k - 2, 0); j < k; j++) { over = max(over, edgeAt(b, j).x - slope); }
-  var shade = 0.26 * smoothstep(-reach, 0.0, over);
+  var shade = 0.12 * smoothstep(-reach, 0.0, over);
   // water is cut out of the land, with the blue lying under
   let wet = waterAt(b, k);
   if wet.y > wet.x {
     let in_ = clamp(min(slope - wet.x, wet.y - slope) / soft + 0.5, 0.0, 1.0);
     colour = mix(colour, paper.water.rgb, in_);
-    shade = mix(shade, 0.2 * (1.0 - smoothstep(0.0, reach, wet.y - slope)), in_);
+    shade = mix(shade, 0.1 * (1.0 - smoothstep(0.0, reach, wet.y - slope)), in_);
   }
   let light = lit.direct * (1.0 - 0.85 * shade) + lit.fill * (1.0 - 0.35 * shade);
-  return shown(weathered(colour * grainOf(vec2f(turn, slope)) * light, way * far * AIR));
+  return shown(weathered(colour * grainOf(vec2f(turn, slope)) * light, way * far));
 }
 struct Found { k: i32, share: f32, next: i32 }
 /** the nearest sheet here, how much of it covers the place, and the one behind it; -1: the sky */
@@ -189,75 +188,99 @@ fn cornerOf(at: vec3f, middle_: vec3f, depth: f32) -> vec4f {
   return clip;
 }
 /** the light on a form's whole sheet */
-fn litSheet(colour: vec3f, at: vec3f) -> vec3f { return shown(weathered(colour * (direct_() + fill_()), at * AIR)); }
+fn litSheet(colour: vec3f, at: vec3f) -> vec3f { return shown(weathered(colour * (direct_() + fill_()), at)); }
 /** what is near is dark, and what is far pale, as the land's sheets are */
-fn toneOf(far: f32) -> f32 { return mix(0.85, 1.25, smoothstep(6.0, 160.0, far)); }
+fn toneOf(far: f32) -> f32 { return mix(0.80, 1.28, smoothstep(1.6, 5.0, log(max(far, 1.0)))); }
+/** each form's own paper, by its chance: some a little yellower and lighter, some bluer and darker */
+fn ownPaper(chance: f32) -> vec3f { return mix(vec3f(0.80, 0.90, 1.12), vec3f(1.22, 1.14, 0.88), fract(chance * 7.0)); }
 /** how dark a form's shadow is, and how long, for one so large and so far */
-const SHADE = 0.20;
+const SHADE = 0.10;
 fn longOf(size: f32, far: f32) -> f32 { return min(0.012 * size, 0.006 * far + 0.02); }
 `;
 
-/** steps up a crown's outline, and the corners of a tree: its trunk's four, two that lead over, and the crown's */
+/** steps up a crown's outline */
 const ROWS = 32;
-export const TREE_CORNERS = 6 + 2 * (ROWS + 1);
-export const TREE_NUMBERS = 24;
-/** A tree is two flat papers, a trunk and a crown, each its outline and nothing in it. Both are worked out from the tree's
- * own numbers: how wide its crown is, how deep, and how it tapers. */
+export const [CROWN_CORNERS, WOOD_CORNERS] = [2 * (ROWS + 1), 2 * PLACES];
+export const [CROWN_NUMBERS, WOOD_NUMBERS] = [16 + 2 * HEIGHTS, 12 + 4 * PLACES];
+/** A tree is flat papers: one for each trunk with its largest limbs, and one for its crown, each its outline and nothing in it.
+ * Their outlines are the tree's own rough shape (plant-rough.ts) as the Eye sees it. */
 export const TREE_WGSL = (/** @type {any} */ materials) => /* wgsl */ `${PAPER(materials)}
-// foot: from the Eye, east, up and north; depth: its place between the land's sheets, metres; crown: its middle over the foot,
-// its half depth, its half width, and how much it narrows upward; trunk: half its width; what its crown and trunk are of
-struct Tree { foot: vec3f, depth: f32, crown: vec4f, trunk: f32, height: f32, chance: f32, spare: f32, leaf: vec4f, autumn: vec4f, bark: vec4f }
-@group(1) @binding(0) var<storage, read> trees: array<Tree>;
+// foot: from the Eye, east, up and north; depth: its place between the land's sheets, metres; low, high: its crown's, over the
+// foot; sides: how far it comes to the left and to the right of the foot, two heights a row; what it is of, and in autumn
+struct Crown { foot: vec3f, depth: f32, leaf: vec4f, autumn: vec4f, height: f32, chance: f32, low: f32, high: f32, sides: array<vec4f, ${HEIGHTS / 2}> }
+// a trunk or a limb: its colour; each place along it: aside from the foot, up, and half its width
+struct Wood { foot: vec3f, depth: f32, colour: vec4f, height: f32, chance: f32, a: f32, b: f32, line: array<vec4f, ${PLACES}> }
+@group(1) @binding(0) var<storage, read> crowns: array<Crown>;
 @group(1) @binding(1) var edges: texture_2d<f32>;
+@group(1) @binding(2) var<storage, read> woods: array<Wood>;
 ${LYING}
-struct Edge { @builtin(position) clip: vec4f, @location(0) across: f32, @location(1) at: vec3f, @location(2) @interpolate(flat) colour: vec3f }
-/** half a crown's width at a share of its depth from below, 0 to 1 */
-fn widthAt(up: f32, narrows: f32) -> f32 {
-  let round_ = sqrt(max(1.0 - (2.0 * up - 1.0) * (2.0 * up - 1.0), 0.0));
-  let low = 1.0 - min(up / 0.24, 1.0);
-  let cone = pow(max(1.0 - up, 0.0), 0.8) * sqrt(max(1.0 - low * low, 0.0)) * 1.18;
-  return mix(round_, cone, narrows);
+struct Edge { @builtin(position) clip: vec4f, @location(0) across: f32, @location(1) at: vec3f, @location(2) @interpolate(flat) colour: vec3f,
+  @location(3) @interpolate(flat) dark: f32 }
+fn sidesOf(number: u32, h: i32) -> vec2f {
+  let i = clamp(h, 0, ${HEIGHTS - 1});
+  let two = crowns[number].sides[i / 2];
+  return select(two.zw, two.xy, (i & 1) == 0);
 }
-fn corner(id: u32, tree: Tree, moved: vec2f) -> Edge {
-  let away = normalize(tree.foot.xz);
+/** how far a crown comes to the left and to the right at a share of its depth: one curve past all its heights, closed at both ends */
+fn sidesAt(number: u32, up: f32) -> vec2f {
+  let p = up * ${HEIGHTS}.0;
+  let i = i32(floor(p));
+  let t = p - floor(p);
+  let own = 0.5 * (1.0 - t) * (1.0 - t) * sidesOf(number, i - 1) + (0.75 - (t - 0.5) * (t - 0.5)) * sidesOf(number, i) + 0.5 * t * t * sidesOf(number, i + 1);
+  let ends = 1.0 - min(vec2f(up / 0.20, (1.0 - up) / 0.14), vec2f(1.0));
+  let open = sqrt(max(1.0 - ends * ends, vec2f(0.0)));
+  return mix(vec2f(0.5 * (own.x + own.y)), own, open.x * open.y);
+}
+/** a corner of a tree's paper, from how far aside and how far up it is: the wind bends it from its foot */
+fn standing(on: vec2f, foot: vec3f, height: f32, chance: f32, moved: vec2f) -> vec3f {
+  let away = normalize(foot.xz);
   let east = vec3f(away.y, 0.0, -away.x);
-  let side = select(1.0, -1.0, (id & 1u) == 0u);
-  let far = length(tree.foot);
-  var on: vec2f;
-  var colour: vec3f;
-  let bottom = tree.crown.x - tree.crown.y;
-  if id < 4u {
-    let top = id > 1u;
-    on = vec2f(side * tree.trunk * select(1.5, 0.8, top), select(-0.02 * tree.height, bottom + 0.5 * tree.crown.y, top));
-    colour = tree.bark.rgb;
-  } else {
-    // (the two that lead over from the trunk have no width)
-    let row = f32(max(id, 6u) - 6u) / 2.0;
-    let turn = floor(row) / ${ROWS}.0;
-    let up = 0.5 - 0.5 * cos(3.14159 * turn);
-    // (each side is cut by hand, and so a little its own)
-    let hand = 1.0 + 0.07 * sin(5.0 * up + 6.28 * tree.chance + 1.9 * side);
-    let half_ = select(tree.crown.z * widthAt(up, tree.crown.w) * hand, 0.0, id < 6u);
-    on = vec2f(side * half_, bottom + 2.0 * tree.crown.y * up);
-    let season = seasonNow();
-    colour = snowedOn(mix(tree.leaf.rgb, tree.autumn.rgb, season.turned) * (0.9 + 0.3 * tree.chance), 0.75, tree.chance);
-  }
-  let push = dot(windAt(tree.foot, 2.0), east);
-  let up = max(on.y / tree.height, 0.0);
-  on.x += tree.height * up * up * (0.004 * push + 0.006 * sin(1.3 * clock() + 20.0 * tree.chance) * min(abs(push), 6.0) / 6.0);
-  let at = tree.foot + east * (on.x + moved.x) + vec3f(0.0, on.y + moved.y, 0.0);
-  let clip = cornerOf(at, tree.foot + vec3f(0.0, 0.5 * tree.height, 0.0), tree.depth);
-  return Edge(clip, side, at, litSheet(colour * toneOf(far), tree.foot));
+  let push = dot(windAt(foot, 2.0), east);
+  let up = max(on.y / height, 0.0);
+  let sway = height * up * up * (0.004 * push + 0.006 * sin(1.3 * clock() + 20.0 * chance) * min(abs(push), 6.0) / 6.0);
+  return foot + east * (on.x + sway + moved.x) + vec3f(0.0, on.y + moved.y, 0.0);
 }
-@vertex fn tree_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Edge { return corner(id, trees[number], vec2f(0.0)); }
-@vertex fn shade_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Edge {
-  let tree = trees[number];
-  return corner(id, tree, fallsFrom(tree.foot) * longOf(tree.height, length(tree.foot)));
+fn crownCorner(id: u32, number: u32, moved: vec2f) -> Edge {
+  let foot = crowns[number].foot;
+  let chance = crowns[number].chance;
+  let height = crowns[number].height;
+  let right = (id & 1u) == 1u;
+  let up = 0.5 - 0.5 * cos(3.14159 * f32(id >> 1u) / ${ROWS}.0);
+  let sides = sidesAt(number, up);
+  let at = standing(vec2f(select(sides.x, sides.y, right), mix(crowns[number].low, crowns[number].high, up)), foot, height, chance, moved);
+  let colour = snowedOn(mix(crowns[number].leaf.rgb, crowns[number].autumn.rgb, seasonNow().turned) * ownPaper(chance), 0.75, chance);
+  let clip = cornerOf(at, foot + vec3f(0.0, 0.5 * height, 0.0), crowns[number].depth);
+  return Edge(clip, select(-1.0, 1.0, right), at, litSheet(colour * toneOf(length(foot)), foot), 0.0);
+}
+fn woodCorner(id: u32, number: u32, moved: vec2f) -> Edge {
+  let foot = woods[number].foot;
+  let height = woods[number].height;
+  let k = i32(id >> 1u);
+  let here = woods[number].line[k].xyz;
+  let run = woods[number].line[min(k + 1, ${PLACES - 1})].xy - woods[number].line[max(k - 1, 0)].xy;
+  let side = select(-1.0, 1.0, (id & 1u) == 1u);
+  let across = normalize(vec2f(run.y, -run.x) + vec2f(1e-5, 0.0)) * side;
+  let at = standing(here.xy + across * here.z, foot, height, woods[number].chance, moved);
+  let clip = cornerOf(at, foot + vec3f(0.0, 0.5 * height, 0.0), woods[number].depth);
+  // (the side turned from the light is a paper a little darker)
+  return Edge(clip, side, at, litSheet(woods[number].colour.rgb * toneOf(length(foot)), foot), sign(fallsFrom(foot).x));
+}
+@vertex fn crown_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Edge { return crownCorner(id, number, vec2f(0.0)); }
+@vertex fn crownShade_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Edge {
+  let foot = crowns[number].foot;
+  return crownCorner(id, number, fallsFrom(foot) * longOf(crowns[number].height, length(foot)));
+}
+@vertex fn wood_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Edge { return woodCorner(id, number, vec2f(0.0)); }
+@vertex fn woodShade_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Edge {
+  let foot = woods[number].foot;
+  return woodCorner(id, number, fallsFrom(foot) * longOf(0.5 * woods[number].height, length(foot)));
 }
 @fragment fn tree_fs(e: Edge) -> @location(0) vec4f {
-  let share = clamp((1.0 - abs(e.across)) / max(fwidth(e.across), 1e-4), 0.0, 1.0);
+  let soft = max(fwidth(e.across), 1e-4);
+  let share = clamp((1.0 - abs(e.across)) / soft, 0.0, 1.0);
+  let tone = 1.0 - 0.13 * clamp((e.across * e.dark - 0.15) / soft + 0.5, 0.0, 1.0);
   let way = normalize(e.at);
-  return vec4f(e.colour * grainOf(vec2f(atan2(way.x, way.z), way.y)) * share, share);
+  return vec4f(e.colour * tone * grainOf(vec2f(atan2(way.x, way.z), way.y)) * share, share);
 }
 @fragment fn shade_fs(e: Edge) -> @location(0) vec4f {
   return laidShadow(SHADE * smoothstep(0.0, max(0.05, 1.5 * fwidth(e.across)), 1.0 - abs(e.across)), e.at);
@@ -328,10 +351,10 @@ fn outlined(uv: vec2f, card: Card) -> f32 { return cut(uv, i32(card.layer), sele
     glow = mix(glow, bare.glow, part);
   } else {
     colour = snowedOn(colour * toneOf(far) * 1.1, 0.6, card.chance);
-    colour *= mix(vec3f(0.84, 0.87, 0.92), vec3f(1.0), clamp(turned / turnedSoft + 0.5, 0.0, 1.0));
+    colour *= mix(vec3f(0.90, 0.92, 0.95), vec3f(1.0), clamp(turned / turnedSoft + 0.5, 0.0, 1.0));
   }
   let way = normalize(c.at);
-  let lit = weathered(colour * grainOf(vec2f(atan2(way.x, way.z), way.y)) * (direct_() + fill_()), c.at * AIR);
+  let lit = weathered(colour * grainOf(vec2f(atan2(way.x, way.z), way.y)) * (direct_() + fill_()), c.at);
   return vec4f(glowing(lit, glow).rgb * share, share);
 }
 @fragment fn shadow_fs(c: Corner) -> @location(0) vec4f {

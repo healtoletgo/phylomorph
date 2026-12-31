@@ -147,6 +147,8 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
   let gone = false;
   /** those that leave, by their numbers, and how far they have @type {{plants: Set<number>, share: number} | undefined} */
   let leaving;
+  /** those added by lines, as they were asked for @type {any[]} */
+  let extra = [];
   /** what is asked to leave @type {Set<any> | null} */
   let asked = null;
   /** The number a look has, one of its own if none has it. @param {any} look */
@@ -191,6 +193,8 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
     },
     ...{ held, matters, room },
     known: () => known,
+    /** every plant that was asked for, the file's and then those added */
+    asked: () => [...things.plants, ...extra],
     programs: () => programs,
     /** Stands these beside the file's own, in place of those added before, or changes nothing. Whether the water may show
      * others than it did. @param {any[]} added */
@@ -201,8 +205,10 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
       /** @type {any} */
       let next = alone();
       let shows = now.more !== null;
+      /** @type {any[]} */
+      let plants = [];
       try {
-        const plants = added.map((one) => ({ ...one, look: numberOf(one.look), written: true }));
+        plants = added.map((one) => ({ ...one, look: numberOf(one.look), written: true }));
         if (plants.length > 0) {
           const more = await layPlants({ plants, looks: known, ...land, water: river.levels }, { few: true });
           next = together(asLaid, more);
@@ -224,6 +230,7 @@ export function createStand({ context, gpu, laid, things, land, river }, drawn, 
       follow(next.more);
       now.free();
       now = made(next);
+      extra = plants;
       if (leaving) leaving = { plants: numbersOf(asked), share: leaving.share };
       return shows;
     },
