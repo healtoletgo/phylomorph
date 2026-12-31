@@ -12,6 +12,7 @@ import { poseOf, traveller } from './library.ts';
 import { recordedLinks, wholeLibrary, wholeLinks, wholeRules } from './library-files.ts';
 import { POINTS, type Point } from './points.ts';
 import { body } from './rig.ts';
+import { bytesOf, stoodOf } from './stood.ts';
 import { type Between, checked, type Generated, type Take } from './take.ts';
 
 const PORT = 4747;
@@ -207,23 +208,27 @@ function generate(text: string): Promise<number> {
   return makeMoves(between, start, way.at(way.seconds), way.seconds);
 }
 
-/** the page's own program, in one file */
-export async function pageScript(): Promise<Uint8Array> {
+/** the page's own programs, each in one file: its own, and the worker that chooses the ways */
+export async function pageScripts(): Promise<Record<'main' | 'worker', Uint8Array>> {
   const bundled = await build({
-    entryPoints: [here('page/main.ts')],
+    entryPoints: { main: here('page/main.ts'), worker: here('page/worker.ts') },
+    outdir: '/',
     ...{ bundle: true, format: 'esm', target: 'es2023', write: false, sourcemap: 'inline' },
     alias: { 'mediapipe-vision': '@mediapipe/tasks-vision' },
   });
-  const script = bundled.outputFiles[0];
-  if (!script) throw new Error('esbuild made no script for the page.');
-  return script.contents;
+  const made = (name: string): Uint8Array => {
+    const script = bundled.outputFiles.find((file) => path.basename(file.path) === `${name}.js`);
+    if (!script) throw new Error(`esbuild made no ${name}.js for the page.`);
+    return script.contents;
+  };
+  return { main: made('main'), worker: made('worker') };
 }
 
 export async function show(words: string[]): Promise<void> {
   const asked = words[0] === undefined ? PORT : Number(words[0]);
   if (!Number.isInteger(asked) || asked < 0 || asked > 65535)
     throw new Error(`"${words[0]}" is no port. Write movement.ts show, or show and a number from 0 to 65535.`);
-  const script = await pageScript();
+  const scripts = await pageScripts();
   // (read once, all of one time: the library may be made anew while the page is open, a file at a time)
   const once =
     <T extends Buffer | string | Uint8Array>(now: T) =>
@@ -232,12 +237,14 @@ export async function show(words: string[]): Promise<void> {
   const fixed: Record<string, [type: string, read: () => Buffer | string | Uint8Array]> = {
     '/': ['text/html; charset=utf-8', once(fs.readFileSync(here('page/index.html')))],
     '/style.css': ['text/css', once(fs.readFileSync(here('page/style.css')))],
-    '/main.js': ['text/javascript', () => script],
+    '/main.js': ['text/javascript', () => scripts.main],
+    '/worker.js': ['text/javascript', () => scripts.worker],
     '/body.bin': ['application/octet-stream', once(fs.readFileSync(here('../phylomorph-body/body.bin')))],
     '/links.json': ['application/json', once(JSON.stringify(wholeLinks()))],
     '/rules.json': ['application/json', once(JSON.stringify(wholeRules()))],
     '/blendshapes.json': ['application/json', once(fs.readFileSync(here('library/blendshapes.json')))],
     '/poses.json': ['application/json', once(JSON.stringify(wholeLibrary()))],
+    '/stood.bin': ['application/octet-stream', once(bytesOf(stoodOf(body, wholeLibrary().poses)))],
     '/takes.json': ['application/json', () => JSON.stringify({ ...takes(), generates: hasKimodo() })],
   };
   let address = '';
