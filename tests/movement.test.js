@@ -12,6 +12,7 @@ import { jointsOf } from '../scripts/movement/ranges.ts';
 import { relaxing } from '../scripts/movement/relax.ts';
 import { retargeter } from '../scripts/movement/retarget.ts';
 import { body } from '../scripts/movement/rig.ts';
+import { rolledBy } from '../scripts/movement/rolls.ts';
 import { between, shaper } from '../scripts/movement/shape.ts';
 import { stoodOf } from '../scripts/movement/stood.ts';
 import { checked } from '../scripts/movement/take.ts';
@@ -56,6 +57,19 @@ test('a body rests on its skin: none of its poses is over the floor, and only a 
       high < 0.015 && under < 0.01,
       `${pose.name}: ${high.toFixed(3)} m over the floor, ${under.toFixed(3)} under`,
     );
+  }
+});
+test('onto the shoulders and off them the body rolls over its back, never over its head', () => {
+  const root = 4 * body.h.parents.indexOf(-1);
+  const at = (name) => poses.findIndex((pose) => pose.name === name);
+  for (const [from, to, back] of [
+    ['Lying on the back', 'Plow', 190],
+    ['Plow', 'Staff', -260],
+  ]) {
+    const way = travel.to(stands(at(from)), at(to));
+    const hips = Array.from({ length: 41 }, (_, i) => [...way.at((way.seconds * i) / 40).q.subarray(root, root + 4)]);
+    const rolled = hips.slice(1).reduce((sum, q, i) => sum + rolledBy(hips[i], q), 0);
+    assert.ok(Math.abs(rolled - back) < 40, `${from} → ${to}: rolled back ${rolled.toFixed(0)}°, not ${back}°`);
   }
 });
 test('nor does it leave the floor from one low pose to another', () => {

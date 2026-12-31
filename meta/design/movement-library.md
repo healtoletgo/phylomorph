@@ -129,8 +129,7 @@ the films are the reason for this, not the count.
 down facing as the last one did, and which way a body faces was read from its hips, or once they were tipped far over from the line through
 them: at that threshold it flipped. So Table → Dolphin turned by 178 degrees, and 168 of the 1020 moves that Kimodo was asked for had more than 60
 of needless turn in them. Now the hips go from the one pose to the other with no turn about the vertical (`facingAs` in `route.ts`).
-The 213 moves that had been asked for with another turn were made again, and 796 of the 1,020 pairs now go Kimodo's way. Still wrong: from
-sitting or lying to Plow and Knees to the ears the body dives forward over its head, by Kimodo's way too, and does not roll back.
+The 213 moves that had been asked for with another turn were made again, and 796 of the 1,020 pairs now go Kimodo's way.
 
 **No far way round** (2026-12-31). From Garland to Seated forward bend I the body lay down on its back first, as on the straight way an arm
 touches the trunk, and a stop cost the same wherever it was. A way by other poses that is over half as far again as the straight one now has
@@ -141,6 +140,15 @@ foot and then the other.
 back the skin was 5 cm over the floor and in a shoulder stand 4 to 7 cm in it, and between two low poses the body was only ever pushed up.
 Now what is lowest of the skin rests on it (`floor.ts`): in a pose always, and on the way wherever the hips are low. A seat may be pressed 3 cm
 into it, as else the legs would be in the air. Of 17 moves between low poses 11 had left the floor by over 3 cm, and none does now.
+
+**Onto the shoulders by the back** (2026-12-31). From lying to Plow the hips are 190 degrees round by rolling back and 170 by a somersault
+forward, and the shorter turn was gone; Kimodo's way did it too. How far a body is rolled back is now told of any pose (`rolls.ts`): 0
+upright, 90 lying, about 280 with the feet behind the head. Our own ways turn the hips by that, the back stays where it is on the floor,
+and a way that goes over the head has more wrong with it than any other is let have. A body that looks up is on its back, and is
+held to the floor.
+
+**Every pose joined by Kimodo** (asked for 2026-12-31). `generate` also has every pose with a name of its own gone into and out of from the
+three nearest of the 24 that stand for the rest: 1,832 more moves, about 10 hours, the nearest first. It can be stopped and goes on.
 
 ## Side by side, and what a model generates
 

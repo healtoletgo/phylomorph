@@ -19,6 +19,7 @@ import {
 import { arming, armTime } from './arms.ts';
 import { SIDES, type Side } from './points.ts';
 import { hingeOf, limbsOf, reach, standing } from './reach.ts';
+import { type Rolling, rolledTo, rolling } from './rolls.ts';
 import { between, facing, type Shape, shaper } from './shape.ts';
 import { turnOf, type Variation, varied, wayOf } from './variation.ts';
 import { goingBy, type Went } from './went.ts';
@@ -150,11 +151,22 @@ function facingAs(body: Body, a: Skeleton, b: Skeleton): number {
   const [from, to] = [was, is].map((q) => turned(q, [1, 0, 0])) as [V, V];
   return round(Math.atan2(to[0], to[2]), Math.atan2(from[0], from[2]));
 }
+const ROLLS = new WeakMap<Body, Rolling>();
+/** how a body is rolled back, worked out once for each body */
+export function rollsOf(body: Body): Rolling {
+  const rolls = ROLLS.get(body) ?? rolling(body, standing(body));
+  ROLLS.set(body, rolls);
+  return rolls;
+}
 /** Set `to` down beside `from`: facing the same way, as nobody turns for no reason, and with one of its feet, or the middle of both, where
  * that of `from` is, whichever takes the fewest steps. */
 export function beside(body: Body, from: Pose, to: Pose): Pose {
   const [a, b] = [fk(body, from), fk(body, to)];
   const turn = facingAs(body, a, b);
+  // (one who rolls onto the shoulders, or off them, has the back where it is, and not the feet)
+  const rolls = rollsOf(body);
+  const [lies, lands] = [a, b].map(rolls.shoulders) as [V | null, V | null];
+  if (lies && lands && (rolls.isOn(a) || rolls.isOn(b))) return moved(body, to, turn, lands, less(lies, lands));
   const spot = (sk: Skeleton, sides: readonly Side[]): V =>
     flat(
       times(
@@ -307,6 +319,7 @@ export function router(body: Body, learned: Rules) {
   );
   const root = body.h.parents.indexOf(-1);
   const trunk = trunkOf(body);
+  const rolls = rollsOf(body);
   const strays = STRAYS.map(([part, bones]) => [part, bones.map((bone) => body.h.bones.indexOf(bone))] as const);
   const wrists = SIDES.map((side) => body.h.bones.indexOf(`wrist.${side}`)) as [number, number];
 
@@ -325,15 +338,19 @@ export function router(body: Body, learned: Rules) {
     const far = between(shapeA, shapeB);
     const steps = stepsOf(body, rules, a, b, went);
     const asSeen = went && goingBy(body, went, toldBy, from, to);
-    const turn = round(facing(body, a), facing(body, b));
+    // (turned over altogether, which way a body faces says nothing: it only rolls)
+    const back = rolls.between(a, b);
+    const turn = back === null ? round(facing(body, a), facing(body, b)) : 0;
     const gone = Math.max(...steps.map((step) => step.far));
     // (a turn, a stride and going down are ways to go as well as a change of shape)
     const down = Math.abs((b.wp[root] as V)[1] - (a.wp[root] as V)[1]);
-    const whole = Math.hypot(far, (Math.abs(turn) * 180) / Math.PI / 3, 40 * gone, DOWN * down);
+    const over = Math.max((Math.abs(turn) * 180) / Math.PI, Math.abs(back ?? 0));
+    const whole = Math.hypot(far, over / 3, 40 * gone, DOWN * down);
     const usual = rules.time.one * (Math.max(whole, 3) / 30) ** rules.time.grows;
     const [hipsA, hipsB] = [a.wp[root] as V, b.wp[root] as V];
     const [rootA, rootB] = [a.wq[root] as Q, b.wq[root] as Q];
     const unturned = qmul(about(-turn), rootB);
+    const rolled = back === null ? null : rolledTo(rootA, rootB, back);
     const slerped = (q: Pose['q'], r: Pose['q'], i: number, share: number): Q =>
       slerp(
         [...q.subarray(4 * i, 4 * i + 4)] as unknown as Q,
@@ -425,7 +442,7 @@ export function router(body: Body, learned: Rules) {
           const done = side ? along(order[part], armShare(side, share)) : way[part];
           pose.q.set(slerped(from.q, to.q, i, done), 4 * i);
         });
-        pose.q.set(qmul(about(turn * way.turn), slerp(rootA, unturned, way.hips)), 4 * root);
+        pose.q.set(rolled?.(way.hips) ?? qmul(about(turn * way.turn), slerp(rootA, unturned, way.hips)), 4 * root);
         for (const { side, set, straighten } of steady) {
           const done = along(order.arm, armShare(side, share));
           set?.(pose, done);
