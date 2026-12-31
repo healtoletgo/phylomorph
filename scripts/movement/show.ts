@@ -207,10 +207,8 @@ function generate(text: string): Promise<number> {
   return makeMoves(between, start, way.at(way.seconds), way.seconds);
 }
 
-export async function show(words: string[]): Promise<void> {
-  const asked = words[0] === undefined ? PORT : Number(words[0]);
-  if (!Number.isInteger(asked) || asked < 0 || asked > 65535)
-    throw new Error(`"${words[0]}" is no port. Write movement.ts show, or show and a number from 0 to 65535.`);
+/** the page's own program, in one file */
+export async function pageScript(): Promise<Uint8Array> {
   const bundled = await build({
     entryPoints: [here('page/main.ts')],
     ...{ bundle: true, format: 'esm', target: 'es2023', write: false, sourcemap: 'inline' },
@@ -218,6 +216,14 @@ export async function show(words: string[]): Promise<void> {
   });
   const script = bundled.outputFiles[0];
   if (!script) throw new Error('esbuild made no script for the page.');
+  return script.contents;
+}
+
+export async function show(words: string[]): Promise<void> {
+  const asked = words[0] === undefined ? PORT : Number(words[0]);
+  if (!Number.isInteger(asked) || asked < 0 || asked > 65535)
+    throw new Error(`"${words[0]}" is no port. Write movement.ts show, or show and a number from 0 to 65535.`);
+  const script = await pageScript();
   // (read once, all of one time: the library may be made anew while the page is open, a file at a time)
   const once =
     <T extends Buffer | string | Uint8Array>(now: T) =>
@@ -226,7 +232,7 @@ export async function show(words: string[]): Promise<void> {
   const fixed: Record<string, [type: string, read: () => Buffer | string | Uint8Array]> = {
     '/': ['text/html; charset=utf-8', once(fs.readFileSync(here('page/index.html')))],
     '/style.css': ['text/css', once(fs.readFileSync(here('page/style.css')))],
-    '/main.js': ['text/javascript', () => script.contents],
+    '/main.js': ['text/javascript', () => script],
     '/body.bin': ['application/octet-stream', once(fs.readFileSync(here('../phylomorph-body/body.bin')))],
     '/links.json': ['application/json', once(JSON.stringify(wholeLinks()))],
     '/rules.json': ['application/json', once(JSON.stringify(wholeRules()))],
