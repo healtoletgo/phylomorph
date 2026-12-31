@@ -104,9 +104,17 @@ it loses its way: to Wild thing it lies down first. Kimodo stays the one to lear
 
 **Ways learned from it** (`movement.ts generate`, 2026-12-29). Nobody was recorded going to a yoga pose, so Kimodo goes into each from the pose
 it is taught from, and out again, three times each. What it made is told as a recorded way is, and judged as the page shows it. It is kept only
-with none of the twelve faults that people's own moves are measured by, and if it does not go round about: 236 of 476. The body then rolls into
+with none of the twelve faults that people’s own moves of the same sort (level, or up or down) are measured by, and if it does not go round about: 240 of 476. The body then rolls into
 a spinal twist where our own way sat up first. Such a way begins and ends still, so in the middle of a longer one it counts as a stop. Shawn
 chose that these ways are published, and the moves they were learned from are not.
+
+**Down to the floor and up again** (2026-12-31). Shawn showed Arms overhead, leaning back → Staff: ours sat back on a chair that was not there,
+and Kimodo folded, squatted and sat. The count had passed ours, so the count was wrong: people lean further on the way down, to stay over their
+feet. Balance is now judged over the whole way, and moves up or down apart from level ones. Kimodo then made 544 moves between 24 poses
+that stand for the others (`ON_FEET` and `LOW` in `generate.ts`), of which 202 were kept: 94 of 284 up or down, 28 of 150 near the floor, 80 of
+110 on the feet. A pair with no way of its own borrows that of a similar one. Of 193 random moves, most of them up or down, those with a
+fault went from 150 to 123, and the faults from 284 to 212; the weight off balance, in the middle one, from 5.6 to 3.4 cm. More limbs touch the body than
+before (36 from 26), and going round about (51) and off balance (57) are still the most common.
 
 ## Side by side, and what a model generates
 

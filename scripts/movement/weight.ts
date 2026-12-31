@@ -71,3 +71,13 @@ export function weigher(body: Pick<Body, 'h'>): (sk: Pick<Skeleton, 'wp'>) => nu
     return inside ? 0 : near;
   };
 }
+
+/** How far the weight is outside what bears it all along a way, metres, beyond a line between how far it is at its two ends: some poses
+ * themselves lean on what is not there, and a step catches the weight, but nobody goes long with it outside. */
+export function unborne(outs: readonly number[]): number {
+  const [first, last] = [outs[0], outs.at(-1)] as [number, number];
+  const over = outs.map((out, i) => Math.max(0, out - first - ((last - first) * i) / (outs.length - 1)));
+  return over.reduce((sum, one) => sum + one, 0) / outs.length;
+}
+/** Hips that end so much higher or lower than they began, metres, went up or down: people lean and bend further then. */
+export const RISES = 0.25;

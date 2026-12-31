@@ -15,7 +15,7 @@ import { between, type Shape, shaper } from './shape.ts';
 import { named } from './take.ts';
 import { troubling } from './troubles.ts';
 import { WAY_IN } from './ways-in.ts';
-import { weigher } from './weight.ts';
+import { RISES, weigher } from './weight.ts';
 import { mirroredWay, type Went } from './went.ts';
 
 /** one pose of the library */
@@ -276,6 +276,12 @@ const EVEN = 10;
 /** a body that sets off by the square of the time goes by this power of it evenly, nearly */
 const THROUGH = 0.7;
 
+/** A way that is known between two others is gone by where each is this near to the one it stands for, degrees with the hips' height
+ * counted (`UPWARD`); and so many of the nearest are tried. */
+const [BORROWS, BORROWED_TRIED] = [75, 5];
+/** and one that is shorter than this share of what there is to go, degrees, says nothing of how to go it */
+const SHORT = 0.5;
+
 /** within how many seconds of either end of a way the joints come to be kept in their ranges */
 const RANGES_IN = 0.25;
 
@@ -359,8 +365,24 @@ function waysGone({ all, seen, links }: Known) {
       .filter(([, far]) => far < THERE)
       .sort((a, b) => a[1] - b[1])
       .map(([i]) => i);
+  const apart = (a: Looks, b: Looks): number => Math.hypot(between(a.shape, b.shape), UPWARD * (a.high - b.high));
+  const every = from.flatMap((ways, a) =>
+    [...ways].map(([b, way]) => ({ a, b, way, far: apart(seen[a] as Looks, seen[b] as Looks) })),
+  );
+  /** the ways known between two poses like these, the most like first, and no two of them between the same */
+  function like(here: Looks, there: Looks): Went[] {
+    const far = SHORT * apart(here, there);
+    const [offs, ends] = [here, there].map((to) => seen.map((one) => apart(one, to))) as [number[], number[]];
+    return every
+      .filter((one) => one.far > far && (offs[one.a] as number) < BORROWS && (ends[one.b] as number) < BORROWS)
+      .map((one) => [Math.hypot(offs[one.a] as number, ends[one.b] as number), one.way] as const)
+      .sort((x, y) => x[0] - y[0])
+      .slice(0, BORROWED_TRIED)
+      .map(([, way]) => way);
+  }
   return {
     isIn,
+    like,
     from: (a: number): ReadonlyMap<number, Went> => from[a] as Map<number, Went>,
     /** the way to a pose from any of those that the body is in */
     to: (poses: readonly number[], to: number): Went | undefined =>
@@ -553,6 +575,11 @@ function unresting(share: number, from: boolean, to: boolean): number {
   const ended = to ? 1 - (1 - share) ** THROUGH : share;
   return begun + (ended - begun) * share;
 }
+/** the poses to go by, the last of them where it goes; and where that is the only one, a way between two others like these to go as */
+interface Choice {
+  by: readonly number[];
+  as?: Went;
+}
 /** Ways from where the body is to any pose, by way of others where that is better. */
 export function traveller(body: Body, rules: Rules, entries: readonly Entry[], links: Links) {
   if (links.poses.length !== entries.length || entries.some((entry, i) => entry.name !== links.poses[i]))
@@ -572,18 +599,18 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
   const { by } = searching(known, gone);
   const ways = trying(known, gone);
   /** the way by some of the library's poses, as it is shown */
-  function shown(start: Pose, way: readonly number[], seed?: number): Way {
+  function shown(start: Pose, { by: way, as }: Choice, seed?: number): Way {
     const legs: Route[] = [];
     let here = start;
     const isIn = gone.isIn(cost.seen(start));
-    const went = way.map((i, k) => gone.to(k > 0 ? [way[k - 1] as number] : isIn, i));
+    const went = way.map((i, k) => as ?? gone.to(k > 0 ? [way[k - 1] as number] : isIn, i));
     way.forEach((i, k) => {
       const goal = all[i] as Pose;
       const there = planted(here, beside(body, here, goal));
       const going = {
         passes: { from: k > 0, to: k < way.length - 1 },
         sources: (entries[i >> 1] as Entry).sources,
-        ...{ went: went[k], toldBy: links.bones },
+        ...{ went: went[k], toldBy: links.bones, lent: as !== undefined },
       };
       let leg: Route | null = null;
       // (nobody goes a way that whips a limb round: another is drawn, and if none will do it is the usual one)
@@ -637,34 +664,46 @@ export function traveller(body: Body, rules: Rules, entries: readonly Entry[], l
       },
     };
   }
-  /** The poses to go by: the cheapest way's, or where that has something wrong another's that has much less. */
-  function soundest(start: Pose, to: number): readonly number[] {
+  /** How to go: the cheapest way, or where that has something wrong another that has much less. */
+  function soundest(start: Pose, to: number): Choice {
     // (nobody goes to a pose that they are in)
-    const isIn = gone.isIn(cost.seen(start));
+    const here = cost.seen(start);
+    const isIn = gone.isIn(here);
     const settingOff = (list: readonly number[]): readonly number[] =>
       list.length > 1 && isIn.includes(list[0] as number) ? list.slice(1) : list;
-    // (a way that is known straight from the one to the other is the first choice)
-    if (gone.to(isIn, to)) {
-      const way = shown(start, [to]);
-      if (!trouble(way.at, way.seconds)) return [to];
-    }
-    const usual = settingOff(by(start, to));
-    const way = shown(start, usual);
-    let [best, least]: [readonly number[], number] = [usual, trouble(way.at, way.seconds) - WORTH];
-    if (least <= 0) return best;
-    for (const others of ways(start, to)) {
-      const goes = settingOff([...others.filter((i) => i >> 1 !== to >> 1), to]);
-      const one = shown(start, goes);
-      const more = EACH * (others.length - 1);
-      const wrong = trouble(one.at, one.seconds, least - more) + more;
-      if (wrong < least) [best, least] = [goes, wrong];
+    const wrongWith = (choice: Choice, enough?: number): number => {
+      const way = shown(start, choice);
+      return trouble(way.at, way.seconds, enough);
+    };
+    // (a way that is known straight from the one to the other is the first choice; and up or down, where most can go wrong, one that is
+    // known between two others like them)
+    if (gone.to(isIn, to) && !wrongWith({ by: [to] })) return { by: [to] };
+    const there = seen[to] as Looks;
+    const borrowed = gone.like(here, there).map((as): Choice => ({ by: [to], as }));
+    const upOrDown = Math.abs(there.high - here.high) > RISES;
+    const usual: Choice = { by: settingOff(by(start, to)) };
+    const others = ways(start, to).map((some): [Choice, number] => [
+      { by: settingOff([...some.filter((i) => i >> 1 !== to >> 1), to]) },
+      EACH * (some.length - 1),
+    ]);
+    const lent = borrowed.map((one): [Choice, number] => [one, 0]);
+    let [best, least]: [Choice, number] = [usual, Infinity];
+    for (const [choice, more] of [
+      ...(upOrDown ? lent : []),
+      [usual, 0] as [Choice, number],
+      ...(upOrDown ? [] : lent),
+      ...others,
+    ]) {
+      // (another than the first is gone only if it is worth it)
+      const wrong = wrongWith(choice, least - more) + more;
+      if (wrong < least) [best, least] = [choice, least === Infinity ? wrong - WORTH : wrong];
       if (least <= EACH) break;
     }
     return best;
   }
   // (several ways between the same two poses, side by side, go by the same others)
-  let last: { p: V; q: Float32Array; to: number; way: readonly number[] } | null = null;
-  const goesBy = (start: Pose, to: number): readonly number[] => {
+  let last: { p: V; q: Float32Array; to: number; way: Choice } | null = null;
+  const goesBy = (start: Pose, to: number): Choice => {
     const same =
       last?.to === to && last.p.every((x, i) => x === start.p[i]) && last.q.every((x, i) => x === start.q[i]);
     if (!last || !same) last = { p: [...start.p], q: start.q.slice(), to, way: soundest(start, to) };

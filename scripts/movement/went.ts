@@ -20,6 +20,7 @@ export interface Told {
 }
 export type Step = [number, number] | null;
 
+const NONE: Q = [0, 0, 0, 1];
 const about = (yaw: number): Q => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
 /** the bones a way is told by: all that recordings turn, but no finger */
 export const bonesOf = (body: Pick<Body, 'h'>): string[] =>
@@ -46,10 +47,13 @@ function counts(share: number): [first: number, counts: [number, number, number,
     ],
   ];
 }
+/** What the poses at its ends differ by from those that a way was gone between is gone, and comes, over so much of it: between, the body is
+ * as it was then. (Carried all the way, the arms of one that began with them down went through what the other's did far overhead.) */
+const DIFFERS = 0.45;
 const within = (i: number): number => Math.max(0, Math.min(MOMENTS - 1, i));
 
-/** The body on the way from one pose to another as people went. The two are not quite those that people were in: what each differs by is
- * brought along, less of the first and more of the last. */
+/** The body on the way from one pose to another as people went. The two may be others than those that it was gone between: what each
+ * differs by is there at its own end. */
 export function goingBy(
   body: Body,
   went: Went,
@@ -89,6 +93,7 @@ export function goingBy(
   const [offA, offB] = [less(a.wp[root] as V, places[0] as V), less(b.wp[root] as V, places[MOMENTS - 1] as V)];
   return (share) => {
     const [first, by] = counts(share);
+    const [still, already] = [1 - ease(0, DIFFERS, share), ease(1 - DIFFERS, 1, share)];
     const q = new Float32Array(from.q.length);
     // (what no recording turns goes straight there)
     for (let i = 0; i < q.length / 4; i++) q.set(slerp(own(from, i), own(to, i), ease(0, 1, share)), 4 * i);
@@ -101,9 +106,11 @@ export function goingBy(
       const size = Math.hypot(...sum);
       const middle = sum.map((x) => x / size) as Q;
       const [start, end] = differs[k] as [Q, Q];
-      q.set(qmul(middle, slerp(start, end, share)), 4 * i);
+      q.set(qmul(middle, qmul(slerp(NONE, start, still), slerp(NONE, end, already))), 4 * i);
     });
-    let hips = mix(offA, offB, share);
+    // (along the floor it goes evenly from the one to the other, as the feet do)
+    const along = mix(offA, offB, share);
+    let hips: V = [along[0], offA[1] * still + offB[1] * already, along[2]];
     by.forEach((count, n) => {
       hips = plus(hips, places[within(first + n)] as V, count);
     });

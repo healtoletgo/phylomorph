@@ -11,12 +11,12 @@ import { pointsOf } from '../points.ts';
 import { body } from '../rig.ts';
 import { shaper } from '../shape.ts';
 import { believable, checked, type Take } from '../take.ts';
-import { evenly, type Measures, measuring, NAMES } from './measures.ts';
+import { evenly, type Measured, type Measures, measuring, NAMES, SORTS, type Sort, sortOf } from './measures.ts';
 
 /** moves of fewer degrees than this are small beside those between two poses of the library picked by chance */
 const FAR = 35;
-/** milliseconds, all told: enough for a few hundred moves */
-const SPENDS = 50_000;
+/** so many moves are enough: a number of them and not a time, so that the same recordings always say the same */
+const ENOUGH = 800;
 const measure = measuring(body);
 const shape = shaper(body);
 const by = new Map<string, string[]>();
@@ -25,14 +25,14 @@ for (const file of takeFiles()) {
   if (/^(videos|signs|still|beat)$/.test(source)) continue;
   by.set(source, [...(by.get(source) ?? []), file]);
 }
-const began = performance.now();
-const found: Measures[] = [];
+const found: Measured[] = [];
 const people = new Set<string>();
 let takes = 0;
-for (let n = 0; performance.now() - began < SPENDS; n++)
+const longest = Math.max(...[...by.values()].map((files) => files.length));
+for (let n = 0; n < longest && found.length < ENOUGH; n++)
   for (const files of by.values()) {
     const file = files[(n * 37 + 11) % files.length] as string;
-    if (n >= files.length || performance.now() - began > SPENDS) continue;
+    if (n >= files.length || found.length >= ENOUGH) continue;
     const { take } = believable(checked(JSON.parse(fs.readFileSync(kept('takes', file), 'utf8')) as Take));
     if ((take.times.at(-1) as number) > 90) continue;
     takes++;
@@ -47,13 +47,22 @@ for (let n = 0; performance.now() - began < SPENDS; n++)
       found.push(measure(evenly(poses.slice(move.from, move.to + 1), take.times.slice(move.from, move.to + 1))));
     }
   }
-const at = (name: keyof Measures, share: number): number => {
-  const list = found.map((one) => one[name]).sort((a, b) => a - b);
+const at = (sort: Sort, name: keyof Measures, share: number): number => {
+  const list = found
+    .filter((one) => sortOf(one) === sort)
+    .map((one) => one[name])
+    .sort((a, b) => a - b);
   return Number((list[Math.floor((list.length - 1) * share)] as number).toFixed(3));
 };
-const said = Object.fromEntries(NAMES.map((name) => [name, [at(name, 0.5), at(name, 0.9), at(name, 0.97)]]));
+const said = Object.fromEntries(
+  SORTS.map((sort) => [
+    sort,
+    Object.fromEntries(NAMES.map((name) => [name, [0.5, 0.9, 0.97].map((share) => at(sort, name, share))])),
+  ]),
+);
+const moves = Object.fromEntries(SORTS.map((sort) => [sort, found.filter((one) => sortOf(one) === sort).length]));
 fs.writeFileSync(
   new URL('people.json', import.meta.url),
-  `${JSON.stringify({ moves: found.length, people: people.size, takes, 'half, nine tenths and 97 in 100 have less than': said }, null, 1).replace(/\n\s+(?=[-\d\]])/g, ' ')}\n`,
+  `${JSON.stringify({ moves, people: people.size, takes, 'half, nine tenths and 97 in 100 have less than': said }, null, 1).replace(/\n\s+(?=[-\d\]])/g, ' ')}\n`,
 );
 process.stdout.write(`${found.length} moves of ${people.size} people in ${takes} takes\n${JSON.stringify(said)}\n`);
