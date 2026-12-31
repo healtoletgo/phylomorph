@@ -125,6 +125,13 @@ then stood up on the way; so not between poses that are near, nor where the hips
 a generated way (40 before), and 40 by way of another pose (54 before). The faults counted are as many as they were, 99 and 93:
 the films are the reason for this, not the count.
 
+**Nobody turns round for no reason** (2026-12-31). Shawn showed On hands and knees → Puppy, which turned half round. The next pose was set
+down facing as the last one did, and which way a body faces was read from its hips, or once they were tipped far over from the line through
+them: at that threshold it flipped. So Table → Dolphin turned by 178 degrees, and 168 of the 1020 moves that Kimodo was asked for had more than 60
+of needless turn in them. Now the hips go from the one pose to the other with no turn about the vertical (`facingAs` in `route.ts`). The
+213 moves that were asked for with another turn are to be made again, and until then the pairs among them go our own way: 642 go Kimodo's.
+Still wrong: our own way from sitting to Plow dives forward, which is the shorter turn, and does not roll back.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by

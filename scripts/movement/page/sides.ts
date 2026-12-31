@@ -46,10 +46,14 @@ export function sideBySide(
   /** the names of the ways that are not shown; those of a new pair are, but for our own seeds beside what was generated */
   let hidden = new Set<string>();
   let ways: Shown[] = [];
+  /** the two poses that those go between */
+  let laid: Between | null = null;
   let pair: Between | null = null;
   let built = 0;
   let [gone, playing] = [0, true];
   let generating = false;
+  /** whether the ways of a new pair are still being chosen: those of the last one stand still until then */
+  let choosing = false;
 
   const shown = (): Shown[] => ways.filter(({ name }) => !hidden.has(name));
   const longest = (): number => Math.max(0.001, ...shown().map(({ seconds }) => seconds));
@@ -67,12 +71,28 @@ export function sideBySide(
   /** the ways of the pair that there is now */
   async function build(): Promise<void> {
     const mine = ++built;
-    const was = pair;
+    choosing = true;
+    lay();
+    try {
+      await buildAs(mine);
+    } catch (error) {
+      // (those of the last pair are not the ways of this one)
+      if (mine === built) ways = [];
+      throw error;
+    } finally {
+      // (a later one lays its own)
+      if (mine === built) {
+        choosing = false;
+        lay();
+      }
+    }
+  }
+  async function buildAs(mine: number): Promise<void> {
     pair = between();
-    // (other takes of the same two poses leave it where it is)
-    if (!was || !pair || !same(was, pair)) gone = 0;
-    ways = [];
-    if (!pair) return;
+    if (!pair) {
+      ways = [];
+      return;
+    }
     const wayOf = await waysOf();
     if (!wayOf || mine !== built) return;
     const usual = wayOf();
@@ -92,9 +112,11 @@ export function sideBySide(
       ),
     );
     if (mine !== built) return;
+    // (other takes of the same two poses leave it where it is)
+    if (!laid || !same(laid, wanted)) gone = 0;
+    laid = wanted;
     ways = [...made, ...read.filter((one) => one !== null)];
     hidden = new Set(theirs.length ? SEEDS.map((seed) => `Usual, seed ${seed}`) : []);
-    lay();
   }
   /** a part of the stage for each that is shown, as large as they can be, and a button for each that there is */
   function lay(): void {
@@ -105,7 +127,9 @@ export function sideBySide(
     parts.replaceChildren(
       ...some.map(({ name, seconds, more: also }) => {
         const part = document.createElement('div');
-        part.textContent = [name, `${seconds.toFixed(1)} s`, ...(also ? [also] : [])].join(' · ');
+        part.textContent = choosing
+          ? 'Choosing the way…'
+          : [name, `${seconds.toFixed(1)} s`, ...(also ? [also] : [])].join(' · ');
         return part;
       }),
     );
@@ -182,12 +206,18 @@ export function sideBySide(
     },
     /** each body so many seconds later, and the part it is drawn in; one that is there waits for the others */
     after(seconds: number): Side[] {
-      if (playing) gone = gone > longest() + HOLDS ? 0 : gone + seconds;
+      if (playing && !choosing) gone = gone > longest() + HOLDS ? 0 : gone + seconds;
       return shown().flatMap((one, i) => {
         const within = parts.children[i];
         return within ? [{ within: within as HTMLElement, sk: fk(body, one.at(Math.min(gone, one.seconds))) }] : [];
       });
     },
-    doing: () => ({ sideBySide: shown().map(({ name }) => name), between: pair, seconds: gone, playing }),
+    doing: () => ({
+      sideBySide: shown().map(({ name }) => name),
+      between: pair,
+      seconds: gone,
+      playing,
+      ...(choosing && { choosing }),
+    }),
   };
 }

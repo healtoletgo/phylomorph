@@ -14,7 +14,6 @@ import {
   turned,
   turnTo,
   undo,
-  unit,
   type V,
 } from '../../src/arising/turns.ts';
 import { arming, armTime } from './arms.ts';
@@ -139,15 +138,18 @@ const feetOf = (sk: Skeleton, body: Body, side: Side): { ankle: V; toe: V; q: Q 
   toe: sk.wp[body.h.bones.indexOf(`toe2-1.${side}`)] as V,
   q: sk.wq[body.h.bones.indexOf(`foot.${side}`)] as Q,
 });
-/** how level a trunk is that lies, as a share of its length that goes up */
-const LIES = 0.5;
-/** The turn that has `to` face as `from` does. Of two that lie, their heads point the same way: one who rolls over faces the other way. */
+/** the hips are turned over nearly altogether where the turn that is left has less than this for its part about the vertical and its real part */
+const UPSIDE_DOWN = 0.3;
+/** The turn that has `to` face as `from` does: after it the hips go from the one to the other with no turn about the vertical. One who rolls
+ * over, or back until the feet are behind the head, or up into a handstand, does not turn round. Turned over altogether that says nothing,
+ * and the line through the hips keeps its heading. */
 function facingAs(body: Body, a: Skeleton, b: Skeleton): number {
-  const [low, high] = ['root', 'neck01'].map((name) => body.h.bones.indexOf(name)) as [number, number];
-  const [was, is] = [a, b].map((sk) => unit(less(sk.wp[high] as V, sk.wp[low] as V))) as [V, V];
-  if (Math.abs(was[1]) < LIES && Math.abs(is[1]) < LIES)
-    return round(Math.atan2(is[0], is[2]), Math.atan2(was[0], was[2]));
-  return round(facing(body, b), facing(body, a));
+  const root = body.h.bones.indexOf('root');
+  const [was, is] = [a.wq[root], b.wq[root]] as [Q, Q];
+  const [, y, , w] = qmul(is, undo(was));
+  if (Math.hypot(y, w) > UPSIDE_DOWN) return round(2 * Math.atan2(y, w), 0);
+  const [from, to] = [was, is].map((q) => turned(q, [1, 0, 0])) as [V, V];
+  return round(Math.atan2(to[0], to[2]), Math.atan2(from[0], from[2]));
 }
 /** Set `to` down beside `from`: facing the same way, as nobody turns for no reason, and with one of its feet, or the middle of both, where
  * that of `from` is, whichever takes the fewest steps. */
