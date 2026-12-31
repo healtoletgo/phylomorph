@@ -6,22 +6,22 @@ const PICTURES: [file: string, alt: string, caption: string][] = [
   [
     'plain',
     'Broad green sheets, plain cone-shaped pines, grey boulders, a seated person and white mountains, with faint shadows.',
-    '<b>15:45. Much less in it.</b> Every tree is one crown and one trunk. No grass, flowers, reeds, ferns or shrubs. All shadows are faint.',
+    '<b>15:39. Much less in it.</b> Every tree is one crown and one trunk. No grass, flowers, reeds, ferns or shrubs. All shadows are faint.',
   ],
   [
     'plain-river',
     'A blue river between smooth banks, a few boulders, and trees with plain round crowns.',
-    '<b>15:45. The river.</b> The reeds are gone, and the water is one sheet with no strips of bank across it.',
+    '<b>15:39. The river.</b> The reeds are gone, and the water is one sheet with no strips of bank across it.',
   ],
   [
     'plain-side',
     'Cone-shaped cedars and round birches with white trunks on green hills, under a wide blue sky.',
-    '<b>15:45. Turned to the birches and cedars.</b>',
+    '<b>15:39. Turned to the birches and cedars.</b>',
   ],
   [
     'plain-night',
     'The same plain shapes in dark blue at night, with glowing lines on the rocks and an aurora above.',
-    '<b>15:45. At night.</b>',
+    '<b>15:39. At night.</b>',
   ],
   [
     'closed',
