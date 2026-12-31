@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { elbowsOf } from '../scripts/movement/elbow.ts';
 import { BLENDSHAPES, facer } from '../scripts/movement/face.ts';
-import { checkedPoses, poseOf, traveller } from '../scripts/movement/library.ts';
+import { checkedPoses, traveller } from '../scripts/movement/library.ts';
 import { wholeLinks, wholeRules } from '../scripts/movement/library-files.ts';
 import { fingerPointsOf, pointsOf } from '../scripts/movement/points.ts';
 import { jointsOf } from '../scripts/movement/ranges.ts';
@@ -12,6 +12,7 @@ import { relaxing } from '../scripts/movement/relax.ts';
 import { retargeter } from '../scripts/movement/retarget.ts';
 import { body } from '../scripts/movement/rig.ts';
 import { between, shaper } from '../scripts/movement/shape.ts';
+import { stoodOf } from '../scripts/movement/stood.ts';
 import { checked } from '../scripts/movement/take.ts';
 import { harmonicsAt, harmonicsIn } from '../scripts/movement/variation.ts';
 import { fk } from '../src/arising/body.ts';
@@ -24,6 +25,13 @@ const files = fs
   .filter((name) => name.startsWith('poses'))
   .sort();
 const poses = files.flatMap((name) => read(name).poses);
+// (each stands on the floor once for all the tests, as that takes the longest)
+const stood = stoodOf(body, poses);
+const stands = (entry, mirrored = false) => {
+  const { p, q } = stood[2 * entry + Number(mirrored)];
+  return { p: [...p], q: q.slice() };
+};
+const travel = traveller(body, wholeRules(), poses, wholeLinks(), stood);
 const shape = shaper(body);
 const blendshapes = read('blendshapes.json');
 
@@ -33,8 +41,8 @@ test('every pose of the library stands on the floor, and says where it comes fro
     new Set(files.flatMap((name) => read(name).poses.map((pose) => `${name} ${pose.name}`))).size,
     poses.length,
   );
-  for (const pose of poses) {
-    const low = Math.min(...fk(body, poseOf(body, pose)).wp.map((at) => at[1]));
+  for (const [i, pose] of poses.entries()) {
+    const low = Math.min(...fk(body, stands(i)).wp.map((at) => at[1]));
     assert.ok(low > 0.005 && low < 0.1, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
   }
 });
@@ -49,15 +57,14 @@ test('poses that do not say what they were made from are refused', () => {
   assert.throws(() => checkedPoses(of({ ...one, holds: one.holds + 1 }), 'one'), /holds/);
 });
 test('the other side of a pose has each hand and foot as high as the other one was', () => {
-  for (const pose of poses) {
-    const [a, b] = [poseOf(body, pose), poseOf(body, pose, true)].map((made) => pointsOf(body, fk(body, made)));
+  for (const [i, pose] of poses.entries()) {
+    const [a, b] = [stands(i), stands(i, true)].map((made) => pointsOf(body, fk(body, made)));
     for (const name of ['wrist', 'ankle', 'knee', 'elbow'])
       assert.ok(Math.abs(a[`${name}.L`][1] - b[`${name}.R`][1]) < 0.03, `${pose.name}: ${name}`);
   }
 });
 test('the body gets to a pose from another, over the floor and without a jump', () => {
-  const travel = traveller(body, wholeRules(), poses, wholeLinks());
-  let now = poseOf(body, poses[0]);
+  let now = stands(0);
   for (let k = 1; k <= 4; k++) {
     const entry = (k * 211) % poses.length;
     const trip = travel.to(now, entry, k % 2 === 0);
@@ -80,13 +87,12 @@ test('the body gets to a pose from another, over the floor and without a jump', 
     }
     const there = shape(fk(body, now));
     // (a foot with hardly anywhere to go stays where it is, which turns the legs a few degrees: over 3 in 1 of 300 moves)
-    const off = between(there, shape(fk(body, poseOf(body, poses[entry], k % 2 === 0))));
+    const off = between(there, shape(fk(body, stands(entry, k % 2 === 0))));
     assert.ok(off < 5, `${poses[entry].name}: ${off.toFixed(1)} degrees off`);
   }
 });
 test('a seed draws a way of its own, the same each time, between the same poses', () => {
-  const travel = traveller(body, wholeRules(), poses, wholeLinks());
-  const from = poseOf(body, poses[0]);
+  const from = stands(0);
   const far = (a, b) => between(shape(fk(body, a)), shape(fk(body, b)));
   const [usual, one, again, other] = [undefined, 1, 1, 2].map((seed) => travel.to(from, 211, false, seed));
   assert.deepEqual(one.by, usual.by);
@@ -110,7 +116,7 @@ test('a drift at the end of a move is not learned as waves, and a wave is learne
 });
 test('the points of our own body put it back in the pose they are of', () => {
   const retarget = retargeter(body);
-  const sk = fk(body, poseOf(body, poses[0]));
+  const sk = fk(body, stands(0));
   const made = fk(body, retarget(pointsOf(body, sk)).pose);
   assert.ok(between(shape(made), shape(sk)) < 6);
 });
@@ -126,12 +132,12 @@ test('a take that is not whole is refused, and says what is wrong', () => {
   assert.throws(() => checked({ ...take, frames: [[[0, 1, 0]]] }), /frame/);
 });
 test('an arm that the camera does not see comes to hang, and one seen again is where it is seen', () => {
-  const standing = pointsOf(body, fk(body, poseOf(body, poses[0])));
+  const standing = pointsOf(body, fk(body, stands(0)));
   const raised = { ...standing, 'elbow.L': add(standing['shoulder.L'], [0.1, 0.27, 0]) };
   raised['wrist.L'] = add(raised['elbow.L'], [0, 0.25, 0]);
   const hidden = { ...raised };
   for (const name of ['elbow.L', 'wrist.L', 'knuckle.index.L', 'knuckle.little.L']) delete hidden[name];
-  const relax = relaxing(body, poseOf(body, poses[0]), elbowsOf(body, poses));
+  const relax = relaxing(body, stands(0), elbowsOf(body, poses));
   const down = ({ points }) => points['wrist.L'][1] < points['shoulder.L'][1] - 0.4;
   assert.deepEqual(relax(raised, 0).points['wrist.L'], raised['wrist.L']);
   assert.deepEqual(relax(hidden, 0.1).points['wrist.L'], raised['wrist.L']);
@@ -151,7 +157,7 @@ test('an arm that the camera does not see comes to hang, and one seen again is w
   for (const at of Object.values(relax({}, 5).points)) assert.ok(at.every(Number.isFinite));
 });
 test('fingers go where their points are', () => {
-  const pose = poseOf(body, poses[0]);
+  const pose = stands(0);
   const at = body.h.bones.indexOf('finger2-2.L');
   // (about its own hinge: one bent sideways is put back to what a finger can do)
   const { bends } = jointsOf(body).get('finger2-2.L');
@@ -165,7 +171,7 @@ test('fingers go where their points are', () => {
 });
 test('every blendshape turns bones that the body has, and a face at ease changes nothing', () => {
   const faced = facer(body, blendshapes);
-  const pose = poseOf(body, poses[0]);
+  const pose = stands(0);
   assert.deepEqual(faced(pose, {}).q, pose.q);
   assert.notDeepEqual(faced(pose, { jawOpen: 1 }).q, pose.q);
   for (const name of Object.keys(blendshapes.turns)) assert.ok(BLENDSHAPES.includes(name), name);

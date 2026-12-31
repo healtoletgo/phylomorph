@@ -1,12 +1,10 @@
 # Now
 
-*The one live note between agents: `AGENTS.md`, “Taking over and handing over”. Rewritten.*
-
-**Written by** Claude, 2026-12-29, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges (all merged now). NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. While its Kimodo runs (31 December: 213 moves again), no Chrome and no push: ask it. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**Shawn: carry out [the plan](design/free.md), in charge, publish often, drive it to zero.** All of it, with numbers and test tools: [the handoff of the 29th](history/2026-12-29-performance/README.md).
+**Shawn: carry out [the plan](design/free.md), in charge, publish often, drive it to zero.** Numbers and tools: [the handoff](history/2026-12-29-performance/README.md).
 
 Live on the 29th, not measured on a phone yet: moving water in kept pictures, smaller programs built side by side, a coarse picture of every direction first. **Two things wait for him:** a Galaxy report (**just the benchmark**, `?eye&benchmark`), which says whether the parts stay and whether to try branch `window`; and his look at the water on the iPhone with `?eye&apart`, after which `SLOW` goes. **Next, without him:** smaller programs still, and the longest first.
 
@@ -51,6 +49,7 @@ None.
 
 ## Traps
 
+- `npm run quick` takes 8 to 9 of its 10 s, nearly all tests: each file that reads the scene pays a second for its first reading. Next to mend.
 - A failed `npm run build` leaves the site without `host.js`: run `npm run arising`, then build, before a picture.
 - **Don't wake Codex** (Shawn, 2026-12-25). `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
 - No check opens an older demo (Shawn, 28 December); `land.html` can hang the graphics chip.
