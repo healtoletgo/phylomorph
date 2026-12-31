@@ -4,6 +4,11 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'pines',
+    'The opening again, the pines now with points and separate boughs along their edges.',
+    '<b>11:49. Sharper pines.</b> They are cut closer to their own boughs. The small holes in them are still to go.',
+  ],
+  [
     'day',
     'The meadow, pines, boulders, a seated person and snowy mountains, all as sheets of cut paper under a real sky.',
     '<b>11:41. The opening, by day.</b> Snow lies on the mountains in patches with rock showing between, each a paper with its own small shadow. Flowers are in the meadow. The stone keeps its glowing lines.',
@@ -62,10 +67,10 @@ ${pictures.join('\n')}
 <li>Shadows that fall away from the sun or the moon, blades of grass along the near edges, and flowers.</li>
 <li>The scene’s own sky, unchanged: clouds, moon, stars and aurora.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 3.0 ms, and the scene as it is takes 6.4 ms. That is half, and it should be far less. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 2.7 ms, and the scene as it is takes 6.3 ms. Some 1.2 ms of each is there even when nothing is drawn, so the drawing itself is 1.5 ms against about 5: a little over three times less. About half of what is left is the real sky. It has not been measured on a phone.</p>
 <h3>Next</h3>
-<ul><li>Find where the 3 ms go, and bring them down.</li>
-<li>Sharper outlines for the pines, which are too round, and simpler reeds, which still look like leaves.</li>
+<ul><li>Bring the cost down further, and measure it on a phone.</li>
+<li>Trees without holes, and simpler reeds, which still look like leaves.</li>
 <li>Pebbles, mist, and movement on the water are not in paper yet.</li></ul></article>`,
     style:
       fs.readFileSync(new URL('style.css', import.meta.url), 'utf8') +

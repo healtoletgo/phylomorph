@@ -740,6 +740,8 @@ export async function createRocks(
     solid,
     /** those that paint them (painted.ts) */
     programs: () => programs,
+    /** what the rocks that stand now are drawn from: another whenever some are added */
+    forms: () => lots[lots.length - 1].forms,
     /** The rocks that can be seen from the Eye, each with what draws its shape alone (paper.js). */
     shapes: () =>
       lots.flatMap(({ forms, indexBuffer, standing }) =>

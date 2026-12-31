@@ -204,8 +204,12 @@ fn turnOf(way: vec3f) -> f32 { return atan2(way.x, way.z) + select(0.0, TURN, wa
   let level = max(length(way.xz), 1e-4);
   let slope = way.y / level;
   let turn = turnOf(way);
-  let f = found(turn, slope, bearingOf(turn), pixelSize() / (level * level));
-  return Laid(vec4f(0.0), select(1.0, 0.0, f.share >= 1.0 || f.next >= 0));
+  let b = bearingOf(turn);
+  // (by the sheets' own edges alone: the sky is drawn behind the blades of grass too)
+  for (var k = SHEETS - 1; k >= 0; k--) {
+    if edgeAt(b, k).x - slope > 2.0 * pixelSize() / (level * level) { return Laid(vec4f(0.0), 0.0); }
+  }
+  return Laid(vec4f(0.0), 1.0);
 }
 @fragment fn land_fs(@builtin(position) p: vec4f) -> Laid {
   let way = rayOf(p.xy);
@@ -284,8 +288,8 @@ fn cardSeen(c: Corner, depthOnly: bool) -> vec4f {
   let layer = i32(card.layer);
   let plant = card.kind < 0.5;
   // (a tree is cut with big scissors; a rock and a person as they are)
-  let level = select(1.0, log2(f32(textureDimensions(cuts).x) / 100.0) + select(0.7, 1.8, card.tall < 2.6), plant);
-  let line = select(0.5, 0.42, plant);
+  let level = select(1.0, log2(f32(textureDimensions(cuts).x) / 100.0) + select(0.2, 1.8, card.tall < 2.6), plant);
+  let line = select(0.5, 0.45, plant);
   let here = formed(c.uv, layer, level);
   let soft = max(fwidth(here), 0.004);
   let broad = log2(f32(textureDimensions(cuts).x) / 128.0) + 3.3;
@@ -296,7 +300,7 @@ fn cardSeen(c: Corner, depthOnly: bool) -> vec4f {
   let size = vec2f(2.0 * card.half, card.tall);
   // the shadow: the same shape further off, softer, let fall on whatever is behind
   let fall = c.falls * vec2f(1.0, -1.0) * (0.045 * max(card.tall, card.half)) / size;
-  let shade = 0.42 * smoothstep(0.02, line + 0.25, formed(c.uv - fall, layer, level + 1.0));
+  let shade = select(0.42, 0.2, plant && card.tall < 2.6) * smoothstep(0.02, line + 0.25, formed(c.uv - fall, layer, level + 1.0));
   if share <= 0.0 {
     if shade < 0.004 { return vec4f(0.0); }
     return vec4f(0.0, 0.0, 0.0, shade);

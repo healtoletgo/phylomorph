@@ -183,14 +183,12 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
   const smoothly = device.createSampler({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' });
   /** what the outlines hang on: the land, what stands on it and how far that has grown */
   const cutFrom = () => {
-    const table = layer('plants').table();
-    if (!tables.has(table)) tables.set(table, tables.size);
-    return [
-      lands,
-      tables.get(table),
-      Math.round(20 * context.pictureValues()[37]),
-      layer('rocks').shapes().length,
-    ].join();
+    const known = (/** @type {any} */ one) => {
+      if (!tables.has(one)) tables.set(one, tables.size);
+      return tables.get(one);
+    };
+    const grown = Math.round(20 * context.pictureValues()[37]);
+    return [lands, grown, known(layer('plants').table()), known(layer('rocks').forms())].join();
   };
   const table = (
     /** @type {string} */ label,
