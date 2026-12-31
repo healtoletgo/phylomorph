@@ -277,6 +277,10 @@ const LENT = 1;
 /** That holds between poses this far apart, degrees with the hips' height counted (`UPWARD`), and where the hips go up and down no more
  * than so much further than they usually would, metres: from Crane to Crow one stood up on the way. */
 const [APART, NEEDLESS] = [70, 0.1];
+/** And a way by other poses may be so much further than the straight one, as a share of that, and has this much held against it for each
+ * time over that it is further yet: from squatting to folding forward over the legs one lay down on the back first (1.3), as an arm would
+ * touch the body on the way that is straight. (Down from a handstand by one foot and then the other is 0.3.) */
+const DETOUR = { free: 0.5, costs: 2 };
 /** the hips' height is seen so many times on a way for that */
 const HIPS_SEEN = 24;
 /** a body this near to a pose is in it, degrees */
@@ -688,6 +692,13 @@ export function traveller(
     const travelled = highs.slice(1).reduce((sum, high, i) => sum + Math.abs(high - (highs[i] as number)), 0);
     return travelled - Math.abs((highs.at(-1) as number) - (highs[0] as number));
   }
+  /** what is held against a way for how far round the poses are that it goes by (`DETOUR`) */
+  function detour(here: Looks, { by: way }: Choice): number {
+    const stops = [here, ...way.map((i) => seen[i] as Looks)];
+    const far = stops.slice(1).reduce((sum, one, i) => sum + gone.apart(stops[i] as Looks, one), 0);
+    const further = far / Math.max(1, gone.apart(here, stops.at(-1) as Looks)) - 1;
+    return DETOUR.costs * Math.max(0, further - DETOUR.free);
+  }
   /** How to go: the cheapest way, or where that has something wrong another that has much less. */
   function soundest(start: Pose, to: number): Choice {
     // (nobody goes to a pose that they are in)
@@ -713,12 +724,14 @@ export function traveller(
       { by: settingOff([...some.filter((i) => i >> 1 !== to >> 1), to]) },
       EACH * (some.length - 1),
     ]);
+    const round = detour(here, usual);
     let [best, least]: [Choice, number] = [straight, liked ? amiss - liked : Infinity];
     // (each with how much more than what is wrong with it is held against it: another than the usual is gone only if it is worth it)
     for (const [choice, more] of [
       ...lent.map((one): [Choice, number] => [one, bobs(start, one) < most ? -LENT : WORTH]),
-      [usual, 0] as [Choice, number],
-      ...others.map(([one, each]): [Choice, number] => [one, each + WORTH]),
+      [usual, round] as [Choice, number],
+      ...(round ? [[straight, WORTH] as [Choice, number]] : []),
+      ...others.map(([one, each]): [Choice, number] => [one, each + WORTH + detour(here, one)]),
     ]) {
       const wrong = wrongWith(choice, least - more) + more;
       if (wrong < least) [best, least] = [choice, wrong];
