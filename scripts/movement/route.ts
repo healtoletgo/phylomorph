@@ -146,6 +146,11 @@ const UPSIDE_DOWN = 0.3;
 function facingAs(body: Body, a: Skeleton, b: Skeleton): number {
   const root = body.h.bones.indexOf('root');
   const [was, is] = [a.wq[root], b.wq[root]] as [Q, Q];
+  // (onto the shoulders and off them it rolls straight back or forward)
+  const rolls = rollsOf(body);
+  const [aheadA, aheadB] = [rolls.ahead(a), rolls.ahead(b)];
+  if (aheadA && aheadB && (rolls.isOn(a) || rolls.isOn(b)))
+    return round(Math.atan2(aheadB[0], aheadB[2]), Math.atan2(aheadA[0], aheadA[2]));
   const [, y, , w] = qmul(is, undo(was));
   if (Math.hypot(y, w) > UPSIDE_DOWN) return round(2 * Math.atan2(y, w), 0);
   const [from, to] = [was, is].map((q) => turned(q, [1, 0, 0])) as [V, V];
@@ -343,7 +348,7 @@ export function router(body: Body, learned: Rules) {
     const turn = back === null ? round(facing(body, a), facing(body, b)) : 0;
     const gone = Math.max(...steps.map((step) => step.far));
     // (a turn, a stride and going down are ways to go as well as a change of shape)
-    const down = Math.abs((b.wp[root] as V)[1] - (a.wp[root] as V)[1]);
+    const down = rolls.travels(a, b);
     const over = Math.max((Math.abs(turn) * 180) / Math.PI, Math.abs(back ?? 0));
     const whole = Math.hypot(far, over / 3, 40 * gone, DOWN * down);
     const usual = rules.time.one * (Math.max(whole, 3) / 30) ** rules.time.grows;
