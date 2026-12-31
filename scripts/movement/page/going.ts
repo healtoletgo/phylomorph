@@ -101,10 +101,20 @@ export function going(
       chosen();
       return !choosing;
     }
-    if (!choosing) was = { at, before, start, trip };
+    if (choosing) {
+      // (it never set off, so it is still where it was; and if that is what is asked for, it goes on there as it did)
+      ({ at, before, start, trip } = was);
+      [choosing, asks] = [false, asks + 1];
+      if (entry === at.entry && mirrored === at.mirrored) {
+        showVariants(poses[entry] as Entry);
+        chosen();
+        return true;
+      }
+    }
+    was = { at, before, start, trip };
     // (back at the beginning of its way, it is in the pose that it came from)
-    const unmoved = (choosing || trip?.gone === 0) && before && !start?.midway;
-    start = { pose: now, midway: !unmoved && (choosing || (!!trip && trip.gone < trip.to.seconds)) };
+    const unmoved = trip?.gone === 0 && before && !start?.midway;
+    start = { pose: now, midway: !unmoved && !!trip && trip.gone < trip.to.seconds };
     const again = before?.entry === entry && before.mirrored === mirrored;
     before = unmoved && !again ? before : at;
     const [to, mine] = [{ entry, mirrored }, ++asks];
@@ -116,9 +126,10 @@ export function going(
     chosen();
     try {
       const way = await choice;
-      if (!way) return false;
+      if (!way || mine !== asks) return false;
       trip = { to: travel.by(from, way), gone: 0 };
     } catch (error) {
+      if (mine !== asks) return false;
       say(`The way to ${named(posed(at))} could not be chosen: ${words(error)}`);
       ({ at, before, start, trip } = was);
       showVariants(poses[at.entry] as Entry);
@@ -155,6 +166,7 @@ export function going(
       const [last, begins] = [placeOf(to), from && placeOf(from)];
       if (!last) return Promise.resolve(false);
       [at, before, start, trip] = [begins ?? last, null, null, null];
+      choosing = false;
       now = whole(at);
       showVariants(poses[at.entry] as Entry);
       return go(last.entry, last.mirrored);
