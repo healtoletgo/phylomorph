@@ -56,11 +56,24 @@ interface Asked {
 const fileOf = (what: 'asked' | 'made', id: string): string => kept('kimodo', 'ways', what, `${id}.json`);
 const readOf = <T>(what: 'asked' | 'made', id: string): T => JSON.parse(fs.readFileSync(fileOf(what, id), 'utf8')) as T;
 
-/** every pose that has a way it is taught, from the pose before it and back */
-export function pairsTaught(entries: readonly Entry[]): Pair[] {
+/** Poses that stand for all the others, on the feet and near the floor: half of the library is within 50 degrees of one of them. (Picked as
+ * those that the rest are nearest to; of some alike the one that is better known.) */
+const ON_FEET = [
+  ...['Standing at ease', 'Guard, hand beside the head', 'Tai chi, knee raised, hands at the chest', 'Forward fold'],
+  ...['Arms overhead, leaning back', 'Triangle, arm up', 'Standing half lotus, arms wide', 'Bird of paradise'],
+  ...['Tai chi, weight back, arms rounded', 'Dolphin', 'Wide-legged forward bend IV'],
+];
+const LOW = [
+  ...['Staff', 'Lying on the back', 'Lying face down, hands by the shoulders', 'Table', 'Easy seat', 'Happy baby'],
+  ...['Reverse warrior', 'Upward dog', 'Revolved easy seat', 'Crouching, face in the hands', 'Head to knee I'],
+  ...['Camel', 'Uneven bridge'],
+];
+/** What the model is to make, what matters most first: every pose from the one that it is taught from and back, down to the floor and up
+ * from it, and between those that stand for the others. */
+export function pairsOf(entries: readonly Entry[]): Pair[][] {
   const at = (name: string): number => {
     const i = entries.findIndex((entry) => entry.name === name);
-    if (i < 0) throw new Error(`The library has no pose "${name}", which ways-in.ts names.`);
+    if (i < 0) throw new Error(`The library has no pose "${name}", which generate.ts or ways-in.ts names.`);
     return i;
   };
   const pair = (from: number, to: number): Pair => {
@@ -69,8 +82,24 @@ export function pairsTaught(entries: readonly Entry[]): Pair[] {
     const said = JSON.stringify([MODEL, SEEDS, ...poses]);
     return { id: createHash('sha256').update(said).digest('hex').slice(0, 16), from, to };
   };
-  const all = [...WAY_IN].map(([pose, before]) => [at(before), at(pose)] as const);
-  return [...all.map(([a, b]) => pair(a, b)), ...all.map(([a, b]) => pair(b, a))];
+  const both = (some: (readonly [string, string])[]): (readonly [string, string])[] => [
+    ...some,
+    ...some.map(([a, b]) => [b, a] as const),
+  ];
+  const taught = both([...WAY_IN].map(([pose, before]) => [before, pose] as const));
+  const between = (some: readonly string[]): (readonly [string, string])[] =>
+    both(some.flatMap((a, i) => some.slice(i + 1).map((b) => [a, b] as const)));
+  const upAndDown = both(ON_FEET.flatMap((a) => LOW.map((b) => [a, b] as const)));
+  const known = new Set<string>();
+  return [taught, upAndDown, between(LOW), between(ON_FEET)].map((some) =>
+    some
+      .map(([a, b]) => pair(at(a), at(b)))
+      .filter(({ id }) => {
+        const is = known.has(id);
+        known.add(id);
+        return !is;
+      }),
+  );
 }
 
 type Work = 'ask' | 'tell' | 'check';
@@ -79,15 +108,17 @@ const working = <T>(work: Work, items: readonly unknown[], data: object = {}): P
 
 export async function generateAll(words: string[]): Promise<void> {
   if (words.length) throw new Error(`generate takes no words, and was given "${words.join(' ')}".`);
-  const pairs = pairsTaught(everyPose());
+  const parts = pairsOf(everyPose());
+  const pairs = parts.flat();
   for (const what of ['asked', 'made']) fs.mkdirSync(kept('kimodo', 'ways', what), { recursive: true });
   await working<null>(
     'ask',
     pairs.filter(({ id }) => !fs.existsSync(fileOf('asked', id))),
   );
-  const missing = pairs.filter(({ id }) => !fs.existsSync(fileOf('made', id)));
-  process.stdout.write(`${pairs.length} moves, ${missing.length} of them still to make\n`);
-  if (missing.length) {
+  for (const part of parts) {
+    const missing = part.filter(({ id }) => !fs.existsSync(fileOf('made', id)));
+    process.stdout.write(`${part.length} moves, ${missing.length} of them still to make\n`);
+    if (!missing.length) continue;
     // (those as long as each other together, as they are made side by side)
     const jobs = missing.map(({ id }) => readOf<Asked>('asked', id)).sort((a, b) => a.frames - b.frames);
     await runMany(
