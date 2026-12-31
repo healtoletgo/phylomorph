@@ -23,12 +23,15 @@ rises, or when plants grow or are added, and a person moves all the time: then w
 is named in the messages, never left out silently.
 
 - **The land** is cut into sheets by distance. A sheet's edge is the highest that the land between two distances rises, at every
-  bearing. It is one colour, made paler by the air the further it is, with other papers laid in: white where the snow lies, blue where
-  there is water.
+  bearing. Near sheets are dark and far ones pale, with other papers laid in: white where the snow lies, blue where there is water, a
+  bed in its flowers' colour, and a darker paper on the sides turned from the light.
 - **Trees, rocks and people** are sheets with the outline that the scene's own have, smoothed as scissors would cut them. They stand
   between the land's sheets by their distance.
-- **The wind** bends a tree's sheet from its foot, and the grass cut into the edge of the near sheets.
-- **Shadow** falls from each sheet on whatever lies behind it, away from the light, and further the more air there is between them.
+- **Every shape is closed and flat** (Shawn, 31 December): no blades of grass, no leaves, one colour to a canopy. Rocks and mountains
+  have two, for a coarse shadow across them.
+- **The wind** bends a tree's sheet from its foot.
+- **Shadow** falls from each sheet on what lies close behind it, tight, and away from the light. It never falls on the sky.
+- **A sheet has one depth.** A form stands before it or behind it, and is never sliced by it.
 - **The sky, the clouds, the moon and the stars** are the scene's own, unchanged.
 
 The hour, the season, the snow line and the weather change the papers' colours as they change the scene's.

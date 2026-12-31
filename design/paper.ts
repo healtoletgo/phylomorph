@@ -4,6 +4,21 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'closed',
+    'The meadow in broad green sheets, plain dark pines, boulders in two greys, and faceted snowy mountains.',
+    '<b>12:00. Cut again after a review.</b> Every shape is closed and flat. Rocks and mountains have a lighter paper and a darker one for the side turned from the light. Each canopy is one colour. No blades of grass, no leaves.',
+  ],
+  [
+    'closed-night',
+    'The same view at night, in dark blues, with glowing lines on the rocks and an aurora above.',
+    '<b>11:59. The same at night.</b> The canopies here still end in a straight line, which the picture above has mended.',
+  ],
+  [
+    'closed-river',
+    'A blue river between smooth green banks, with round clumps of reeds and flat-topped trees.',
+    '<b>12:00. The river.</b> The banks are smooth, and the reeds are plain clumps.',
+  ],
+  [
     'pines',
     'The opening again, the pines now with points and separate boughs along their edges.',
     '<b>11:49. Sharper pines.</b> They are cut closer to their own boughs. The small holes in them are still to go.',
@@ -64,13 +79,16 @@ ${pictures.join('\n')}
 <h3>Works now</h3>
 <ul><li>The land in 18 sheets, one behind another, with rock, snow, woods and water as papers laid in them.</li>
 <li>Trees, rocks and the person, each cut from its own outline in the scene. The person still moves and breathes.</li>
-<li>Shadows that fall away from the sun or the moon, blades of grass along the near edges, and flowers.</li>
+<li>Tight shadows that fall away from the sun or the moon, on forms and near land and never on the sky.</li>
+<li>Near sheets are dark and far ones pale. The meadow’s beds have their flowers’ own colours.</li>
 <li>The scene’s own sky, unchanged: clouds, moon, stars and aurora.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 2.7 ms, and the scene as it is takes 6.3 ms. Some 1.2 ms of each is there even when nothing is drawn, so the drawing itself is 1.5 ms against about 5: a little over three times less. About half of what is left is the real sky. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 2.9 ms, and the scene as it is takes 6.4 ms. Some 1.3 ms of each is there even when nothing is drawn, so the drawing itself is 1.6 ms against about 5: a little over three times less. About half of what is left is the real sky. It has not been measured on a phone.</p>
+<h3>What the review found</h3>
+<p>Shawn said some edges and shadows were not right, and that it needs no grass or leaves, simpler canopies, and coarse shadows in a second colour. A critic then went through the pictures and was harder on them: shadows like fog, some of them on the sky; rocks sliced by straight lines; mountains smeared into drips; holes in the trees; light rims like vinyl; and half the picture one pale green. The three newest pictures are the answer.</p>
 <h3>Next</h3>
 <ul><li>Bring the cost down further, and measure it on a phone.</li>
-<li>Trees without holes, and simpler reeds, which still look like leaves.</li>
+<li>The shadows between trees that stand close are still too wide, and one small spruce has a green trunk.</li>
 <li>Pebbles, mist, and movement on the water are not in paper yet.</li></ul></article>`,
     style:
       fs.readFileSync(new URL('style.css', import.meta.url), 'utf8') +

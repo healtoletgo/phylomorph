@@ -4,7 +4,7 @@
 
 ## First: the scene in cut paper (Shawn, 31 December)
 
-Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`design/paper.ts`): add pictures. **Next:** its cost (2.7 ms on the Mac against 6.3), trees without holes, simpler reeds, then pebbles, mist, moving water.
+Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`design/paper.ts`): add pictures. **Next:** its cost (2.9 ms on the Mac against 6.4), tighter shadows between trees, then pebbles, mist, moving water.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
