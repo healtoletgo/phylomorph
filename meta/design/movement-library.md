@@ -132,6 +132,12 @@ of needless turn in them. Now the hips go from the one pose to the other with no
 213 moves that were asked for with another turn are to be made again, and until then the pairs among them go our own way: 642 go Kimodo's.
 Still wrong: our own way from sitting to Plow dives forward, which is the shorter turn, and does not roll back.
 
+**No far way round** (2026-12-31). From Garland to Seated forward bend I the body lay down on its back first, as on the straight way an arm
+touches the trunk, and a stop cost the same wherever it was. A way by other poses that is over half as far again as the straight one now has
+that held against it (`DETOUR` in `library.ts`). Charged from the first centimetre it took away good stops too: down from a handstand by one
+foot and then the other. Still wrong: lying on the back the skin is 5 cm above the floor, and folded forward it is 4 cm under it, as the
+joints are kept off the floor and not the skin, so the seat rises and sinks on the way.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by
