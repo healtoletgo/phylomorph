@@ -1,12 +1,12 @@
 // What can be measured of how a body goes from one pose to another, the same for a made way and for one that somebody was recorded
 // going, so that the one can be held against the other (meta/reviews/transitions.md).
-import fs from 'node:fs';
 import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
 import { less, long, mix, type Q, slerp, type V } from '../../../src/arising/turns.ts';
 import { type Bar, barsOf, gap, HEAD, TRUNK } from '../clear.ts';
 import { SIDES } from '../points.ts';
 import { between, facing, type Shape, shaper } from '../shape.ts';
 import { RISES, unborne, weigher } from '../weight.ts';
+import people from './people.json' with { type: 'json' };
 
 /** looks a second: recordings differ, so all are measured at one rate */
 export const RATE = 30;
@@ -209,14 +209,10 @@ type Theirs = Record<keyof Measures, [half: number, tenths: number, most: number
 export const SORTS = ['level', 'up or down'] as const;
 export type Sort = (typeof SORTS)[number];
 export const sortOf = ({ rises }: Pick<Measured, 'rises'>): Sort => (Math.abs(rises) > RISES ? 'up or down' : 'level');
-let theirs: Record<Sort, Theirs> | null = null;
+// (brought in, not read: the page judges ways too, and has no files)
+const THEIRS = people['half, nine tenths and 97 in 100 have less than'] as unknown as Record<Sort, Theirs>;
 /** what half, nine tenths and 97 in 100 of people's own moves of a sort have less than, by each measure (people.ts) */
-export function peoples(sort: Sort): Theirs {
-  theirs ??= JSON.parse(fs.readFileSync(new URL('people.json', import.meta.url), 'utf8'))[
-    'half, nine tenths and 97 in 100 have less than'
-  ] as Record<Sort, Theirs>;
-  return theirs[sort];
-}
+export const peoples = (sort: Sort): Theirs => THEIRS[sort];
 /** the faults of a way: whatever it has more of than all but 3 in 100 of people's own moves of its sort */
 export const faultsOf = (is: Measured): (keyof Measures)[] =>
   NAMES.filter((name) => is[name] > peoples(sortOf(is))[name][2] + 1e-6);
