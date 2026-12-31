@@ -205,7 +205,8 @@ function asking(): (pair: Pair) => null {
     ];
     const otherSide = other.seconds < one.seconds;
     const way = otherSide ? other : one;
-    const last = way.at(way.seconds);
+    // (set down as the straight way would, which is where this one is used: by way of other poses ours may end turned)
+    const last = beside(body, first, poseOf(body, entries[to] as Entry, otherSide));
     const yaw = facing(body, fk(body, first));
     const start = jointsAs(kin, first);
     const origin: V = [(start[0] as V)[0], 0, (start[0] as V)[2]];
@@ -238,7 +239,8 @@ function telling(): (pair: Pair) => { ways: GeneratedWay[]; failed: string[] } {
     const { between, yaw, origin, last } = readOf<Asked>('asked', id);
     const [first, end]: [Pose, Pose] = [
       poseOf(body, entries[from] as Entry),
-      { p: last.p, q: Float32Array.from(last.q) },
+      // (as high as the pose is now: how it rests on the floor may have been put right since it was asked for)
+      { p: [last.p[0], poseOf(body, entries[to] as Entry).p[1], last.p[2]], q: Float32Array.from(last.q) },
     ];
     const failed: string[] = [];
     const once = (one: Made): Once[] => {

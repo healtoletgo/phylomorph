@@ -106,19 +106,27 @@ export function restsAt(body: Body, pose: Pose): number {
     ...body.h.bones.map((name, i) => (FLESH.find(([which]) => which.test(name))?.[1] ?? -Infinity) - (wp[i] as V)[1]),
   );
 }
+/** how far the hands of a side, or all but the hands, are under where their flesh rests on the floor, metres */
+function under(body: Body, pose: Pose, hands: boolean, side = ''): number {
+  const { wp } = fk(body, pose);
+  return body.h.bones.reduce((most, name, i) => {
+    const need = FLESH.find(([which]) => which.test(name))?.[1];
+    if (need === undefined || /^(wrist|finger|metacarpal)/.test(name) !== hands || !name.endsWith(side)) return most;
+    return Math.max(most, need - (wp[i] as V)[1]);
+  }, 0);
+}
+/** hands that would be under the floor are raised by their arms */
+export function handsOver(body: Body, pose: Pose, limbs: ReturnType<typeof limbsOf>): void {
+  for (const side of SIDES) {
+    const low = under(body, pose, true, `.${side}`);
+    if (low <= 0) continue;
+    const limb = limbs.hand[side];
+    reach(body, pose, limb, plus(fk(body, pose).wp[limb.end] as V, [0, low, 0]), null);
+  }
+}
 /** Nothing is under the floor: hands that would be are raised by their arms, and for the rest the whole body is, smoothly. */
 export function lifted(body: Body, poses: Pose[], limbs: ReturnType<typeof limbsOf>, t: readonly number[]): void {
-  const needs = body.h.bones.map((name) => FLESH.find(([which]) => which.test(name))?.[1]);
-  const hand = body.h.bones.map((name) => /^(wrist|finger|metacarpal)/.test(name));
-  const under = (pose: Pose, hands: boolean, side = ''): number => {
-    const sk = fk(body, pose);
-    return sk.wp.reduce((most, p, i) => {
-      const need = needs[i];
-      if (need === undefined || hand[i] !== hands || !body.h.bones[i]?.endsWith(side)) return most;
-      return Math.max(most, need - p[1]);
-    }, 0);
-  };
-  const short = poses.map((pose) => under(pose, false));
+  const short = poses.map((pose) => under(body, pose, false));
   poses.forEach((pose, i) => {
     let up = 0;
     for (const way of [-1, 1])
@@ -128,12 +136,7 @@ export function lifted(body: Body, poses: Pose[], limbs: ReturnType<typeof limbs
         up = Math.max(up, (short[j] as number) * (1 - ease(0, 0.3, gone)));
       }
     pose.p = plus(pose.p, [0, up, 0]);
-    for (const side of SIDES) {
-      const low = under(pose, true, `.${side}`);
-      if (low <= 0) continue;
-      const limb = limbs.hand[side];
-      reach(body, pose, limb, plus(fk(body, pose).wp[limb.end] as V, [0, low, 0]), null);
-    }
+    handsOver(body, pose, limbs);
   });
 }
 

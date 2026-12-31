@@ -5,7 +5,7 @@ import { type Body, fk, type Pose } from '../../src/arising/body.ts';
 import { ease, less, long, type Q, slerp, type V } from '../../src/arising/turns.ts';
 import { hash3 } from '../../src/language/hash.ts';
 import { clearing } from './clear.ts';
-import { lifted } from './contacts.ts';
+import { onFloor } from './floor.ts';
 import { kneeing } from './knees.ts';
 import { ranging } from './ranges.ts';
 import { limbsOf, standing } from './reach.ts';
@@ -113,7 +113,7 @@ function settling(body: Body): (pose: Pose) => void {
     knees(pose);
     // (a joint put in its range by one of its turns can be out by another: 434 of 2,109 poses had one after once, 57 after this)
     for (let k = 0; k < SETTLES_IN; k++) range(pose);
-    lifted(body, [pose], limbs, [0]);
+    onFloor(body, pose, limbs, true);
   };
   SETTLES.set(body, settle);
   return settle;
@@ -680,7 +680,7 @@ export function traveller(
           pose.q.set(slerp(out, kept, share), k);
         }
         // (and what that turned may have gone under the floor)
-        lifted(body, [pose], limbs, [0]);
+        onFloor(body, pose, limbs);
         return pose;
       },
     };
