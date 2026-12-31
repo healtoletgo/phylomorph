@@ -116,6 +116,15 @@ that stand for the others (`ON_FEET` and `LOW` in `generate.ts`), of which 202 w
 fault went from 150 to 123, and the faults from 284 to 212; the weight off balance, in the middle one, from 5.6 to 3.4 cm. More limbs touch the body than
 before (36 from 26), and going round about (51) and off balance (57) are still the most common.
 
+**What was left out is gone too** (2026-12-31). Shawn went on finding random moves that were horrible, and Kimodo's better. Only ways with
+no fault at all had been kept, and where one was left out nobody asked if ours was worse. Films of twelve that were left out showed about
+half to be better than ours, though by the count they had more wrong: a body that folds and rolls down is counted against, and one
+that sits down cross-legged first is not. So a generated way is now gone unless ours has much less wrong: 753 of 1020 pairs, not 442. That
+alone changed few random moves, as few pairs have a way of their own, so a borrowed way is preferred too, a little less. Crane → Crow
+then stood up on the way; so not between poses that are near, nor where the hips go up and down for nothing. Of 106 random moves 53 now go by
+a generated way (40 before), and 40 by way of another pose (54 before). The faults counted are as many as they were, 99 and 93:
+the films are the reason for this, not the count.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by
