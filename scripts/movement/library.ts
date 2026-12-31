@@ -15,7 +15,7 @@ import { between, type Shape, shaper } from './shape.ts';
 import { named } from './take.ts';
 import { troubling } from './troubles.ts';
 import { WAY_IN } from './ways-in.ts';
-import { RISES, weigher } from './weight.ts';
+import { weigher } from './weight.ts';
 import { mirroredWay, type Went } from './went.ts';
 
 /** one pose of the library */
@@ -269,6 +269,16 @@ const WAYPOSTS = [
 const [POSTS_TRIED, WORTH] = [14, 0.3];
 /** so many are tried by way of one of them and the ways out and in that are taught; and each further pose must be worth so much */
 const [TAUGHT_TRIED, EACH] = [6, 0.15];
+/** A way that a model generated is gone unless another has so much less wrong (troubles.ts). By eye it is often the better one all the
+ * same: Shawn found so, and so did films of twelve that had been left out (2026-12-31). */
+export const LIKED = 2;
+/** and one that is borrowed, unless another has so much less: what was changed at its ends nobody has gone */
+const LENT = 1;
+/** That holds between poses this far apart, degrees with the hips' height counted (`UPWARD`), and where the hips go up and down no more
+ * than so much further than they usually would, metres: from Crane to Crow one stood up on the way. */
+const [APART, NEEDLESS] = [70, 0.1];
+/** the hips' height is seen so many times on a way for that */
+const HIPS_SEEN = 24;
 /** a body this near to a pose is in it, degrees */
 const THERE = 6;
 /** a pose's two sides this near to each other, degrees, are as good as one: standing with the hands down they are 9 apart */
@@ -383,6 +393,7 @@ function waysGone({ all, seen, links }: Known) {
   return {
     isIn,
     like,
+    apart,
     from: (a: number): ReadonlyMap<number, Went> => from[a] as Map<number, Went>,
     /** the way to a pose from any of those that the body is in */
     to: (poses: readonly number[], to: number): Went | undefined =>
@@ -670,6 +681,13 @@ export function traveller(
       },
     };
   }
+  /** how far the hips go up and down on a way more than they have to, metres */
+  function bobs(start: Pose, choice: Choice): number {
+    const { at, seconds } = shown(start, choice);
+    const highs = Array.from({ length: HIPS_SEEN + 1 }, (_, i) => at((seconds * i) / HIPS_SEEN).p[1]);
+    const travelled = highs.slice(1).reduce((sum, high, i) => sum + Math.abs(high - (highs[i] as number)), 0);
+    return travelled - Math.abs((highs.at(-1) as number) - (highs[0] as number));
+  }
   /** How to go: the cheapest way, or where that has something wrong another that has much less. */
   function soundest(start: Pose, to: number): Choice {
     // (nobody goes to a pose that they are in)
@@ -681,29 +699,30 @@ export function traveller(
       const way = shown(start, choice);
       return trouble(way.at, way.seconds, enough);
     };
-    // (a way that is known straight from the one to the other is the first choice; and up or down, where most can go wrong, one that is
-    // known between two others like them)
-    if (gone.to(isIn, to) && !wrongWith({ by: [to] })) return { by: [to] };
+    // (a way that is known straight from the one to the other is the first choice; then one that is known between two others like them)
+    const straight: Choice = { by: [to] };
+    const direct = gone.to(isIn, to);
+    const amiss = direct ? wrongWith(straight) : Infinity;
+    const liked = direct && 'model' in direct ? LIKED : 0;
+    if (amiss <= liked) return straight;
     const there = seen[to] as Looks;
-    const borrowed = gone.like(here, there).map((as): Choice => ({ by: [to], as }));
-    const upOrDown = Math.abs(there.high - here.high) > RISES;
     const usual: Choice = { by: settingOff(by(start, to)) };
+    const lent = gone.like(here, there).map((as): Choice => ({ by: [to], as }));
+    const most = lent.length && gone.apart(here, there) > APART ? bobs(start, usual) + NEEDLESS : -Infinity;
     const others = ways(start, to).map((some): [Choice, number] => [
       { by: settingOff([...some.filter((i) => i >> 1 !== to >> 1), to]) },
       EACH * (some.length - 1),
     ]);
-    const lent = borrowed.map((one): [Choice, number] => [one, 0]);
-    let [best, least]: [Choice, number] = [usual, Infinity];
+    let [best, least]: [Choice, number] = [straight, liked ? amiss - liked : Infinity];
+    // (each with how much more than what is wrong with it is held against it: another than the usual is gone only if it is worth it)
     for (const [choice, more] of [
-      ...(upOrDown ? lent : []),
+      ...lent.map((one): [Choice, number] => [one, bobs(start, one) < most ? -LENT : WORTH]),
       [usual, 0] as [Choice, number],
-      ...(upOrDown ? [] : lent),
-      ...others,
+      ...others.map(([one, each]): [Choice, number] => [one, each + WORTH]),
     ]) {
-      // (another than the first is gone only if it is worth it)
       const wrong = wrongWith(choice, least - more) + more;
-      if (wrong < least) [best, least] = [choice, least === Infinity ? wrong - WORTH : wrong];
-      if (least <= EACH) break;
+      if (wrong < least) [best, least] = [choice, wrong];
+      if (least <= 0) break;
     }
     return best;
   }

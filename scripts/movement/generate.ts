@@ -1,6 +1,6 @@
 // Ways into the poses that nobody was recorded going to, and out of them: `movement.ts generate`. Kimodo makes each move a few times, on
-// this computer. What it made is told as a recorded way is (went.ts), and only a way with nothing wrong with it goes into
-// library/generated.json. The moves themselves are kept with the recordings, where git ignores them.
+// this computer. What it made is told as a recorded way is (went.ts), and goes into library/generated.json unless our own way there has
+// much less wrong. The moves themselves are kept with the recordings, where git ignores them.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -10,7 +10,7 @@ import { atOnce } from './at-once.ts';
 import { fitted } from './fitted.ts';
 import { kept } from './kept.ts';
 import { jointsAs, MADE_OF, type Made, MODEL, moves, pointsMade, RATE, runMany, SEEDS, skeleton } from './kimodo.ts';
-import { type Entry, poseOf, traveller } from './library.ts';
+import { type Entry, LIKED, poseOf, traveller, type Way } from './library.ts';
 import {
   digestOf,
   everyPose,
@@ -25,6 +25,7 @@ import { body } from './rig.ts';
 import { router } from './route.ts';
 import { facing } from './shape.ts';
 import type { Between, Take } from './take.ts';
+import { troubling } from './troubles.ts';
 import { WAY_IN } from './ways-in.ts';
 import { bonesOf, type Told } from './went.ts';
 import { averaged, middleBy, type Once, told } from './went-from.ts';
@@ -102,7 +103,7 @@ export function pairsOf(entries: readonly Entry[]): Pair[][] {
   );
 }
 
-type Work = 'ask' | 'tell' | 'check';
+type Work = 'ask' | 'tell' | 'own' | 'check';
 const working = <T>(work: Work, items: readonly unknown[], data: object = {}): Promise<T[]> =>
   atOnce<T>(import.meta.url, items, { ...data, generates: work });
 
@@ -128,26 +129,45 @@ export async function generateAll(words: string[]): Promise<void> {
   }
   writeGenerated(await waysFrom(pairs));
 }
-/** the ways with nothing wrong with them, from what was made for each pair */
+/** what there is to say against a way as the page shows it */
+interface Against {
+  wrong: number;
+  round: number;
+  bobs: number;
+}
+/** A way is round about where it goes this many times as far as our own does, and the hips go up and down this much more, metres: one
+ * pushed itself up from the floor to lie down on it again. */
+const ROUNDABOUT = { far: 1.5, bobs: 0.05 };
+/** whether a way that was made is gone rather than our own */
+const isGone = (made: Against, own: Against): boolean =>
+  made.wrong <= own.wrong + LIKED &&
+  (made.round < ROUNDABOUT.far * own.round || made.bobs < own.bobs + ROUNDABOUT.bobs);
+
+/** of what was made for each pair, the way with the least wrong, if it is to be gone rather than our own */
 export async function waysFrom(pairs: readonly Pair[]): Promise<GeneratedWays> {
   const every = await working<{ ways: GeneratedWay[]; failed: string[] }>('tell', pairs);
   for (const line of every.flatMap(({ failed }) => failed)) process.stderr.write(`generate: left out: ${line}\n`);
   const all: GeneratedWays = { format: 'generated 1', model: MODEL, bones: bonesOf(body), ways: [] };
-  // (each is judged as the body goes by it, with all that is done to a way as it is shown; where one has a fault, the next is tried)
-  const sure: (GeneratedWay | undefined)[] = every.map(() => undefined);
-  let left = [...every.keys()];
-  for (let turn = 0; left.length; turn++) {
-    left = left.filter((i) => every[i]?.ways[turn]);
-    const some = left.map((i) => every[i]?.ways[turn] as GeneratedWay);
-    const sound = some.length ? await working<boolean>('check', some, { all: { ...all, ways: some } }) : [];
-    left.forEach((i, k) => {
-      if (sound[k]) sure[i] = some[k];
+  const pairsMade = every.flatMap(({ ways }) => (ways[0] ? [{ first: ways[0], ways }] : []));
+  const own = await working<Against>(
+    'own',
+    pairsMade.map(({ first }) => first),
+  );
+  // (each is judged as the body goes by it, with all that is done to a way as it is shown; a pair has one way at a time in the links)
+  const best: { way: GeneratedWay; wrong: number }[] = [];
+  for (let turn = 0; pairsMade.some(({ ways }) => ways[turn]); turn++) {
+    const some = pairsMade.flatMap(({ ways }, k) => ways.slice(turn, turn + 1).map((way) => ({ k, way })));
+    const tried = some.map(({ way }) => way);
+    const found = await working<Against | null>('check', tried, { all: { ...all, ways: tried } });
+    some.forEach(({ k, way }, n) => {
+      const is = found[n];
+      if (is && isGone(is, own[k] as Against) && is.wrong < (best[k]?.wrong ?? Infinity))
+        best[k] = { way, wrong: is.wrong };
     });
-    left = left.filter((i) => !sure[i]);
   }
-  const ways = sure.flatMap((way) => (way ? [way] : []));
-  process.stdout.write(`generated.json: ${ways.length} of ${pairs.length} have nothing wrong\n`);
-  return { ...all, ways };
+  const chosen = pairsMade.flatMap((_, k) => (best[k] ? [best[k].way] : []));
+  process.stdout.write(`generated.json: ${chosen.length} of ${pairs.length} are gone rather than our own\n`);
+  return { ...all, ways: chosen };
 }
 
 /** write down what the model is asked for between two poses: to the side of the second that our own way is quicker to */
@@ -230,27 +250,26 @@ function telling(): (pair: Pair) => { ways: GeneratedWay[]; failed: string[] } {
     return { ways: sorted.map(({ one }) => ({ between, of, went: one })), failed };
   };
 }
-/** A way is round about where it goes this many times as far as our own does, and the hips go up and down this much more, metres: one
- * pushed itself up from the floor to lie down on it again. */
-const ROUNDABOUT = { far: 1.5, bobs: 0.05 };
-/** whether the body, going by a way as the page shows it, has nothing wrong, and does not go round about */
-function checking(all: GeneratedWays): (way: GeneratedWay) => boolean {
+/** what there is to say against our own way between the poses of one that was made, or with `all` against that one itself; null where the
+ * links have another way there, as people were recorded going it */
+function against(all?: GeneratedWays): (way: GeneratedWay) => Against | null {
   const entries = everyPose();
-  const measure = measuringWays(body);
-  const [own, goes] = [recordedLinks(), withGenerated(recordedLinks(), all)].map(
-    (links) => traveller(body, wholeRules(), entries, links).to,
-  ) as [ReturnType<typeof traveller>['to'], ReturnType<typeof traveller>['to']];
+  const [measure, trouble] = [measuringWays(body), troubling(body)];
+  const { by, to: goes } = traveller(
+    body,
+    wholeRules(),
+    entries,
+    all ? withGenerated(recordedLinks(), all) : recordedLinks(),
+  );
   const at = (name: string): number => entries.findIndex((entry) => entry.name === name);
   return ({ between: { from, to } }) => {
-    const ends = [poseOf(body, entries[at(from.pose)] as Entry), at(to.pose), to.otherSide] as const;
-    const way = goes(...ends);
-    // (it goes straight there, and so by this way)
-    if (!way.models.length || way.by.length > 1) return false;
-    const is = measure(way.at, way.seconds);
-    if (faultsOf(is).length) return false;
-    const ours = own(...ends);
-    const was = measure(ours.at, ours.seconds);
-    return is.round < ROUNDABOUT.far * was.round || is.bobs < was.bobs + ROUNDABOUT.bobs;
+    const first = poseOf(body, entries[at(from.pose)] as Entry);
+    const way: Way = all
+      ? by(first, { by: [2 * at(to.pose) + (to.otherSide ? 1 : 0)] })
+      : goes(first, at(to.pose), to.otherSide);
+    if (all && !way.models.length) return null;
+    const { round, bobs } = measure(way.at, way.seconds);
+    return { wrong: trouble(way.at, way.seconds), round, bobs };
   };
 }
 if (!isMainThread) {
@@ -258,7 +277,8 @@ if (!isMainThread) {
   const works: Record<Work, () => (item: never) => unknown> = {
     ask: asking,
     tell: telling,
-    check: () => checking(all),
+    own: () => against(),
+    check: () => against(all),
   };
   if (generates) parentPort?.postMessage(mine.length ? mine.map(works[generates]()) : []);
 }
