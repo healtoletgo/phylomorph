@@ -284,6 +284,17 @@ function footAt(
   }
   return { goal, turn: slerp(held, downA && downB ? q : downA ? was.q : is.q, holds) };
 }
+/** how a body is to go from one pose to another (`router`) */
+interface Going {
+  passes?: { from?: boolean; to?: boolean };
+  seed?: number | undefined;
+  sources?: readonly string[];
+  /** the way people were recorded going there, if they were, and the bones that it is told by */
+  went?: Went | undefined;
+  toldBy?: readonly string[];
+  /** whether that is a way between two others like these: it takes no less than people do to go so far */
+  lent?: boolean;
+}
 export function router(body: Body, learned: Rules) {
   const shape = shaper(body);
   const limbs = limbsOf(body, standing(body).wp);
@@ -305,20 +316,7 @@ export function router(body: Body, learned: Rules) {
   return function route(
     from: Pose,
     to: Pose,
-    {
-      passes = {},
-      seed,
-      sources = [],
-      went,
-      toldBy = [],
-    }: {
-      passes?: { from?: boolean; to?: boolean };
-      seed?: number | undefined;
-      sources?: readonly string[];
-      /** the way people were recorded going there, if they were, and the bones that it is told by */
-      went?: Went | undefined;
-      toldBy?: readonly string[];
-    } = {},
+    { passes = {}, seed, sources = [], went, toldBy = [], lent = false }: Going = {},
   ): Route {
     const rules = sources.map((source) => learned.sources[source]).find(Boolean) ?? learned;
     const [a, b] = [fk(body, from), fk(body, to)];
@@ -392,7 +390,7 @@ export function router(body: Body, learned: Rules) {
       );
     // (each arm goes in its own time, but on a way that goes on)
     const leads = passes.from || passes.to || borne || joined ? null : arms.leader(from, to);
-    const seconds = (went?.seconds ?? usual) * (own?.time ?? 1);
+    const seconds = Math.max(went?.seconds ?? usual, lent ? usual : 0) * (own?.time ?? 1);
     const steady = leads
       ? SIDES.map((side) => ({ side, set: arms.steady(from, to, side), straighten: arms.straighter(from, to, side) }))
       : [];

@@ -10,7 +10,7 @@ import { unborne, weigher } from './weight.ts';
 const [LOOKS, LEAST] = [12, 10];
 /** What is looked for here, of all that is measured (review/measures.ts), each against what all but 3 in 100 recorded moves of its sort stay
  * under. */
-type Wrong = Pick<Measures, 'through' | 'falls' | 'leans' | 'strays' | 'bobs' | 'fast' | 'spin'>;
+type Wrong = Pick<Measures, 'through' | 'falls' | 'leans' | 'strays' | 'round' | 'bobs' | 'fast' | 'spin'>;
 /** Anything wrong at all counts for so much, and for more the worse it is, up to so much more, or the worst would hide the rest. */
 const [ANY, MOST] = [0.5, 4];
 /** what is this near to wrong, as a share, counts as it: fewer looks are taken than it is judged by */
@@ -56,10 +56,16 @@ const quickest = (looks: readonly Look[], far: (one: Look, was: Look) => number)
     const was = looks[i] as Look;
     return Math.max(sum, far(one, was) / (one.seconds - was.seconds));
   }, 0);
+/** how far the hips, the head and the hands go, all told, against how far off they end; where they hardly do it says little (`round`) */
+const [ENDS, OFF] = [4, 0.3];
 /** what is wrong in some looks at a way, in their order */
 function found(looks: readonly Look[], first: Look, last: Look): Wrong {
   const most = (of: (one: Look) => number): number => looks.reduce((sum, one) => Math.max(sum, of(one)), 0);
+  const gone = (one: Look, was: Look): number =>
+    one.joints.slice(0, ENDS).reduce((sum, p, k) => sum + long(less(p, was.joints[k] as V)), 0);
   return {
+    round:
+      looks.slice(1).reduce((sum, one, i) => sum + gone(one, looks[i] as Look), 0) / Math.max(OFF, gone(last, first)),
     through: most((one) =>
       Math.max(...one.deep.map((d, k) => d - Math.max(first.deep[k] as number, last.deep[k] as number))),
     ),
@@ -105,9 +111,9 @@ export function troubling(body: Body): (at: (seconds: number) => Pose, seconds: 
   ]) as [number, number, number][];
   const [root, neck] = [bone('root'), bone('neck01')];
   const joints = [
-    'root',
-    'head',
-    ...SIDES.flatMap((s) => [`wrist.${s}`, `lowerarm01.${s}`, `lowerleg01.${s}`, `foot.${s}`]),
+    // (the first of them are the ENDS)
+    ...['root', 'head', ...SIDES.map((s) => `wrist.${s}`)],
+    ...SIDES.flatMap((s) => [`lowerarm01.${s}`, `lowerleg01.${s}`, `foot.${s}`]),
   ].map(bone);
   const turning = body.h.bones.flatMap((name, i) =>
     /^(root|spine|neck|head|clavicle|upper|lower|wrist|foot)/.test(name) ? [i] : [],
