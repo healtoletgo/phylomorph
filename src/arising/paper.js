@@ -56,6 +56,15 @@ struct Corner { @builtin(position) clip: vec4f, @location(0) mark: vec4f }
   return vec4f(c.mark.rgb, 1.0);
 }`;
 
+/** what a person's picture keeps: whether it is skin, and how far it faces to the right of who looks, and up */
+const MARKED = /* wgsl */ `
+fn marked(c: Laid, foot: vec2f) -> vec4f {
+  let away = normalize(foot);
+  let faces = normalize(turnedBy(carrier(c.joints, c.shares), c.facing.xyz));
+  let on = vec2f(dot(faces.xz, vec2f(away.y, -away.x)), faces.y);
+  return vec4f(select(0.0, 1.0, c.facing.w > 0.0), 0.5 + 0.5 * on, 1.0);
+}`;
+
 /** How a sheet, its shadow and the land are laid. While it is paper the picture's alpha says where a form lies: 0 on the land
  * and the sky. A shadow multiplies what is there; where it gives its own strength as its alpha and there is no form, the rest
  * is added back, and nothing is changed. @type {Record<string, GPUBlendState>} */
@@ -124,10 +133,10 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
       device,
       'Arising paper people',
       CUT(
-        bodies.code + BODY,
+        bodies.code + BODY + MARKED,
         'c: Laid',
         'carried(carrier(c.joints, c.shares), shaped(c))',
-        'vec4f(select(0.0, 1.0, c.facing.w > 0.0), 0.0, 0.0, 1.0)',
+        'marked(c, cut.foot.xz)',
       ),
     ),
   ]);

@@ -29,11 +29,12 @@ is named in the messages, never left out silently.
   heights and 24 ways round), its trunks and their largest limbs (`plant-rough.ts`). The crown is one paper of one colour; each
   trunk with its limbs is another, those behind darker. Grass, flowers, reeds, ferns and shrubs are left out, and not worked out
   for any picture.
-- **Light and shade** (Shawn, 31 December): a hill, a crown, a trunk, a rock and a mountain are each two flat papers, one where the
-  scene's sun or moon meets it and one where it doesn't, with a cut edge between. Which way each faces is its own: the land's
-  slopes (`facings`), the crown's volume (`facesOf`), the rock's shape. No smooth shading. The person has one paper yet.
+- **Light and shade** (Shawn, 31 December): each paper goes smoothly from light to dark, by how its form is turned to the scene's
+  sun or moon, with more contrast than there really is (`metBy`, `SHADED`, `SUNNY`). Two flat papers to a form, tried first, were
+  too binary. Which way each faces is its own: the land's slopes (`facings`), the crown's volume (`facesOf`), the rock's and the
+  person's shape. Shadows along papers' edges are barely there (`SHADE` 0.035).
 - **The air** is the scene's own (`visibility`), and paper adds none.
-- **Rocks and people** have the outline that the scene's own have. Rocks and mountains have two tones, for a coarse shadow.
+- **Rocks and people** have the outline that the scene's own have.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.
 - **The wind** bends a tree's sheet from its foot.
 - **Shadow** falls from each sheet on what lies close behind it, tight, faint, and away from the light. It never falls on the sky.
