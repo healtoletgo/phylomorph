@@ -13,12 +13,14 @@ more. This one never draws that picture.
     look { name = "Paper"; style = "paper" }
 
 `style` has four words now: `none`, `ink`, `outline`, `glow`. This adds a fifth. It is a leaf of the menu "Looks", can be said as a
-line, and can be in a score, as the others can. The comment on `look` in the library then reads: "paper" (sheets of cut paper).
+line, and can be in a score, as the others can. The comment on `look` in the library reads "ink" (washes of ink) and "paper" (sheets of
+cut paper), so that paper has one meaning. The panel Forms has a select, **Look**, beside Snow, with every look there is.
 
 ## How it is made
 
-The Eye stands in one place and only turns, so what each thing hides, and the line of its edge, never change. They are cut once from
-the scene itself:
+The Eye stands in one place and only turns, so the outlines are cut from the scene itself and kept. They do change when the land
+rises, or when plants grow or are added, and a person moves all the time: then what changed is cut again. What paper can't show yet
+is named in the messages, never left out silently.
 
 - **The land** is cut into sheets by distance. A sheet's edge is the highest that the land between two distances rises, at every
   bearing. It is one colour, made paler by the air the further it is, with other papers laid in: white where the snow lies, blue where
@@ -42,16 +44,10 @@ The hour, the season, the snow line and the weather change the papers' colours a
 
 ## Where this stands (2026-12-31)
 
-Designed, not built. Orin is reviewing the word; nothing is to be built before that answer. Found in the code, for whoever builds it:
+Orin reviewed it: build it, once it says that outlines change; colours come from each form's own matter, and one cutter serves every
+form. Built as a prototype:
 
-- **The land needs no mesh.** At a pixel's bearing and height above the horizon, go through the sheets from the nearest until one's edge is
-  above it. The edges are one small texture (bearing by sheet), from the heights that `setGrid` in `draw.js` is given (`columns` round,
-  `rings` out, `radial.js`). The shadow is the same texture read a little aside. The edge can be smoothed exactly, by the pixel's size.
-- **Trees:** `TREE_PICTURE_WGSL` (`plants-wgsl.js`) already pictures a tree from the Eye with the share of each pixel it covers, for the
-  water. Blurred and cut at a half, that is its outline. 13,069 plants stand there, but only some 300 are over 2.6 degrees high, so
-  the far woods should be cut into the land's sheets as a fringe.
-- **Rocks** (326) and **people** can be drawn from their own meshes in flat colours.
-- **Where it goes:** `drawing` in `draw.js` must not make the land, the grass, the plants or the water at all when the look is paper. If it is
-  put in as the other looks are (`under` and `over`, `look.js`), it costs the whole picture and nothing is gained.
-- **The sky** is in the same program as the land (`fs`, `mountains.rs`): the paper is drawn first with its depth, and the sky only where none is.
-- **To check:** its cost beside the scene as it is, by day and by night, looking up, down and all round; the Galaxy is the one that matters.
+- `paper-cut.js` cuts the land's 18 sheets, their water and their far woods, a few milliseconds at a time.
+- `paper.js` lays the larger trees, rocks and people flat in small pictures, and cuts again what changes. People are cut each picture.
+- `paper-wgsl.js` is how it looks: one program for the land and one for every sheet that stands by itself.
+- `paperDrawing` in `draw.js` draws the sky, then the paper; nothing else of the scene is drawn.

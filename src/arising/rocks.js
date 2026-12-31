@@ -738,6 +738,22 @@ export async function createRocks(
       shade.renew();
     },
     solid,
+    /** those that paint them (painted.ts) */
+    programs: () => programs,
+    /** The rocks that can be seen from the Eye, each with what draws its shape alone (paper.js). */
+    shapes: () =>
+      lots.flatMap(({ forms, indexBuffer, standing }) =>
+        (standing() ?? []).map((/** @type {any} */ one) => ({
+          ...one,
+          /** @param {GPURenderPassEncoder} pass */
+          lay(pass) {
+            pass.setVertexBuffer(0, forms);
+            pass.setIndexBuffer(indexBuffer, 'uint16');
+            const [count, , first, corner] = one.draw;
+            pass.drawIndexed(count, 1, first, corner);
+          },
+        })),
+      ),
     shade(pass) {
       pass.setPipeline(shading);
       for (const { instances, inOrder } of lots) {

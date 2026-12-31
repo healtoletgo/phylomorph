@@ -8,6 +8,7 @@ import { eyeControls } from './eye.js';
 import { el } from './instruments.js';
 import { createKept } from './kept.js';
 import { boundedTilt, direction, maxField, VIEW, viewOf } from './lens.js';
+import { LOOKS } from './looks.js';
 import { answered, message, messages, reported, said, storyOf } from './messages.js';
 import { navigate } from './navigation.js';
 import { createOwners } from './owners.js';
@@ -103,6 +104,12 @@ function mountainControls(study, runtime, change, fail) {
   }
   syncSliders(runtime.opening, runtime.opening);
   for (const name of NAMES) el(name).oninput = () => change({ [name]: Number(el(name).value) });
+  // (every look the language has, by its own word; the first is none)
+  const lookName = (/** @type {string} */ look) =>
+    look === 'none' ? 'As it is' : look[0].toUpperCase() + look.slice(1);
+  el('look').append(...LOOKS.map((look) => new Option(lookName(look), look)));
+  el('look').value = runtime.opening.look;
+  el('look').onchange = () => change({ look: el('look').value });
   el('snowLine').oninput = () => change({ snowLine: Number(el('snowLine').value) });
   el('snow').onchange = () => change({ snow: el('snow').checked });
   el('natural').onclick = () => change({ ...study.snowDefaults });
@@ -116,6 +123,7 @@ function mountainControls(study, runtime, change, fail) {
     update(next, patch) {
       if ('snowLine' in patch || 'snow' in patch) syncSnow(next);
       syncSliders(next, patch);
+      if ('look' in patch) el('look').value = next.look;
       if ('lift' in patch && next.lift !== runtime.stats.lift) {
         next.lift = runtime.stats.lift;
         return liftTo(patch.lift);

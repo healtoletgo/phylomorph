@@ -680,11 +680,13 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     /** whether the screen's picture is turned while the next is made, and what the pieces take */
     apart: () => (together ? null : apart),
     draw(v) {
-      if (apart && !together) {
+      // (paper costs so little that it needs no picture kept)
+      const paper = target.asPaper();
+      if (apart && !together && !paper) {
         if (still() && !apart.due(v)) target.redraw();
         return apart.draw(v, canvas.width, canvas.height);
       }
-      watched();
+      if (!paper) watched();
       // (at rest the clock no longer tells two pictures apart, and one is asked for only when something has changed)
       if (still()) target.redraw();
       return target.draw(prepare(v, canvas.width, canvas.height));

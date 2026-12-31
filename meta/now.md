@@ -4,7 +4,7 @@
 
 ## First: the scene in cut paper (Shawn, 31 December)
 
-He asked for a new look: [`paper.md`](design/paper.md), designed, not built. **Next:** Orin's answer on the word, then build it as a prototype. Its last section says how.
+Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`design/paper.ts`): add pictures. **Next:** its cost (3.0 ms on the Mac against 6.4: too much), sharper pines, simpler reeds, then pebbles, mist, moving water.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 

@@ -538,6 +538,14 @@ export async function createPlants(context, { things, land, river }) {
       ? inBand(shown, rows, stand.now, inRows(context.pictureValues()))
       : { lit: [[0, stats.drawn]], wood: [[0, woodSeen]] };
   const put = (pass, format) => (way, count, first, c) => draw(pass, pipelines[way].get(format), count, first, c);
+  const pictured = (/** @type {number[]} */ trees, side = 128) =>
+    createMirroredTrees(context, {
+      side,
+      ...{ laid: stand.now, trees, pieces: stand.held.pieces, table: stand.now.table, leaves },
+      ...{ matters: stand.matters, count: stand.room, programs: stand.programs() },
+    });
+  /** as grown and as leafy as the scene has them now (light.wgsl, seasonNow and grownNow) */
+  const grow = (values = context.pictureValues()) => stand.grow(values[33], values[37]);
   let mirrored = /** @type {Awaited<ReturnType<typeof createMirroredTrees>>|null} */ (null);
   let gone = false;
   return {
@@ -559,9 +567,9 @@ export async function createPlants(context, { things, land, river }) {
     ...{ table: () => stand.now.table, leave: stand.leave, broad: stand.broad, leafAlong: stand.leafAlong },
     /** what moves the limbs (CARRY), others whenever plants are added */
     moves: () => [stand.held.limbs, stand.now.sway.winds, stand.now.sway.swings],
+    grow,
     prepare(encoder) {
-      const values = context.pictureValues(); // (light.wgsl, seasonNow and grownNow)
-      stand.grow(values[33], values[37]);
+      grow();
       stand.now.sway.prepare(encoder);
       mirrored?.prepare(encoder);
       if (stand.now.light.encode(encoder, listed())) bindings = bind();
@@ -577,23 +585,16 @@ export async function createPlants(context, { things, land, river }) {
       pass.setBindGroup(1, stand.now.shadeGroup);
       drawBoxes(pass, stand.now.behind.length);
     },
+    /** What stands there now, and pictures of these of them, by their numbers, seen from the Eye (paper.js).
+     * @param {number[]} trees */
+    standing: () => stand.now,
+    pictured,
     /** Pictures the trees that the water can turn back to the Eye, and gives them: null when there is none. */
     async mirror() {
       const trees = mirroredTrees(stand.now, land, river.levels);
       stats.mirrored = trees.length;
       if (trees.length === 0) return null;
-      const made = await createMirroredTrees(context, {
-        ...{
-          laid: stand.now,
-          trees,
-          pieces: stand.held.pieces,
-          table: stand.now.table,
-          leaves,
-          matters: stand.matters,
-          count: stand.room,
-          programs: stand.programs(),
-        },
-      });
+      const made = await pictured(trees);
       if (gone) {
         made.destroy();
         return null;

@@ -1038,8 +1038,8 @@ let becoming = object {
   input to: Form
   input duration: Time
 }
-// A look: how the whole picture is drawn. style: "ink" (washes on paper), "outline" (its edges alone), "glow" (light on
-// the dark) or "none", the picture as it is.
+// A look: how the whole picture is drawn. style: "ink" (washes of ink), "outline" (its edges alone), "glow" (light on
+// the dark), "paper" (sheets of cut paper, each with its shadow, under the same sky) or "none", the picture as it is.
 let look = object {
   input name: Text
   input style: Text

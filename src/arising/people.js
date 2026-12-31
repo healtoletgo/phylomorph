@@ -14,7 +14,7 @@ const lightsPlaceOf = (/** @type {string} */ code) => {
   if (!found) throw new Error("People: the shadows' code has no lightsPlace (crates/arising/src/shadow.wgsl).");
   return found;
 };
-const LAID = /* wgsl */ `
+export const LAID = /* wgsl */ `
 struct Laid {
   @location(0) place: vec3f,
   @location(1) facing: vec4f,     // w: 1 skin, a half an eye, under 0 clothes
@@ -136,7 +136,7 @@ const run = (
   arrayStride,
   attributes: [{ shaderLocation, offset: 0, format }],
 });
-const BUFFERS = [
+export const BUFFERS = [
   run(12, 0, 'float32x3'),
   run(4, 1, 'snorm8x4'),
   run(4, 2, 'uint8x4'),
@@ -305,6 +305,8 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       });
     },
     setLand: (given) => bodies.setLand(given),
+    /** what lays one of them down, whichever program is set (paper.js) */
+    lay,
     /** How much of them is glass, 0 to 1: what is within shows (within.js). @param {number} share */
     glass(share) {
       for (const { constants } of shown) device.queue.writeBuffer(constants, 12, Float32Array.of(share));

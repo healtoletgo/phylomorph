@@ -600,6 +600,7 @@ world {
         sky { name = "Five moons"; moons = 5 },
         sky { name = "No moon"; moons = 0 }] },
       menu { name = "Looks"; leaves = [
+        look { name = "Paper"; style = "paper" },
         look { name = "Ink"; style = "ink" },
         look { name = "Outline"; style = "outline" },
         look { name = "Glow"; style = "glow" },

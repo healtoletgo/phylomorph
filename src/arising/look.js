@@ -137,7 +137,7 @@ fn wash(p: vec2f, w: f32) -> vec3f {
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createLook(context, { state }) {
   /** one of LOOKS */
-  const current = () => state().look;
+  const current = () => (state().look === 'paper' ? 'none' : state().look); // (paper.js draws that one, and no picture under it)
   const { device, code, layout, group, formats, stats, pictureValues, hits } = context;
   const gpu = allocator(device, stats);
   const { FRAGMENT } = GPUShaderStage;

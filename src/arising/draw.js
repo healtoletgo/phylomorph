@@ -33,6 +33,9 @@ function counted(pass, drew) {
   return pass;
 }
 
+/** the layers that are the sky's, which paper leaves as they are; and those it takes the place of (paper.js) */
+const SKY = ['moons', 'night', 'clouds'];
+const UNDER_PAPER = ['mist', 'plants', 'water', 'rocks', 'stones', 'people', 'look', 'paper'];
 /** the most bands that what stands in the picture is cut into: its corners are worked out again for each */
 const PART_BANDS = 8;
 
@@ -140,6 +143,20 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   let solidDepth = /** @type {GPUTextureView | null} */ (null);
   const reach = landSpec ? createReach(device, stats) : null;
   let mask = null;
+  /** While the scene is drawn as paper (paper.js) no way meets the land: the sky's own programs then draw it wherever the paper's
+   * mask lets them, and are none the wiser. */
+  let papered = false;
+  const nothing = landSpec
+    ? gpu.texture({
+        label: 'Arising nowhere',
+        size: [1, 1],
+        format: 'rgba32float',
+        usage: GPUTextureUsage.TEXTURE_BINDING,
+      })
+    : null;
+  const nowhere = nothing?.createView() ?? null;
+  /** whether the scene is drawn as paper now */
+  const asPaper = () => drawn.find((layer) => layer.instead)?.instead() ?? false;
 
   function updateBindings(view, sampler) {
     retained = [view, sampler];
@@ -151,6 +168,11 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       if (shadow) resources.push(...shadow.people.entries, ...stirs.entries);
       if (cover) resources.push({ binding: 4, resource: cover.map }, { binding: 5, resource: cover.table });
       if (parts) resources.push({ binding: 6, resource: { buffer: parts.top } });
+      if (nowhere && view)
+        entry.sky = device.createBindGroup({
+          layout: entry.pipeline.getBindGroupLayout(0),
+          entries: resources.map((one) => (one.binding === 1 ? { binding: 1, resource: nowhere } : one)),
+        });
       entry.bindings =
         landSpec && !view
           ? null
@@ -245,7 +267,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     }
     ready = Promise.all([picture, stand()]).then(() => updateBindings(...retained));
     if (landSpec) {
-      const now = { hits: () => retained[0], solids: () => solidDepth };
+      const now = { hits: () => (papered ? nowhere : retained[0]), solids: () => solidDepth };
       light = createLight(device, landSpec.light, hits.grid, shadow, cover, stirs, now, formats, stats);
       [lightNow, lightSeen] = [light.valued(stirsNow.entries), light.valued(stirsNow.entries)];
     }
@@ -522,11 +544,54 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     if (aside) yield* step('the look', () => look?.over?.(open(), view, targetFormat, ends), 1);
     yield* piece.left();
   }
+  /** The scene as cut paper: the sky as ever, where no paper will hide it, then the sheets, and over them what is practised. */
+  function paperDrawing(values, view, targetFormat, width, height, encoder, writes) {
+    const paper = drawn.find((layer) => layer.instead);
+    const sky = drawn.filter((layer) => SKY.includes(layer.name));
+    const over = drawn.filter((layer) => !SKY.includes(layer.name) && !UNDER_PAPER.includes(layer.name));
+    device.queue.writeBuffer(uniformBuffer, 0, values);
+    stats.uploadedBytes += values.byteLength;
+    shadow.encode(encoder, []);
+    // (the people go on breathing and moving, though it is their sheets that show)
+    for (const layer of [...sky, ...drawn.filter(({ name }) => name === 'people'), ...over]) layer.prepare?.(encoder);
+    paper.cut(encoder);
+    const depth = depthFor('picture', width, height);
+    const { pipeline, sky: bound } = pipelines.get(targetFormat);
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+      depthStencilAttachment: {
+        ...{ view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
+      },
+      timestampWrites: writes && {
+        ...{
+          querySet: writes.querySet,
+          beginningOfPassWriteIndex: writes.index,
+          endOfPassWriteIndex: writes.index + 3,
+        },
+      },
+    });
+    paper.ground(pass, targetFormat, 'mask');
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bound);
+    pass.draw(3);
+    for (const layer of sky) layer.surface?.(pass, targetFormat);
+    paper.ground(pass, targetFormat, 'land');
+    paper.cards(pass, targetFormat);
+    for (const layer of over) layer.solid?.(pass, targetFormat);
+    for (const layer of [...sky, ...over]) layer.blended?.(pass, targetFormat);
+    pass.end();
+    reach?.encode(encoder, depth.createView(), width, height);
+  }
   /** The whole picture in one piece of work. */
   function encode(values, view, targetFormat, width, height, writes) {
     // (what another picture was being made of is this one's now)
     apart?.drop();
     const encoder = device.createCommandEncoder();
+    papered = asPaper();
+    if (papered) {
+      paperDrawing(values, view, targetFormat, width, height, encoder, writes);
+      return encoder;
+    }
     for (const _ of drawing(values, view, targetFormat, width, height, { open: () => encoder, writes }));
     return encoder;
   }
@@ -564,7 +629,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   /** whether a picture of these values would be the one before it */
   function same(values, width, height) {
     const resized = width !== lastWidth || height !== lastHeight;
-    const hitsChanged = hits && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
+    const hitsChanged = hits && !papered && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
     return (
       !resized &&
       !hitsChanged &&
@@ -663,11 +728,14 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     timing.destroy();
     gpu.free(uniformBuffer);
     pictures.clear();
+    if (nothing) gpu.free(nothing);
   }
 
   return {
     ...{ ready, beside },
     draw,
+    /** whether the scene is drawn as cut paper now, or would be if it were cut */
+    asPaper,
     makeApart,
     format,
     ...createReadback(device, format, stats, encode, submit),

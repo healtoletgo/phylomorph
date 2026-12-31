@@ -13,6 +13,7 @@ import { createMenu, createWorn } from './menu.js';
 import { createMist } from './mist.js';
 import { createMoons } from './moons.js';
 import { createNight } from './night.js';
+import { createPaper } from './paper.js';
 import { createPeople } from './people.js';
 import { createPlants } from './plants.js';
 import { createRocks } from './rocks.js';
@@ -59,6 +60,7 @@ const SHOWN = [
 const AFTER = [
   ...[createWithin, createAttending, createBell, createAttention, createWalking],
   ...[createFalling, createAirborne, createBecoming, createBreathing, createLook],
+  createPaper,
 ];
 
 /**
