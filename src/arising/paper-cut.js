@@ -27,6 +27,11 @@ export const [FACE_ROUND, FACE_HIGH, FACE_LOW, FACE_TOP] = [512, 144, -1.4, 0.75
 /** an angle over the horizon as its rows go: closest together at the horizon, where the land is seen most aslant */
 export const NARROWS = 0.35;
 const rowOf = (/** @type {number} */ up) => up / (Math.abs(up) + NARROWS);
+/** the angle that a row is at */
+function upOf(/** @type {number} */ row) {
+  const at = rowOf(FACE_LOW) + (row / FACE_HIGH) * (rowOf(FACE_TOP) - rowOf(FACE_LOW));
+  return (at * NARROWS) / (1 - Math.abs(at));
+}
 /** no water at a bearing: a strip that ends under where it begins */
 const DRY = -99;
 /** how far past a sheet's end its water goes, a slope */
@@ -156,19 +161,27 @@ export async function facings(land, stale) {
     const turn = ((c + 0.5) / FACE_ROUND) * 2 * Math.PI;
     const [east, north] = [Math.sin(turn), Math.cos(turn)];
     let row = 0;
+    let before = { r: 0.4, up: -Math.PI / 2 };
     for (let r = 0.4; r < ENDS[SHEETS - 1] && row < FACE_HIGH; r *= 1.025) {
       const up = Math.atan((land.height(east * r, north * r) - land.eye) / r);
       const top = Math.min(
         FACE_HIGH,
         Math.floor(((rowOf(up) - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW))) * FACE_HIGH),
       );
+      const last = before;
+      before = { r, up };
       if (top <= row) continue;
       const by = Math.max(1.2, 0.04 * r);
       const rise = (/** @type {number} */ e, /** @type {number} */ n) =>
         (land.height(east * r + e, north * r + n) - land.height(east * r - e, north * r - n)) / (2 * by);
       const [x, z] = [-rise(by, 0), -rise(0, by)];
       const long = Math.hypot(x, 1, z);
-      for (; row < top; row++) map.set([x / long, 1 / long, z / long, Math.log(r + 1)], 4 * (row * FACE_ROUND + c));
+      for (; row < top; row++) {
+        // (between this step and the one before it: a shadow lies on the ground by how far off that is)
+        const on = Math.min(1, Math.max(0, (upOf(row + 0.5) - last.up) / Math.max(1e-6, up - last.up)));
+        const far = last.r * (r / last.r) ** on;
+        map.set([x / long, 1 / long, z / long, Math.log(far + 1)], 4 * (row * FACE_ROUND + c));
+      }
     }
   }
   return rounded(map);

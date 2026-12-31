@@ -73,20 +73,24 @@ fn covers(slope: f32, edge: vec4f, soft: f32) -> f32 { return clamp((edge.x - sl
 fn facingAt(turn: f32, slope: f32, k: i32, top: f32) -> vec4f {
   let up = min(rowOf(atan(slope)), rowOf(atan(top)) - 1.2 * (rowOf(FACE_TOP) - rowOf(FACE_LOW)) / FACE_SIZE.y);
   let p = vec2f(fract(turn / TURN) * FACE_SIZE.x, (up - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW)) * FACE_SIZE.y) - 0.5;
-  let a = floor(p);
-  let f = p - a;
-  let own = vec2f(log(select(0.0, 0.7 * ENDS[max(k - 1, 0)], k > 0) + 1.0), log(1.35 * ENDS[k] + 1.0));
+  // (near land, where shadows lie, is told apart more strictly than mountains are)
+  let loose = select(vec2f(0.95, 1.1), vec2f(0.7, 1.35), k > 4);
+  let own = log(loose * vec2f(select(0.0, ENDS[max(k - 1, 0)], k > 0), ENDS[k]) + 1.0);
   var sum = vec4f(0.0);
   var most = 0.0;
-  // (where none is its own, the nearest there is)
-  for (var i = 0; i < 4; i++) {
-    let o = vec2i(i & 1, i >> 1u);
-    let at = vec2i((i32(a.x) + o.x + i32(FACE_SIZE.x)) % i32(FACE_SIZE.x), clamp(i32(a.y) + o.y, 0, i32(FACE_SIZE.y) - 1));
-    let one = textureLoad(faces, at, 0);
-    let mine = select(1e-4, 1.0, one.w > own.x && one.w < own.y) * step(0.001, one.w);
-    let share = max(mix(1.0 - f.x, f.x, f32(o.x)) * mix(1.0 - f.y, f.y, f32(o.y)), 1e-3) * mine;
-    sum += one * share;
-    most += share;
+  // (just over the edge of what is before it, none here is its own yet: a little higher, some is. Failing that, the nearest)
+  for (var higher = 0; higher < 4 && most < 1e-3; higher++) {
+    let a = floor(p) + vec2f(0.0, f32(higher));
+    let f = p - floor(p);
+    for (var i = 0; i < 4; i++) {
+      let o = vec2i(i & 1, i >> 1u);
+      let at = vec2i((i32(a.x) + o.x + i32(FACE_SIZE.x)) % i32(FACE_SIZE.x), clamp(i32(a.y) + o.y, 0, i32(FACE_SIZE.y) - 1));
+      let one = textureLoad(faces, at, 0);
+      let mine = select(1e-6, 1.0, one.w > own.x && one.w < own.y) * step(0.001, one.w);
+      let share = max(mix(1.0 - f.x, f.x, f32(o.x)) * mix(1.0 - f.y, f.y, f32(o.y)), 2e-3) * mine;
+      sum += one * share;
+      most += share;
+    }
   }
   if most <= 0.0 { return vec4f(0.0, 1.0, 0.0, 1.0); }
   return vec4f(sum.xyz / most, exp(sum.w / most) - 1.0);
@@ -111,6 +115,13 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
   let leans = 0.43 + 2.1 * (facing.met - level);
   let steep = 0.30 + 1.25 * (facing.met - 0.62 * level);
   var share = litShare(eased(select(leans, steep, k > 4)));
+  // What stands on the land, the land itself and the clouds keep the light from it: the scene's own map of that (shadow.js). Mountains
+  // have their shaded sides alone. (Little rises of the ground lay no shade, nor does the ground's own unevenness far off.)
+  var past = 1.0;
+  if k < 5 {
+    let out_ = clamp(facing.land.w, select(0.0, ENDS[max(k - 1, 0)], k > 0), ENDS[k]);
+    past = groundPast(way / max(length(way.xz), 1e-4) * out_, 0.03 + 0.008 * out_);
+  }
   if k > 3 {
     let high = paper.snow.z + slope * far;
     let woods = edge.z - 0.42 - 0.3 * tear - max(high - 500.0, 0.0) / 1200.0;
@@ -133,9 +144,10 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
     let in_ = clamp(min(slope - wet.x, wet.y - slope) / soft + 0.5, 0.0, 1.0);
     colour = mix(colour, paper.water.rgb, in_);
     share = mix(share, 1.0, in_);
+    past = mix(past, 1.0, 0.75 * in_);
     shade = mix(shade, 0.035 * (1.0 - smoothstep(0.0, reach, wet.y - slope)), in_);
   }
-  let light = lit.direct * share * (1.0 - 0.85 * shade) + lit.fill * (1.0 - 0.35 * shade);
+  let light = lit.direct * share * mix(0.15, 1.0, past) * (1.0 - 0.85 * shade) + lit.fill * (1.0 - 0.35 * shade);
   return shown(weathered(colour * grainOf(vec2f(turn, slope)) * light, way * far));
 }
 struct Found { k: i32, share: f32, next: i32 }

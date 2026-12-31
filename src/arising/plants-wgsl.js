@@ -70,6 +70,8 @@ struct Shade { @builtin(position) at: vec4f, @location(0) @interpolate(flat) pla
     let salt = streamSalt(u32(abs(plant.foot.x * 64.0)), S_TREE_SHADE);
     var gaps = 0.65 * vnoise(q * 1.7, salt) + 0.35 * vnoise(q * 4.3, salt);
     gaps = mix(0.5, gaps, 1.0 - smoothstep(0.2, 0.6, size));
+    // (where whole shapes are enough, a crown has no gaps: shadow.js)
+    gaps = mix(gaps, 0.6, sun.w);
     past = exp(-crownTakes(radii) * mix(0.18, 1.0, plant.stem.z) * metres * 2.2 * smoothstep(0.1, 0.9, gaps));
   }
   let level = max(length(l.xz), 1e-3);

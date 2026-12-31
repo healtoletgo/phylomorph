@@ -551,7 +551,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     const over = drawn.filter((layer) => !SKY.includes(layer.name) && !UNDER_PAPER.includes(layer.name));
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
-    shadow.encode(encoder, []);
+    shadow.encode(encoder, layers, true);
     // (the people go on breathing and moving, though it is their sheets that show)
     for (const layer of [...sky, ...drawn.filter(({ name }) => name === 'people'), ...over]) layer.prepare?.(encoder);
     paper.cut(encoder);

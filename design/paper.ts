@@ -4,6 +4,22 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'cast',
+    'Pines, rocks and a seated person on a meadow, each laying a soft plain shadow on the grass to its left.',
+    '<b>18:55. Shadows on the ground.</b> Trees, rocks and the person lay shadows on the land, away from the real sun. They are whole shapes, with no gaps between leaves.',
+  ],
+  [
+    'cast-evening',
+    'The same view in the evening, with long shadows across the meadow and warm light between them.',
+    '<b>18:56. In the evening,</b> when they are long.',
+  ],
+  [
+    'cast-side',
+    'Cedars and birches on green hills, their shadows on the slopes behind them and by the river.',
+    '<b>18:56. Turned to the birches and cedars.</b>',
+  ],
+  ['cast-night', 'The same view by moonlight, with faint shadows on the ground.', '<b>18:56. By moonlight.</b>'],
+  [
     'smooth',
     'Rounded pines, trunks and boulders, a seated person and rolling meadow, each going smoothly from light to dark.',
     '<b>18:33. Shaded by its shape.</b> The light on each paper goes smoothly from sun to shade, by the form’s own shape, with more contrast. The person is shaded too. The shadows along the edges are about a third as strong.',
@@ -161,11 +177,12 @@ ${pictures.join('\n')}
 <li>Each tree as flat papers: one for its crown, and one for each trunk with its largest limbs. The wind sways them a little.</li>
 <li>Rocks and the person, cut from their own outlines in the scene. The person still moves and breathes.</li>
 <li>Light and shade from the scene’s own sun and moon. Each hill, crown, trunk, rock, mountain and person goes smoothly from light to dark, by which way it really faces. The contrast is stronger than the scene’s own.</li>
+<li>Shadows on the ground. Paper asks the scene’s own map of where its light reaches, which is made again only when the light or what stands there changes. Mountains take none.</li>
 <li>Hills that turn blue with distance. This is the scene’s own air, not something paper adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
 <li>Very faint shadows on forms and near land, and never on the sky.</li>
 <li>The scene’s own sky, unchanged: clouds, moon, stars and aurora.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 ms. This morning it took 2.9, and the scene as it is takes 6.4. Some 0.8 ms of the 1.6 is there even when nothing is drawn. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 2.1 ms, of which about 0.4 is the shadows on the ground. This morning it took 2.9, and the scene as it is takes 6.4. Some 0.7 ms of the 2.1 is there even when nothing is drawn. It has not been measured on a phone.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
 <ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. Paper then asks 92 trees for their rough shapes again, which takes about a third of a second in the background. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>

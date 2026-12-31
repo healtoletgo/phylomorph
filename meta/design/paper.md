@@ -33,6 +33,8 @@ is named in the messages, never left out silently.
   sun or moon, with more contrast than there really is (`metBy`, `SHADED`, `SUNNY`). Two flat papers to a form, tried first, were
   too binary. Which way each faces is its own: the land's slopes (`facings`), the crown's volume (`facesOf`), the rock's and the
   person's shape. Shadows along papers' edges are barely there (`SHADE` 0.035).
+- **Shadows on the ground** (Shawn, 31 December) are the scene's own map of them (`shadow.js`, `groundPast`), asked for each place on the
+  near land by how far off it is (`facings`, last number). Paper asks for whole shapes (`encode`, `plain`): no gaps in a crown.
 - **The air** is the scene's own (`visibility`), and paper adds none.
 - **Rocks and people** have the outline that the scene's own have.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.

@@ -265,9 +265,15 @@ export async function createShadow(device, stats) {
     if (x === sun[0] && y === sun[1] && z === sun[2]) return;
     // a sun that has set lights nothing: its shadows are not seen
     if (!(y < DARK && sun[1] < DARK)) made = false;
-    sun.set([x, y, z]);
+    sun.set([x, y, z]); // (the fourth: whether whole shapes are enough)
   }
-  function encode(encoder, layers) {
+  /** @param {GPUCommandEncoder} encoder @param {any[]} layers @param {boolean} [plain] whether whole shapes are all that is asked
+   * for, with no gaps between leaves (paper) */
+  function encode(encoder, layers, plain = false) {
+    if (Number(plain) !== sun[3]) {
+      sun[3] = Number(plain);
+      made = false;
+    }
     if (made) return;
     made = true;
     if (fresh) {
