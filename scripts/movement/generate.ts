@@ -22,7 +22,7 @@ import {
 } from './library-files.ts';
 import { faultsOf, measuringWays } from './review/measures.ts';
 import { body } from './rig.ts';
-import { router } from './route.ts';
+import { beside, router } from './route.ts';
 import { facing } from './shape.ts';
 import type { Between, Take } from './take.ts';
 import { troubling } from './troubles.ts';
@@ -112,6 +112,13 @@ export async function generateAll(words: string[]): Promise<void> {
   const parts = pairsOf(everyPose());
   const pairs = parts.flat();
   for (const what of ['asked', 'made']) fs.mkdirSync(kept('kimodo', 'ways', what), { recursive: true });
+  const outdated = pairs.filter(isTurned());
+  if (outdated.length)
+    process.stdout.write(`${outdated.length} moves were asked for with another turn, and are made again\n`);
+  // (what was made for it is kept beside, and no longer read)
+  for (const { id } of outdated)
+    for (const what of ['asked', 'made'] as const)
+      if (fs.existsSync(fileOf(what, id))) fs.renameSync(fileOf(what, id), `${fileOf(what, id)}.turned`);
   await working<null>(
     'ask',
     pairs.filter(({ id }) => !fs.existsSync(fileOf('asked', id))),
@@ -143,6 +150,21 @@ const isGone = (made: Against, own: Against): boolean =>
   made.wrong <= own.wrong + LIKED &&
   (made.round < ROUNDABOUT.far * own.round || made.bobs < own.bobs + ROUNDABOUT.bobs);
 
+/** the hips are asked for turned this much otherwise than the pose is set down now, degrees: another move */
+const TURNED = 30;
+/** whether a pair was asked for with the second pose turned another way than it is set down now */
+function isTurned(): (pair: Pair) => boolean {
+  const entries = everyPose();
+  const root = 4 * body.h.parents.indexOf(-1);
+  return ({ id, from, to }) => {
+    if (!fs.existsSync(fileOf('asked', id))) return false;
+    const { between, last } = readOf<Asked>('asked', id);
+    const first = poseOf(body, entries[from] as Entry);
+    const { q } = beside(body, first, poseOf(body, entries[to] as Entry, between.to.otherSide));
+    const near = [0, 1, 2, 3].reduce((sum, k) => sum + (q[root + k] as number) * (last.q[root + k] as number), 0);
+    return 2 * Math.acos(Math.min(1, Math.abs(near))) * (180 / Math.PI) > TURNED;
+  };
+}
 /** of what was made for each pair, the way with the least wrong, if it is to be gone rather than our own */
 export async function waysFrom(pairs: readonly Pair[]): Promise<GeneratedWays> {
   const every = await working<{ ways: GeneratedWay[]; failed: string[] }>('tell', pairs);
