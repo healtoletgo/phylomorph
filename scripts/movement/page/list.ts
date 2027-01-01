@@ -64,6 +64,9 @@ export function pickRandom(list: HTMLElement): void {
   one.scrollIntoView({ block: 'center' });
   one.click();
 }
+/** (where the list has all of them there is nothing to say) */
+const countOf = (found: number, all: number, what: string): string =>
+  found === all ? '' : `${found} of ${all} ${what}`;
 /** fill `list`, and return how many are shown, in words; while the takes are on their way there are none, and a ring turns */
 export function showList(
   list: HTMLElement,
@@ -92,7 +95,7 @@ export function showList(
       return button;
     },
   );
-  return `${found.length} of ${takes.length} takes`;
+  return countOf(found.length, takes.length, 'takes');
 }
 
 /** The library's poses by name, under their positions, and how many were found, in words. A pose and its variants are one row: the
@@ -135,5 +138,5 @@ export function showPoses(
     return button;
   });
   const more = all.length - found.length;
-  return more ? `${found.length} poses · ${more} in-between hidden` : `${found.length} of ${own.length} poses`;
+  return more ? `${found.length} poses · ${more} in-between hidden` : countOf(found.length, own.length, 'poses');
 }

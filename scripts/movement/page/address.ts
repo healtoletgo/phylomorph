@@ -5,7 +5,7 @@ import type { Listed } from './list.ts';
 import { element, say } from './messages.ts';
 
 /** the boxes that an address can tick, by their ids, as Copy lists them */
-const BOXES = ['figure', 'mirror', 'closeups', 'sides', 'wander'] as const;
+const BOXES = ['figure', 'mirror', 'closeups', 'sides', 'loop', 'wander'] as const;
 const KNOWN = ['pack', 'pose', 'from', 'take', 'at', 'pace', 'on', 'look'];
 /** how often it is written, ms: a browser stops a page that writes it all the time */
 const EVERY = 600;
@@ -80,7 +80,10 @@ export function stopAt(at: number, move: Timed): void {
 }
 /** Tick the boxes that the address asks for, as if they were pressed: it is called when the body is where the address wants it. */
 export function tick(): void {
-  for (const name of (new URLSearchParams(location.search).get('on') ?? '').split(',').filter(Boolean)) {
+  const names = (new URLSearchParams(location.search).get('on') ?? '').split(',').filter(Boolean);
+  if (names.includes('loop') && names.includes('wander'))
+    say('The address turns on both loop and wander. Only one can say what comes at the end, so it is the later.');
+  for (const name of names) {
     if (!(BOXES as readonly string[]).includes(name)) {
       say(`The address has on=${name}. It can turn on only ${BOXES.join(', ')}.`);
       continue;

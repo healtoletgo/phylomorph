@@ -7,8 +7,9 @@ import { breathAt, resting } from '../rest.ts';
 import type { Rules } from '../route.ts';
 import { type Between, named, type Posed } from '../take.ts';
 import { choosers } from './choosing.ts';
+import { moves, pressed } from './clocking.ts';
 import type { Ends } from './ends.ts';
-import { keeping, type Placed, type Trip, type Was } from './keeping.ts';
+import { arrived, further, keeping, type Placed, type Trip, type Was } from './keeping.ts';
 import { element, say, words } from './messages.ts';
 import { variants } from './variants.ts';
 
@@ -104,6 +105,8 @@ export function going(
   /** @returns whether it has set off: not if it was sent elsewhere before the way was chosen */
   async function go(entry: number, mirrored: boolean): Promise<boolean> {
     playing = true;
+    // (side by side it has gone there already, on a clock of their own, and goes on from that pose)
+    if (compared() && trip && !(entry === at.entry && mirrored === at.mirrored)) now = arrived(trip);
     if (pack.name()) return goIn(entry);
     if (entry === at.entry && mirrored === at.mirrored) {
       // (it is there, or on its way)
@@ -163,6 +166,8 @@ export function going(
   const whole = ({ entry, mirrored }: typeof at): Pose => poseOf(body, poses[entry] as Entry, mirrored);
   return {
     posed: (): Posed => posed(at),
+    /** whether it is still on the way before, which it finishes first */
+    finishing: (): boolean => !!trip?.lead && trip.lead.gone < trip.lead.until,
     /** whether that way began in the middle of another */
     midway: (): boolean => Boolean(start?.midway),
     /** stand in the one pose and go to the other, or without one before it just stand there */
@@ -197,13 +202,11 @@ export function going(
     /** the body after so many seconds more: it breathes all the while, and once it is there it comes to sway as it stands */
     after(seconds: number): Pose {
       clock += seconds;
-      const arrived = !trip || trip.gone >= trip.to.seconds;
-      sways = Math.max(0, Math.min(1, sways + (arrived ? seconds / SETTLES : -seconds / SETS_OFF)));
-      if (trip && !arrived) {
-        still = 0;
-        if (playing) trip.gone = Math.min(trip.to.seconds, trip.gone + seconds * Number(pace.value));
-        now = trip.to.at(trip.gone);
-      } else if (!choosing && !compared()) {
+      const moving = trip !== null && trip.gone < trip.to.seconds;
+      if (trip && playing && moves(trip.gone, trip.to.seconds)) now = further(trip, seconds * Number(pace.value));
+      sways = Math.max(0, Math.min(1, sways + (!moving ? seconds / SETTLES : -seconds / SETS_OFF)));
+      if (moving) still = 0;
+      else if (!choosing && !compared()) {
         still += seconds;
         if (wander.checked && playing && still > HOLDS)
           void go(oneOf(pack.places()?.filter((i) => i !== at.entry) ?? own), Math.random() < 0.5);
@@ -213,29 +216,29 @@ export function going(
     now: (): Pose => now,
     /** the last way, from its beginning to its end: how long it is, and where on it the body is */
     seconds: (): number => trip?.to.seconds ?? 0,
-    gone: (): number => trip?.gone ?? 0,
-    playing: (): boolean => playing && !!trip && trip.gone < trip.to.seconds,
-    /** go on, or stop where it is; from the end, go the way again */
+    gone: (): number => Math.min(trip?.gone ?? 0, trip?.to.seconds ?? 0),
+    playing: (): boolean => playing && !!trip && moves(trip.gone, trip.to.seconds),
+    /** go on, or stop where it is; from the end, go the way from its beginning */
     play(): void {
       if (!trip) return;
-      if (trip.gone >= trip.to.seconds) [trip.gone, playing] = [0, true];
-      else playing = !playing;
+      const [gone, goes] = pressed(trip.gone, playing, trip.to.seconds);
+      trip.gone = gone;
+      playing = goes;
     },
     seek(to: number): void {
       if (!trip) return;
       [trip.gone, playing] = [Math.min(to, trip.to.seconds), false];
+      delete trip.lead;
       now = trip.to.at(trip.gone);
     },
-    /** the first end of that way: how the body was, or for ways that are compared the whole pose; and the last; and what is between */
+    /** where that way begins, and what it goes through */
     ends(): Ends {
-      const last = { name: named(posed(at)), pose: whole(at) };
-      if (!before || !start) return { first: null, last, by: [] };
+      if (!before || !start) return { first: null, by: [] };
       const name = named(posed(before));
-      const set =
-        start.midway && !compared()
-          ? { name: `On the way to ${name}`, pose: start.pose }
-          : { name, pose: whole(before) };
-      return { first: set, last, by: choosing ? null : (trip?.to.by.slice(0, -1) ?? []) };
+      return {
+        first: start.midway && !compared() ? `midway to ${name}` : name,
+        by: choosing ? null : (trip?.to.by.slice(0, -1) ?? []),
+      };
     },
     /** the two poses of that way */
     between: (): Between | null => before && { from: posed(before), to: posed(at) },

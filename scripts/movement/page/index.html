@@ -56,6 +56,11 @@
       </symbol>
       <symbol id="icon-done" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 6.5" /></symbol>
       <symbol id="icon-other" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" /></symbol>
+      <symbol id="icon-loop" viewBox="0 0 24 24">
+        <path
+          d="M17 2.5L20.5 6 17 9.5M3.5 11.5V9a3 3 0 0 1 3-3h14M7 21.5L3.5 18 7 14.5M20.5 12.5V15a3 3 0 0 1-3 3h-14"
+        />
+      </symbol>
       <symbol id="icon-wander" viewBox="0 0 24 24">
         <path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c5 0 6-10 11-10H21M18 4l3 3-3 3M18 14l3 3-3 3" />
       </symbol>
@@ -94,7 +99,7 @@
         </button>
       </div>
       <div id="listing">
-        <label id="packs">Pack <select id="pack"></select></label>
+        <div id="packs"><select id="pack" aria-label="Pack"></select></div>
         <div id="seeking">
           <input id="search" type="search" placeholder="Search" aria-label="Search the poses or takes">
           <button
@@ -106,9 +111,6 @@
             aria-controls="filters"
           >
             <svg class="icon" aria-hidden="true"><use href="#icon-filter" /></svg><span id="filtered"></span>
-          </button>
-          <button id="random" type="button" title="Random, from this list" aria-label="Random, from this list">
-            <svg class="icon" aria-hidden="true"><use href="#icon-random" /></svg>
           </button>
         </div>
         <div id="filters" hidden></div>
@@ -143,12 +145,20 @@
         </div>
         <header id="title">
           <h1><span id="toward" hidden>To </span><span id="doing">Loading…</span></h1>
+          <div id="names">
+            <span id="first" hidden><span id="from">From </span><span id="first-name"></span></span
+            ><span id="by"></span>
+          </div>
           <p>
             <span id="known"></span>
             <button id="sources" class="quiet" type="button" aria-expanded="false" aria-controls="caption">
               Sources
             </button>
           </p>
+          <div id="sides-row" hidden>
+            <div id="ways"></div>
+            <button id="generate" type="button" hidden>Generate with Kimodo</button>
+          </div>
           <div id="posed" class="group">
             <button id="other" type="button">
               <svg class="icon" aria-hidden="true"><use href="#icon-other" /></svg> Other side
@@ -198,60 +208,58 @@
         <section id="rest" aria-label="More"></section>
         <ul id="messages" role="status"></ul>
       </div>
-      <div id="sides-row" hidden>
-        <div id="ways"></div>
-        <button id="generate" type="button" hidden>Generate with Kimodo</button>
-      </div>
       <div id="bar">
-        <button id="first" class="end" type="button"><canvas></canvas></button>
-        <div id="between">
-          <div id="names"><span id="first-name"></span><span id="by"></span><span id="last-name"></span></div>
+        <div id="time">
           <input id="seek" type="range" min="0" step="any" aria-label="Time">
-          <div id="acts">
-            <button id="library" type="button" title="Library" aria-label="Library" aria-controls="side">
-              <svg class="icon" aria-hidden="true"><use href="#icon-library" /></svg>
+          <label class="toggle" data-tip="Loop"
+            ><input id="loop" type="checkbox" aria-label="Loop"><svg class="icon" aria-hidden="true">
+              <use href="#icon-loop" />
+            </svg></label
+          >
+        </div>
+        <div id="acts">
+          <button id="library" type="button" title="Library" aria-label="Library" aria-controls="side">
+            <svg class="icon" aria-hidden="true"><use href="#icon-library" /></svg>
+          </button>
+          <div id="steering" class="group">
+            <button id="back" type="button" data-tip="Go back" aria-label="Go back">
+              <svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg>
             </button>
-            <div id="timing" class="group">
-              <span id="clock"></span>
-              <select id="pace" aria-label="Pace">
-                <option value="0.25">¼×</option>
-                <option value="0.5">½×</option>
-                <option value="1" selected>1×</option>
-                <option value="2">2×</option>
-                <option value="4">4×</option>
-              </select>
-            </div>
-            <div id="steering" class="group">
-              <button id="back" type="button" data-tip="Go back" aria-label="Go back">
-                <svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg>
-              </button>
-              <button id="play" type="button" data-tip="Pause" aria-label="Pause">
-                <svg class="icon" aria-hidden="true"><use href="#icon-pause" /></svg>
-              </button>
-            </div>
-            <div class="group">
-              <label class="toggle" id="comparing" data-tip="Other ways between the same two poses"
-                ><input id="sides" type="checkbox" aria-label="Side by side" disabled><svg
-                  class="icon"
-                  aria-hidden="true"
-                >
-                  <use href="#icon-sides" />
-                </svg>
-                <span>Side by side</span></label
-              >
-              <label class="toggle" id="wandering" data-tip="Go on to another by itself"
-                ><input id="wander" type="checkbox" aria-label="Go on by itself"><svg class="icon" aria-hidden="true">
-                  <use href="#icon-wander" />
-                </svg>
-                <span>Go on by itself</span></label
-              >
-            </div>
-            <button id="more" type="button" title="More" aria-label="More" aria-controls="rest">
-              <svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg>
+            <button id="play" type="button" data-tip="Pause" aria-label="Pause">
+              <svg class="icon" aria-hidden="true"><use href="#icon-pause" /></svg>
+            </button>
+            <button id="random" type="button" data-tip="Random, from this list" aria-label="Random, from this list">
+              <svg class="icon" aria-hidden="true"><use href="#icon-random" /></svg>
             </button>
           </div>
+          <button id="more" type="button" title="More" aria-label="More" aria-controls="rest">
+            <svg class="icon" aria-hidden="true"><use href="#icon-more" /></svg>
+          </button>
         </div>
-        <button id="last" class="end" type="button"><canvas></canvas></button>
+        <div id="options" class="group">
+          <div id="timing" class="group">
+            <span id="clock"></span>
+            <select id="pace" aria-label="Pace">
+              <option value="0.25">¼×</option>
+              <option value="0.5">½×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+            </select>
+          </div>
+          <label class="toggle" id="comparing" data-tip="Side by side: other ways between the same two poses"
+            ><input id="sides" type="checkbox" aria-label="Side by side" disabled><svg class="icon" aria-hidden="true">
+              <use href="#icon-sides" />
+            </svg>
+            <span>Side by side</span></label
+          >
+          <label class="toggle" id="wandering" data-tip="Go on to another by itself"
+            ><input id="wander" type="checkbox" aria-label="Go on by itself"><svg class="icon" aria-hidden="true">
+              <use href="#icon-wander" />
+            </svg>
+            <span>Go on by itself</span></label
+          >
+        </div>
       </div>
     </main>
     <script type="module" src="main.js"></script>

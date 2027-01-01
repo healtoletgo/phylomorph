@@ -2,13 +2,12 @@
 import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
 import { fitted } from '../fitted.ts';
 import { type Between, type Generated, named } from '../take.ts';
+import { moves, onward, pressed } from './clocking.ts';
 import type { Way } from './going.ts';
 import type { Made } from './keeping.ts';
 import { type Listed, readTake } from './list.ts';
 import { element, get, say, words } from './messages.ts';
 
-/** seconds that all stand still before they go again */
-const HOLDS = 0.8;
 /** the seeds that our own way is tried with, beside the usual one, which has none */
 const SEEDS = [1, 2];
 /** a part of the stage that is this wide for its height has room for a body with its arms out */
@@ -33,6 +32,23 @@ interface Going {
   waysOf: () => Promise<((seed?: number) => Way) | null>;
   /** those of a pack, by who made them, or null where the body keeps to none */
   waysInPack: () => Made[] | null;
+}
+/** a button for each way, to show it or put it away, but for one that is alone */
+function showButtons(row: HTMLElement, ways: readonly Shown[], hidden: Set<string>, changed: () => void): void {
+  row.hidden = ways.length < 2;
+  row.replaceChildren(
+    ...ways.map(({ name }) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+      button.setAttribute('aria-pressed', String(!hidden.has(name)));
+      button.onclick = () => {
+        if (hidden.has(name)) hidden.delete(name);
+        else if (ways.length - hidden.size > 1) hidden.add(name);
+        else return say('One way at least is shown. Pick another before you put this one away.', 'note');
+        changed();
+      };
+      return button;
+    }),
+  );
 }
 /** @param takes those that there are, and whether more can be generated
  * @param changed after it is turned on or off, and @param again reads the takes again */
@@ -92,6 +108,10 @@ export function sideBySide(
       }
     }
   }
+  /** the ways of another pair go from their beginning; the first are where the address has them */
+  function begin(now: Between): void {
+    if (laid && !same(laid, now)) [gone, playing] = [0, true];
+  }
   async function buildAs(mine: number): Promise<void> {
     pair = between();
     if (!pair) {
@@ -100,7 +120,7 @@ export function sideBySide(
     }
     const inPack = waysInPack();
     if (inPack) {
-      if (!laid || !same(laid, pair)) gone = 0;
+      begin(pair);
       [laid, hidden] = [pair, new Set()];
       ways = inPack.map(({ name, more: also, way }) => ({ name, more: also, seconds: way.seconds, at: way.at }));
       return;
@@ -125,7 +145,7 @@ export function sideBySide(
     );
     if (mine !== built) return;
     // (other takes of the same two poses leave it where it is)
-    if (!laid || !same(laid, wanted)) gone = 0;
+    begin(wanted);
     laid = wanted;
     ways = [...made, ...read.filter((one) => one !== null)];
     hidden = new Set(theirs.length ? SEEDS.map((seed) => `Usual, seed ${seed}`) : []);
@@ -145,19 +165,7 @@ export function sideBySide(
         return part;
       }),
     );
-    row.replaceChildren(
-      ...ways.map(({ name }) => {
-        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
-        button.setAttribute('aria-pressed', String(!hidden.has(name)));
-        button.onclick = () => {
-          if (hidden.has(name)) hidden.delete(name);
-          else if (some.length > 1) hidden.add(name);
-          else return say('One way at least is shown. Pick another before you put this one away.', 'note');
-          lay();
-        };
-        return button;
-      }),
-    );
+    showButtons(row, ways, hidden, lay);
     // (a pack has its ways made beforehand)
     const any = waysInPack() !== null || ways.some(({ name }) => name.startsWith('Kimodo'));
     more.hidden = any || !takes().generates;
@@ -210,16 +218,17 @@ export function sideBySide(
     update,
     seconds: longest,
     gone: (): number => Math.min(gone, longest()),
-    playing: (): boolean => playing,
+    playing: (): boolean => playing && moves(gone, longest()),
     play(): void {
-      playing = !playing;
+      const now = pressed(gone, playing, longest());
+      [gone, playing] = now;
     },
     seek(to: number): void {
       [gone, playing] = [to, false];
     },
     /** each body so many seconds later, and the part it is drawn in; one that is there waits for the others */
     after(seconds: number): Side[] {
-      if (playing && !choosing) gone = gone > longest() + HOLDS ? 0 : gone + seconds;
+      if (playing && !choosing) gone = onward(gone, seconds, longest());
       return shown().flatMap((one, i) => {
         const within = parts.children[i];
         return within ? [{ within: within as HTMLElement, sk: fk(body, one.at(Math.min(gone, one.seconds))) }] : [];
@@ -228,7 +237,7 @@ export function sideBySide(
     doing: () => ({
       sideBySide: shown().map(({ name }) => name),
       between: pair,
-      seconds: gone,
+      seconds: Math.min(gone, longest()),
       playing,
       ...(choosing && { choosing }),
     }),
