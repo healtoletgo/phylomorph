@@ -1,6 +1,6 @@
 # Now
 
-**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. The long Kimodo run is over; packs of poses took its place. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: the scene in cut paper (Shawn, 31 December)
 
@@ -8,7 +8,7 @@ Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
-**Shawn: carry out [the plan](design/free.md), in charge, publish often, drive it to zero.** Numbers and tools: [the handoff](history/2026-12-29-performance/README.md).
+**Shawn: carry out [the plan](design/free.md), in charge, publish often, drive it to zero.** [Numbers and tools](history/2026-12-29-performance/README.md).
 
 Live on the 29th, not measured on a phone yet: moving water in kept pictures, smaller programs built side by side, a coarse picture of every direction first. **Two things wait for him:** a Galaxy report (**just the benchmark**, `?eye&benchmark`), which says whether the parts stay and whether to try branch `window`; and his look at the water on the iPhone with `?eye&apart`, after which `SLOW` goes. **Next, without him:** smaller programs still, and the longest first.
 
@@ -29,6 +29,8 @@ The person: stop there unless asked. **Paused:** the standing loop.
 
 ## Waiting for Shawn
 
+- `/poses/` proposes packs. Build none but Core before he says so.
+- Paper: paint the clouds too?
 - Not judged yet: the glowing stone, and glowing rocks' light by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).
 - Stirs and a touch's rings on his iPhone.
@@ -50,11 +52,11 @@ None.
 
 ## Traps
 
-- `npm run quick` takes 8 to 9 of its 10 s, nearly all tests: each file that reads the scene pays a second for its first reading. Next to mend.
+- `npm run quick` takes 9 of its 10 s, nearly all tests: each file that reads the scene takes a second first. Next to mend.
 - A failed `npm run build` leaves the site without `host.js`: run `npm run arising`, then build, before a picture.
 - **Don't wake Codex** (Shawn, 2026-12-25). `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
 - No check opens an older demo (Shawn, 28 December); `land.html` can hang the graphics chip.
-- A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, with nothing else running.
+- A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, nothing else running.
 - A change to what all programs share (`light.wgsl`, group 0) makes Safari build every one anew.
 - If a `gpuEvent` report newer than 2026-12-28-081824 is in `/Library/Logs/DiagnosticReports` or its `Retired`, the graphics chip has hung. Tell Shawn.
 - The meadow's `damping` and `lean` in the estuary are dreamed patches; not drawn yet.
