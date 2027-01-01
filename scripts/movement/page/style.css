@@ -425,7 +425,7 @@ main[data-pack] #posed {
   height: 24px;
 }
 /* (written over a painted sky, and not over the night) */
-.paper :is(#title, #viewing, #parts, #near) {
+.painted :is(#title, #viewing, #parts, #near) {
   --ink: #1f2b22;
   --muted: #3f4c45;
   --surface: #f2efe8;
@@ -433,7 +433,7 @@ main[data-pack] #posed {
   --select: #1c5c7c;
   color: var(--ink);
 }
-.paper [data-tip]::after {
+.painted [data-tip]::after {
   color: #f3eee4;
 }
 #title :is(button, select) {

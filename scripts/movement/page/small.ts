@@ -16,7 +16,7 @@ const PLACES: readonly (readonly [() => HTMLElement, string])[] = [
   [() => toggleOf('figure'), 'rest'],
   [() => toggleOf('mirror'), 'rest'],
   [() => toggleOf('closeups'), 'rest'],
-  [() => toggleOf('paper'), 'rest'],
+  [() => toggleOf('painted'), 'rest'],
   [() => element('copy'), 'rest'],
   [() => element('sources'), 'rest'],
   [() => element('timing'), 'rest'],

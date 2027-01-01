@@ -5,7 +5,17 @@ import type { V } from '../../../src/arising/turns.ts';
 import type { Figure } from '../figure.ts';
 import { relaxer, uncovered } from '../shirt.ts';
 import { closeupsOf, lookedAt } from './closeups.ts';
-import { darkening, FLOOR_FRAGMENT, FLOOR_VERTEX, floorOn, PAINTS, PAPER, type Reach, SUN, shadowed } from './floor.ts';
+import {
+  darkening,
+  FLOOR_FRAGMENT,
+  FLOOR_VERTEX,
+  floorOn,
+  PAINTED,
+  PAINTS,
+  type Reach,
+  SUN,
+  shadowed,
+} from './floor.ts';
 import { type Looked, lookingOn } from './looking.ts';
 import { element, say } from './messages.ts';
 
@@ -31,9 +41,9 @@ in vec3 own;
 uniform vec3 colour;
 uniform vec3 eye;
 uniform bool lit;
-uniform bool paper;
+uniform bool painted;
 out vec4 out_colour;
-${PAPER}
+${PAINTED}
 /** a place for the brush: its strokes go along the trunk, the legs and the arms, which at rest hang a little out */
 vec2 along(vec3 p) {
   float arm = smoothstep(0.17, 0.25, abs(p.x)) * smoothstep(0.8, 0.95, p.y);
@@ -50,7 +60,7 @@ void main() {
   } else if (is.w > 3.5) its = vec3(0.6, 0.28, 0.26);
   vec3 m = normalize(n);
   if (dot(m, eye) < 0.0) m = -m;
-  if (paper) {
+  if (painted) {
     vec2 on = along(own);
     vec2 strokes = strokesAt(on);
     // (the dabs move the edge between light and shade)
@@ -66,8 +76,8 @@ void main() {
 /** a stage narrower than this has its title over the body and not beside it, so the body is under this much of its top, CSS pixels */
 const [NARROW, TITLE] = [600, 84];
 /** which way the light is, and what of the floor's colour its shadow leaves */
-const SHADES: Record<'paper' | 'plain', { sun: V; leaves: V }> = {
-  paper: { sun: SUN, leaves: [0.64, 0.7, 0.85] },
+const SHADES: Record<'painted' | 'plain', { sun: V; leaves: V }> = {
+  painted: { sun: SUN, leaves: [0.64, 0.7, 0.85] },
   plain: { sun: LAMP, leaves: [0.45, 0.45, 0.45] },
 };
 /** how far to the body's left its figure stands, metres */
@@ -85,8 +95,8 @@ export interface Stage {
   draw: (lift: number, figure: Figure | null, over: V, head: V) => void;
   /** draw a body in each of these parts of the stage, all looked at from the same way */
   drawSides: (sides: readonly { within: HTMLElement; sk: Skeleton }[]) => void;
-  /** draw it all as painted paper, or as it is */
-  paper: (on: boolean) => void;
+  /** draw it all painted, or as it is */
+  painted: (on: boolean) => void;
   /** where it is looked at from */
   looked: () => { yaw: number; pitch: number; far: number; mirrored: boolean; byHand: boolean };
   /** see all of these places, as the body goes through them on its move */
@@ -220,11 +230,11 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
 
   const [ground, lines] = ['--stage', '--floor'].map(colourOf) as [V, V];
   const program = linked(gl, VERTEX, FRAGMENT);
-  const [uView, uColour, uEye, uLit, uPaper] = ['view', 'colour', 'eye', 'lit', 'paper'].map((n) =>
+  const [uView, uColour, uEye, uLit, uPainted] = ['view', 'colour', 'eye', 'lit', 'painted'].map((n) =>
     gl.getUniformLocation(program, n),
   );
   const { floor, paint } = floorOn(gl, linked(gl, FLOOR_VERTEX, FLOOR_FRAGMENT), ground, lines);
-  let paper = false;
+  let painted = false;
 
   const meshes = [
     {
@@ -257,19 +267,19 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   let posed: Skeleton | null = null;
   const closeup = closeupsOf(body);
   function drawFloor(view: Float32Array, reach?: Reach): void {
-    floor(view, paper, reach);
+    floor(view, painted, reach);
     gl?.useProgram(program);
-    gl?.uniform1i(uPaper as WebGLUniformLocation, Number(paper));
+    gl?.uniform1i(uPainted as WebGLUniformLocation, Number(painted));
   }
   function drawBody(view: Float32Array, eye: V, lift: number): void {
     if (!posed || !gl) return;
     gl.uniform3fv(uEye as WebGLUniformLocation, eye);
     gl.uniform1i(uLit as WebGLUniformLocation, 0);
     // (the body's shadow shows what it stands on, and what is over the floor)
-    const { sun, leaves } = paper ? SHADES.paper : SHADES.plain;
+    const { sun, leaves } = painted ? SHADES.painted : SHADES.plain;
     darkening(gl, () => drawMeshes(gl, shadowed(view, lift, sun), () => leaves));
     gl.uniform1i(uLit as WebGLUniformLocation, 1);
-    drawMeshes(gl, raised(view, lift), (m) => (paper ? m.paint : m.colour));
+    drawMeshes(gl, raised(view, lift), (m) => (painted ? m.paint : m.colour));
   }
   function drawMeshes(
     on: WebGL2RenderingContext,
@@ -365,9 +375,9 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     fit: lookedFrom.fit,
     look: lookedFrom.look,
     mirrorView: lookedFrom.mirrorView,
-    paper(on) {
+    painted(on) {
       if (on) paint();
-      paper = on;
+      painted = on;
     },
     draw(lift, figure, over, head) {
       const [w, h] = cleared(gl, canvas, ground);
