@@ -735,6 +735,8 @@ html:not(.small) :is(#viewing > *, #library, #random, #bar .toggle) {
   width: 2px;
   height: 16px;
   background: var(--ink);
+  /* (to be seen on the part that is gone as on the rest) */
+  box-shadow: 0 0 0 1.5px var(--bg);
   pointer-events: none;
 }
 main:not([data-kind="pose"]) #passes {

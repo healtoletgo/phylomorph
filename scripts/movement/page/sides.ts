@@ -3,6 +3,7 @@ import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/bo
 import { fitted } from '../fitted.ts';
 import { type Between, type Generated, named } from '../take.ts';
 import { moves, onward, pressed } from './clocking.ts';
+import { markPasses } from './ends.ts';
 import type { Way } from './going.ts';
 import { type Around, type Made, seenOn } from './keeping.ts';
 import { type Listed, readTake } from './list.ts';
@@ -130,7 +131,7 @@ export function sideBySide(
     if (inPack) {
       begin(pair);
       [laid, hidden] = [pair, new Set()];
-      ways = inPack.map(({ name, more: also, way }) => ({ name, more: also, seconds: way.seconds, at: way.at }));
+      ways = inPack.map(({ name, more: also, way }) => ({ name, more: also, ...way }));
       return;
     }
     const wayOf = await waysOf();
@@ -174,6 +175,7 @@ export function sideBySide(
       }),
     );
     showButtons(row, ways, hidden, lay);
+    if (toggle.checked) markPasses(some.flatMap(({ ends }) => ends?.slice(0, -1).map((end) => end / longest()) ?? []));
     // (a pack has its ways made beforehand)
     const any = waysInPack() !== null || ways.some(({ name }) => name.startsWith('Kimodo'));
     more.hidden = any || !takes().generates;

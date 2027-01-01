@@ -221,7 +221,8 @@ function sayPose(
     },
   );
   const pair = trip.between();
-  if (pair && compared) entitle(`${named(pair.from)} → ${named(pair.to)}`, '');
+  // (which side it is, is on a button where there is one way)
+  if (pair && compared) entitle(named(pair.to), '');
 }
 type Opened = Library & Pick<PackAlone, 'offers'>;
 const json = async <T>(url: string): Promise<T> => (await (await get(url)).json()) as T;
@@ -373,7 +374,7 @@ async function start(): Promise<void> {
   };
   const sayMove = (): void => {
     sayPose(trip, all.from, sides.asked(), takes ?? [], played);
-    showEnds(trip.ends(), sides.asked());
+    showEnds(trip.ends());
   };
   async function pick(t: Listed, seconds = 0, plays = true): Promise<void> {
     const mine = ++picked;
