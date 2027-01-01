@@ -68,7 +68,7 @@ await Promise.all([
     entryPoints: [
       'src/arising/plant-pieces.ts',
       'src/arising/plant-rough.ts',
-      'src/arising/paper-painted.js',
+      'src/arising/painting-tile.js',
       'src/arising/reader-worker.js',
       'src/arising/flower-beds.ts',
       'src/arising/draw.js',

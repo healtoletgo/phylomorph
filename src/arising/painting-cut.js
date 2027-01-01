@@ -1,6 +1,6 @@
 // @ts-check
 // Where the scissors go: the land seen from the Eye as sheets, one behind another, each with the line of its upper edge at
-// every bearing (meta/design/paper.md). The Eye only turns, so they are cut once, and again when the land or what grows on
+// every bearing (meta/design/painting.md). The Eye only turns, so they are cut once, and again when the land or what grows on
 // it changes.
 import { PLANT } from './plant-looks.ts';
 import { sea } from './radial.js';

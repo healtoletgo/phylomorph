@@ -1,6 +1,6 @@
 // @ts-check
 // Where the ground hides the foot of what stands on it, as the Eye sees it: the curve of a hill before it, and the earth it is sunk in.
-// (The land's sheets hide only what is behind a whole sheet: paper-cut.js.)
+// (The land's sheets hide only what is behind a whole sheet: painting-cut.js.)
 
 /** places across a rock at which it is asked how high the ground before it comes */
 export const ACROSS = 32;

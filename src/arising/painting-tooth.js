@@ -61,7 +61,7 @@ function stroked(/** @type {Float32Array} */ to) {
 }
 
 /** Paint, put on thick with a flat brush: few broad dabs, each of one tone with its bristles just showing, over what was there. All of them
- * run along the tile, and each form says which way that goes on it (paper-wgsl.js). @param {Float32Array} to */
+ * run along the tile, and each form says which way that goes on it (painting-wgsl.js). @param {Float32Array} to */
 function painted(to) {
   const next = chances(8103);
   for (let n = 0; n < DABS; n++) {

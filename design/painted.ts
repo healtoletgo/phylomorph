@@ -1,8 +1,13 @@
 import fs from 'node:fs';
 import { searchTheDesign, shell } from './shore.ts';
 
-/** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
+/** The pictures of /painted/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
+  [
+    'mountains',
+    'By day: a mountain was just touched, and honey-coloured light runs out from the place over the snow of the peaks round it.',
+    '<b>1 January, 07:07. Mountains and water answer a touch.</b> The ring of light now runs over the hills and mountains, and over the river. Snow is nearly as bright as a screen can be, so there the light is a honey colour in place of a brighter white. From here on this is the Painted look.',
+  ],
   [
     'behind',
     'By day: two long rocks lie behind the curve of the green hill that the person sits on, and a tuft of grass grows on the hill before them.',
@@ -253,63 +258,67 @@ const pictures = PICTURES.map(
     `<figure><a href="${file}.jpg"><img src="${file}.jpg" width="1400" height="900" alt="${alt}"${i > 0 ? ' loading="lazy"' : ''}></a><figcaption>${caption}</figcaption></figure>`,
 );
 
-export const paper = () =>
+export const painted = () =>
   shell({
-    title: 'Cut paper · Phylomorph',
-    description: 'The scene as sheets of cut paper under a real sky: pictures and progress.',
+    title: 'Painted · Phylomorph',
+    description: 'The scene as a painting under a real sky: pictures and progress.',
     head: '<link rel="icon" href="../img/mark.svg" type="image/svg+xml">',
     home: ['../', 'Phylomorph, home'],
     art: '../img/shore/',
     landscape: 'low',
-    nav: `<span class="label">Cut paper</span><ul><li><a href="#try">Try it</a></li><li><a href="#pictures">Pictures</a></li><li><a href="#stands">Where it stands</a></li><li><a href="#hacks">Shortcuts</a></li></ul>
+    nav: `<span class="label">Painted</span><ul><li><a href="#try">Try it</a></li><li><a href="#pictures">Pictures</a></li><li><a href="#stands">Where it stands</a></li><li><a href="#hacks">Shortcuts</a></li></ul>
 <span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../arising/?eye">Open Arising</a></li></ul>`,
     main: `<article class="doc"><div class="head"><p class="lab">Work in progress · 1 January 2027</p>
-<h1>Cut paper</h1><p>The scene as sheets of coloured paper, each with a little shadow on what lies behind it, under the same real sky.</p></div>
+<h1>The Painted look</h1><p>The scene as a brush would paint it, its strokes going the way each material does, under the same real sky. It began as cut paper on 31 December, and was called that in the older pictures here. Ink, Outline and Glow are gone: a scene is Realistic or Painted.</p></div>
 <h2 id="try">Try it</h2>
-<p><a href="../arising/?eye">Open Arising</a>, type <code>look { style = "paper" }</code> in the bar at the bottom, and press Say. The menu has it too, at the top, under <b>Look</b>. It takes some seconds to cut the scene the first time. Then turn, and look up and down.</p>
+<p><a href="../arising/?eye">Open Arising</a>, type <code>look { style = "painted" }</code> in the bar at the bottom, and press Say. The menu has it too, at the top, under <b>Look</b>. It takes some seconds to paint the scene the first time. Then turn, and look up and down.</p>
 <h2 id="pictures">Pictures, the newest first</h2>
 ${pictures.join('\n')}
 <h2 id="stands">Where it stands</h2>
 <h3>Works now</h3>
 <ul><li>The near land in five sheets, one behind another, brushed in olive, sage and ochre, with water laid in them.</li>
-<li>Each tree’s crown as one paper with an outline that comes from its own rough shape. The scene’s own sun or moon lights it as a round form, in broad patches that the brush breaks up. Its trunks and largest limbs are papers too, and the wind sways them a little.</li>
+<li>Each tree’s crown as one shape with an outline that comes from its own rough shape. The scene’s own sun or moon lights it as a round form, in broad patches that the brush breaks up. Its trunks and largest limbs are shapes of their own too, and the wind sways them a little.</li>
 <li>Hills and mountains as broad washes under their own rugged ridges, lit by how the land really lies there. The farther they are, the paler and plainer.</li>
 <li>The ground hides the foot of a rock, by the curve of a hill before it and by the earth it is sunk in.</li>
-<li>The light that runs out from a touch.</li>
+<li>The light that runs out from a touch, over the mountains and the water too.</li>
 <li>Rocks in a few planes, each a little warmer or cooler than the next, which run softly into one another.</li>
 <li>A soft shadow close under each rock, tree and person, besides the ones that the sun casts.</li>
 <li>Honey light and violet shade over all of it.</li>
 <li>One brush over all of it, with a direction for each material: up the trees, down the mountainsides, along the meadow, and crossing on rocks. Few dabs, each of one tone, fainter far off.</li>
 <li>The person, who still moves and breathes, shaded in a few values.</li>
-<li>Shadows on the ground. Paper asks the scene’s own map of where its light reaches, which is made again only when the light or what stands there changes. Mountains take none.</li>
-<li>Hills that turn blue with distance. This is the scene’s own air, not something paper adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
+<li>Shadows on the ground. The painting asks the scene’s own map of where its light reaches, which is made again only when the light or what stands there changes. Mountains take none.</li>
+<li>Hills that turn blue with distance. This is the scene’s own air, not something the painting adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
 <li>The scene’s own sky: clouds, moon, stars and aurora. By day a thin pale wash lies over it, so that its blue goes with the rest.</li></ul>
 <h3>What it costs</h3>
 <p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 to 1.8 ms. Its first version took 2.9, and the scene as it is takes 6.3. Some 0.7 to 0.8 ms of it is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.3. It has not been measured on a phone.</p>
 <p>It is cheap because there is little in it: a pixel asks only which way its form faces there, and how the brush went. The mountains have no geometry of their own at all. The strokes are one small tile, painted once.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
-<p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
-<ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. Paper then asks 92 trees for their rough shapes again, which takes about a third of a second in the background. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>
-<li><b>Which trees to ask is read from the detailed scene’s table,</b> so that has to be built before paper can ask anything.</li>
-<li><b>What to leave out is a rule written by hand.</b> Paper keeps the plants that have a trunk and drops the rest. Asked “what of you shows at this size?”, a reed should answer “nothing” by itself.</li>
-<li><b>Layers are known by name.</b> A list in the drawing code says which of them paper replaces. A new kind of form would have to be added to it.</li>
+<p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. The painting does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and the painting then sets nearly all of it aside.</p>
+<ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. The painting then asks 92 trees for their rough shapes again, which takes about a third of a second in the background. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>
+<li><b>Which trees to ask is read from the detailed scene’s table,</b> so that has to be built before the painting can ask anything.</li>
+<li><b>What to leave out is a rule written by hand.</b> The painting keeps the plants that have a trunk and drops the rest. Asked “what of you shows at this size?”, a reed should answer “nothing” by itself.</li>
+<li><b>Layers are known by name.</b> A list in the drawing code says which of them the painting replaces. A new kind of form would have to be added to it.</li>
 <li><b>Rocks and the person go through full detail.</b> Each rock is drawn once from its detailed shape, and its pieces are cut from that picture. The person is drawn and traced again for every picture.</li>
-<li><b>The tufts of grass are paper’s own.</b> Nothing in the scene says that they are there. They ought to be asked of the scene’s own grass.</li>
-<li><b>Some of the distance is paint.</b> The scene’s own air pales the mountains, and paper pales them further and takes their colours nearer to one violet. The wash over the sky is paint too.</li>
-<li><b>A crown’s swellings are chance.</b> Its outline is asked of the tree, and its light of the scene, but it is taken to be round. Where it swells, and where each stroke lies, is the tree’s own chance and not its real boughs. That strokes go up it is paper’s choice, where a mountain’s follow the land’s real fall.</li>
+<li><b>The tufts of grass are the painting’s own.</b> Nothing in the scene says that they are there. They ought to be asked of the scene’s own grass.</li>
+<li><b>Some of the distance is paint.</b> The scene’s own air pales the mountains, and the painting pales them further and takes their colours nearer to one violet. The wash over the sky is paint too.</li>
+<li><b>A crown’s swellings are chance.</b> Its outline is asked of the tree, and its light of the scene, but it is taken to be round. Where it swells, and where each stroke lies, is the tree’s own chance and not its real boughs. That strokes go up it is the painter’s choice, where a mountain’s follow the land’s real fall.</li>
 <li><b>Mountain light is made bolder than it is.</b> How the land lies is asked of the scene, and then taken to lean more than it does. By day its light is turned to honey, more than the sun’s own colour is.</li>
 <li><b>The land’s distances and tints are fixed numbers</b> that suit this one scene.</li></ul>
-<p>Three parts already work as they should. <b>Each tree is asked for its own rough shape:</b> its form is told that nothing smaller than about a fifteenth of its height is worth making, and paper takes the outline of what comes back. This was a guess until now. The land is asked only how high it is at certain points. The sky is drawn only where no paper hides it.</p>
-<p><b>What would make it right:</b> a look says how fine it needs things, and each form answers at that size with its outline, its colour and where it stands. Trees do this now, when paper asks them. The page does not yet ask that way when it opens. If it did, opening in paper need never make a leaf. That part is a proposal, and it is not built.</p>
+<p>Three parts already work as they should. <b>Each tree is asked for its own rough shape:</b> its form is told that nothing smaller than about a fifteenth of its height is worth making, and the painting takes the outline of what comes back. This was a guess until now. The land is asked only how high it is at certain points. The sky is drawn only where nothing hides it.</p>
+<p><b>What would make it right:</b> a look says how fine it needs things, and each form answers at that size with its outline, its colour and where it stands. Trees do this now, when the painting asks them. The page does not yet ask that way when it opens. If it did, opening as a painting need never make a leaf. That part is a proposal, and it is not built.</p>
 <h3>What the review found</h3>
 <p>Shawn said some edges and shadows were not right, and that it needs no grass or leaves, simpler canopies, and coarse shadows in a second colour. A critic then went through the pictures and was harder on them: shadows like fog, some of them on the sky; rocks sliced by straight lines; mountains smeared into drips; holes in the trees; light rims like vinyl; and half the picture one pale green. The pictures of 12:00 were the first answer. Shawn then asked for less again: single crowns, no grass at all, no flowers, and faint shadows.</p>
 <h3>Next</h3>
-<ul><li>Ask the scene only for what paper needs, in place of the shortcuts above.</li>
+<ul><li>Ask the scene only for what the painting needs, in place of the shortcuts above.</li>
 <li>Measure it on a phone.</li>
-<li>Mist, and movement on the water, are not in paper yet.</li></ul></article>`,
+<li>Mist, and movement on the water, are not painted yet.</li></ul></article>`,
     style:
       fs.readFileSync(new URL('style.css', import.meta.url), 'utf8') +
       'figure{margin:0 0 2em}figure img{display:block;width:100%;height:auto;border-radius:10px}',
     script: searchTheDesign('../design/'),
   });
-export const paperPictures = PICTURES.map(([file]) => `${file}.jpg`);
+export const paintedPictures = PICTURES.map(([file]) => `${file}.jpg`);
+/** The page's address until 1 January 2027, which leads to this one, to the same place on it. */
+export const paperMoved = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Painted · Phylomorph</title>
+<script>location.replace('../painted/' + location.hash);</script>
+<p>This page is now <a href="../painted/">the Painted look</a>.</p></html>`;

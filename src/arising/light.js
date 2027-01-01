@@ -9,7 +9,6 @@ import { RING_NUMBERS } from './ring.js';
  * `surface` is drawn first, on the land and the sea themselves, before the grass: it tests and writes no depth, so what
  * stands there is tested against the ground under it (depth.js).
  * `solid` writes depth. `blended` is drawn after every layer's solid part, premultiplied, and writes none.
- * `under` gives somewhere else to draw the whole picture, or null, and `over` then lays it on the page (look.js).
  * `shade` draws the share of the sun it leaves the ground into the shadow map (shadow.js), whose own bind group is set.
  * `reads` says whether it reads the depth of what is solid in this picture, which costs a pass of its own; `onSolids` is
  * then drawn over what is solid, before anything is blended.
@@ -27,9 +26,7 @@ import { RING_NUMBERS } from './ring.js';
  *   solid?: (pass: GPURenderPassEncoder, format: GPUTextureFormat, rows?: number[]) => void,
  *   blended?: (pass: GPURenderPassEncoder, format: GPUTextureFormat, rows?: number[]) => void, everywhere?: boolean, lights?: boolean, sways?: boolean, live?: boolean,
  *   reads?: () => boolean, onSolids?: (pass: GPURenderPassEncoder, format: GPUTextureFormat) => void,
- *   wanted?: () => boolean, under?: (width: number, height: number, format: GPUTextureFormat) => GPUTextureView | null,
- *   over?: (encoder: GPUCommandEncoder, to: GPUTextureView, format: GPUTextureFormat,
- *     timestampWrites?: GPURenderPassTimestampWrites) => void,
+ *   wanted?: () => boolean,
  *   shade?: (pass: GPURenderPassEncoder) => void, prepare?: (encoder: GPUCommandEncoder) => void,
  *   kept?: ReturnType<typeof import('./water-kept.js').createKept> & {time: () => number | null,
  *     group: () => GPUBindGroup | null, move: (encoder: GPUCommandEncoder, t: number) => void},

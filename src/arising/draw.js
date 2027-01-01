@@ -33,9 +33,9 @@ function counted(pass, drew) {
   return pass;
 }
 
-/** the layers that are the sky's, which paper leaves as they are; and those it takes the place of (paper.js) */
+/** the layers that are the sky's, which paper leaves as they are; and those it takes the place of (painting.js) */
 const SKY = ['moons', 'night', 'clouds'];
-const UNDER_PAPER = ['mist', 'airborne', 'plants', 'water', 'rocks', 'stones', 'people', 'look', 'paper'];
+const UNDER_PAINTING = ['mist', 'airborne', 'plants', 'water', 'rocks', 'stones', 'people', 'painting'];
 /** the most bands that what stands in the picture is cut into: its corners are worked out again for each */
 const PART_BANDS = 8;
 
@@ -144,9 +144,9 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   let solidDepth = /** @type {GPUTextureView | null} */ (null);
   const reach = landSpec ? createReach(device, stats) : null;
   let mask = null;
-  /** While the scene is drawn as paper (paper.js) no way meets the land: the sky's own programs then draw it wherever the paper's
+  /** While the scene is drawn as paper (painting.js) no way meets the land: the sky's own programs then draw it wherever the paper's
    * mask lets them, and are none the wiser. */
-  let papered = false;
+  let isPainted = false;
   const nothing = landSpec
     ? gpu.texture({
         label: 'Arising nowhere',
@@ -157,7 +157,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     : null;
   const nowhere = nothing?.createView() ?? null;
   /** whether the scene is drawn as paper now */
-  const asPaper = () => drawn.find((layer) => layer.instead)?.instead() ?? false;
+  const asPainted = () => drawn.find((layer) => layer.instead)?.instead() ?? false;
 
   function updateBindings(view, sampler) {
     retained = [view, sampler];
@@ -268,7 +268,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     }
     ready = Promise.all([picture, stand()]).then(() => updateBindings(...retained));
     if (landSpec) {
-      const now = { hits: () => (papered ? nowhere : retained[0]), solids: () => solidDepth };
+      const now = { hits: () => (isPainted ? nowhere : retained[0]), solids: () => solidDepth };
       light = createLight(device, landSpec.light, hits.grid, shadow, cover, stirs, now, formats, stats);
       [lightNow, lightSeen] = [light.valued(stirsNow.entries), light.valued(stirsNow.entries)];
     }
@@ -361,9 +361,6 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     yield* step('shadows', () => shadow?.encode(open(), layers));
     if (hits) yield* findLand(width, height, bands, open, writes, step);
     const standing = all ? [...drawn] : drawn.filter((layer) => !layer.live);
-    // the whole picture may be drawn another way: then it is drawn aside first (look.js)
-    const look = standing.find((layer) => layer.under);
-    const aside = look?.under?.(width, height, targetFormat) ?? null;
     yield* step('picking the grass', () => blades && bladesOn && blades.pick(open(), retained[0]));
     yield* prepared(standing, open, step);
     const { pipeline, bindings } = pipelines.get(targetFormat);
@@ -373,7 +370,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     const room = kept ? parts.room(width, height) : null; // (kept in three: made a part at a time, parts.js)
     let [part, rows] = [null, height]; // the part being made, and the rows it has
     /** what is drawn on now: one picture, or of the three first the land, the sky and what is hard */
-    let to = aside ?? view;
+    let to = view;
     // (what is blended may read how far what is solid is: then it has a pass of its own, with the depth kept)
     const reads = (all && !room && !!reach?.wanted()) || standing.some((layer) => layer.reads?.());
     /** `on`: a pass that goes on with the last one's picture and depth */
@@ -399,11 +396,11 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
               }),
         // (a pass in the middle keeps no time: one that asks for neither end is refused, and the picture with it)
         timestampWrites:
-          writes && (opens || (closes && !aside))
+          writes && (opens || closes)
             ? {
                 querySet: writes.querySet,
                 ...(opens && { beginningOfPassWriteIndex: writes.index + 2 }),
-                ...(closes && !aside && { endOfPassWriteIndex: writes.index + 3 }),
+                ...(closes && { endOfPassWriteIndex: writes.index + 3 }),
               }
             : undefined,
       });
@@ -541,15 +538,13 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       });
       yield* finished(standing, { step, open, kept, width, height, bands, placed, all });
     } else yield* region();
-    const ends = writes && { querySet: writes.querySet, endOfPassWriteIndex: writes.index + 3 }; // (the last pass's)
-    if (aside) yield* step('the look', () => look?.over?.(open(), view, targetFormat, ends), 1);
     yield* piece.left();
   }
   /** The scene as cut paper: the sky as ever, where no paper will hide it, then the sheets, and over them what is practised. */
-  function paperDrawing(values, view, targetFormat, width, height, encoder, writes) {
+  function paintedDrawing(values, view, targetFormat, width, height, encoder, writes) {
     const paper = drawn.find((layer) => layer.instead);
     const sky = drawn.filter((layer) => SKY.includes(layer.name));
-    const over = drawn.filter((layer) => !SKY.includes(layer.name) && !UNDER_PAPER.includes(layer.name));
+    const over = drawn.filter((layer) => !SKY.includes(layer.name) && !UNDER_PAINTING.includes(layer.name));
     device.queue.writeBuffer(uniformBuffer, 0, values);
     stats.uploadedBytes += values.byteLength;
     shadow.encode(encoder, layers, true);
@@ -588,9 +583,9 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     // (what another picture was being made of is this one's now)
     apart?.drop();
     const encoder = device.createCommandEncoder();
-    papered = asPaper();
-    if (papered) {
-      paperDrawing(values, view, targetFormat, width, height, encoder, writes);
+    isPainted = asPainted();
+    if (isPainted) {
+      paintedDrawing(values, view, targetFormat, width, height, encoder, writes);
       return encoder;
     }
     for (const _ of drawing(values, view, targetFormat, width, height, { open: () => encoder, writes }));
@@ -630,7 +625,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   /** whether a picture of these values would be the one before it */
   function same(values, width, height) {
     const resized = width !== lastWidth || height !== lastHeight;
-    const hitsChanged = hits && !papered && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
+    const hitsChanged = hits && !isPainted && (lastHitsBuild !== hits.stats.builds || hits.needsBuild(width, height));
     return (
       !resized &&
       !hitsChanged &&
@@ -659,8 +654,6 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       createSwayed(light.context, format, plants),
       ...layers.map((layer) => layer.kept?.build()),
     ]);
-    // (a look is drawn over the whole picture, which then is one)
-    const whole = () => drawn.some((layer) => layer.under && layer.wanted?.());
     const water = () => drawn.find((layer) => layer.kept)?.kept;
     apart = await createApart(device, context, format, stats, swayed, {
       water,
@@ -669,7 +662,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
         if (same(values, width, height)) return null;
         // (as this view has it, now that it is prepared)
         const all = !lively();
-        const into = roomFor(!whole());
+        const into = roomFor(true);
         into.live = !all;
         drew(values, width, height);
         const seen = (way) => placed(view, way, width, height);
@@ -736,7 +729,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     ...{ ready, beside },
     draw,
     /** whether the scene is drawn as cut paper now, or would be if it were cut */
-    asPaper,
+    asPainted,
     makeApart,
     format,
     ...createReadback(device, format, stats, encode, submit),

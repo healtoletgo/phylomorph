@@ -105,8 +105,7 @@ function mountainControls(study, runtime, change, fail) {
   syncSliders(runtime.opening, runtime.opening);
   for (const name of NAMES) el(name).oninput = () => change({ [name]: Number(el(name).value) });
   // (every look the language has, by its own word; the first is none)
-  const lookName = (/** @type {string} */ look) =>
-    look === 'none' ? 'As it is' : look[0].toUpperCase() + look.slice(1);
+  const lookName = (/** @type {string} */ look) => look[0].toUpperCase() + look.slice(1);
   el('look').append(...LOOKS.map((look) => new Option(lookName(look), look)));
   el('look').value = runtime.opening.look;
   el('look').onchange = () => change({ look: el('look').value });

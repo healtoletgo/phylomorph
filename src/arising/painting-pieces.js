@@ -1,7 +1,7 @@
 // @ts-check
 // The outline of a crown, and a rock as a few planes, each with straight sides and turned one way. They are cut once, when what they
 // are of changes.
-import { chances } from './paper-tooth.js';
+import { chances } from './painting-tooth.js';
 
 /** @typedef {{x: number, y: number, by: number}} Corner a corner, and which piece is beside the side that starts there (-1: none) */
 /** @typedef {{at: [number, number], corners: Corner[], chance: number}} Cut */

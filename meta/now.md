@@ -2,9 +2,9 @@
 
 **Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges, and Mudra asks Shawn its own questions. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
-## First: the scene in cut paper (Shawn, 31 December)
+## First: the Painted look (Shawn, 31 December)
 
-Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`design/paper.ts`): add pictures. Each material has its own stroke direction. 1.6 ms, against 6.3. The scene's `visibility` is 60 km, for every look. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
+Live prototype: [`painted.md`](design/painted.md). **He follows it at `/painted/`** (`design/painted.ts`): add pictures. Each material has its own stroke direction. 1.6 ms, against 6.3. The scene's `visibility` is 60 km, for every look. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
@@ -29,7 +29,7 @@ The person: stop there unless asked. **Paused:** the standing loop.
 
 ## Waiting for Shawn
 
-- Paper: painted clouds? Renamed `paint`?
+- Painted clouds?
 - Not judged yet: the glowing stone, and glowing rocks' light by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).
 - Stirs and a touch's rings on his iPhone.

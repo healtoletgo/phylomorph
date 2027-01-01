@@ -1,20 +1,18 @@
-# The scene in cut paper
+# The Painted look
 
-Asked for by Shawn, 2026-12-31. The scene as sheets of coloured paper laid one over another, each with a little shadow on those
-behind it, under the same photorealistic sky. One can still turn and look up and down. Snow shows on the mountains, the clouds
-pass, and trees sway a little. No bark, no single leaves, no shading of round things. It is to have the look and feel of Bell &
-Silence, and to be far cheaper to draw than the scene as it is.
+Asked for by Shawn as cut paper, 2026-12-31, and led by him step by step to paint. On 1 January 2027 he named it: the scene is drawn **Realistic** or
+**Painted**, and the other looks (Ink, Outline, Glow) are gone. The scene stays as it is; only how it is drawn changes. One can still turn and look up
+and down, snow shows, clouds pass and trees sway a little. No bark and no single leaves. It is far cheaper to draw than the realistic scene.
 
-It is **not** an image filter. Ink, Outline and Glow read the finished picture and redraw it, so they cost the whole picture and
-more. This one never draws that picture.
+It is **not** an image filter: it never draws the realistic picture. In this page and the code, “paper” is what is painted on, and “a sheet” is a flat
+piece of the picture that lies before others.
 
 ## What it says
 
-    look { name = "Paper"; style = "paper" }
+    look { name = "Painted"; style = "painted" }
 
-`style` has four words now: `none`, `ink`, `outline`, `glow`. This adds a fifth. It is a leaf of the menu "Looks", can be said as a
-line, and can be in a score, as the others can. The comment on `look` in the library reads "ink" (washes of ink) and "paper" (sheets of
-cut paper), so that paper has one meaning. The menu has a select, **Look**, at its top (Shawn, 1 January), with every look there is.
+`style` is `"realistic"` or `"painted"`; any other word is refused, and there is no default. It is a leaf of the menu "Looks", can be said as a line, and
+can be in a score. The page's menu has a select, **Look**, at its top. Every label is the word itself with a capital.
 
 ## How it is made
 
@@ -34,11 +32,11 @@ is named in the messages, never left out silently.
   lies between flat vector art and shaded 3D: natural light on the forms as they are, in broad patches with softly broken edges.
 - **A crown** is one paper (`crownLine`), lit as a round form: which way it faces comes from how far to its side a pixel is and how its
   outline widens there, with a few broad swellings fixed to the crown (`crown_fs`).
-- **Rocks** are cut once into a few planes (`paper-pieces.js`). Each corner has the mean light of the
+- **Rocks** are cut once into a few planes (`painting-pieces.js`). Each corner has the mean light of the
   planes that meet there, and a plane goes from that to its own in its middle, so no line shows between two.
 - **Hills and mountains** have no pieces: the land's own program washes them (`rangeAt`), by how the land lies there (`facings`, closer up than for near land), under their
   own ridges (`ridged` only takes the spikes off).
-- **One brush** (`brushed`) goes over every colour: few, broad, opaque dabs of one tone (`painted` in `paper-tooth.js`). In the
+- **One brush** (`brushed`) goes over every colour: few, broad, opaque dabs of one tone (`painted` in `painting-tooth.js`). In the
   tile they all run along x, and each material says which way that is on it (Shawn, 1 January: one diagonal everywhere looked like a filter): up
   a crown and a little round it, down a mountain as it falls (`downhill`, the nearest two of eight ways), along the meadow over its rises, short and
   crossing on rocks. On crowns they stay fainter than the broad folds of light. Soft,
@@ -47,15 +45,15 @@ is named in the messages, never left out silently.
 - **Distance**: the farther, the paler, plainer and nearer to one violet (`rangeAt`), with less grain (`plainer`).
 - **Ground**: a soft dark lies close under each form (`under_fs`), and a few tufts stand by near rocks (`tuftsBy`). Those few blades are
   asked for; no others are.
-- **The paper itself** is one tile of brush strokes and grain (`paper-tooth.js`), fixed to the directions one looks in.
+- **The paper itself** is one tile of brush strokes and grain (`painting-tooth.js`), fixed to the directions one looks in.
 - **Shadows on the ground** (Shawn, 31 December) are the scene's own map of them (`shadow.js`, `groundPast`), asked for each place on the
   near land by how far off it is (`facings`, last number). Paper asks for whole shapes (`encode`, `plain`): no gaps in a crown.
 - **The air** is the scene's own (`visibility`).
 - **Rocks and people** have the outline that the scene's own have.
-- **The ground hides the foot of a rock** (`paper-ground.js`, Shawn, 1 January): the land's sheets hide only what is behind a whole sheet, and a hill is often
+- **The ground hides the foot of a rock** (`painting-ground.js`, Shawn, 1 January): the land's sheets hide only what is behind a whole sheet, and a hill is often
   the front of one. So each rock has a line, at 32 places across it, under which the ground is before it. Tufts grow where they can be seen.
 - **A touch's ring of light** (`ringOver`): the picture's depth is only the order of the sheets, so each paper lights itself, by where it really is and as
-  round as its form is; `reached` says how far off a pressed form is.
+  round as its form is, mountains and water too; `reached` says how far off a pressed form is.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.
 - **The wind** bends a tree's sheet from its foot.
 - **A sheet has one depth.** A form stands before it or behind it, and is never sliced by it.
@@ -65,11 +63,10 @@ The hour, the season, the snow line and the weather change the papers' colours a
 
 ## Language check
 
-- **Words:** one new value, `paper`, for `style`. It means the scene made of cut sheets. The library's comment on "ink" says "washes
-  on paper", which there is only what the ink lies on; no word of the language is spelled `paper` today, and a paper birch is a plant.
+- **Words:** `style` is `realistic` or `painted`, one word for each everywhere. Orin reviewed both on 1 January.
 - **Kinds:** none new. It is a `look`, so it is named, listed in a menu, said, and put in a score as every look is.
 - **Kernel:** nothing. `look` sets the one word that says how the whole picture is drawn.
-- **Second paths:** none for whoever writes. Inside, the first three are drawn over the finished picture and this one in place of it.
+- **Second paths:** none for whoever writes. Inside, it is drawn in place of the realistic picture.
 - **Holes:** a form cannot have a look of its own, as before. Practices and words stay drawn as they are, over the paper.
 
 ## Where this stands (2026-12-31)
@@ -77,17 +74,17 @@ The hour, the season, the snow line and the weather change the papers' colours a
 Orin reviewed it: build it, once it says that outlines change; colours come from each form's own matter, and one cutter serves every
 form. Built as a prototype:
 
-- `paper-cut.js` cuts the land's 11 sheets, their water and their far woods, a few milliseconds at a time.
-- `paper.js` takes the larger trees' numbers, lays rocks and people flat in small pictures, and cuts again what changes.
-- `paper-wgsl.js` is how it looks: a program each for the land, for trees, and for rocks and people.
-- `paperDrawing` in `draw.js` draws the sky, then the paper; nothing else of the scene is drawn.
+- `painting-cut.js` cuts the land's 11 sheets, their water and their far woods, a few milliseconds at a time.
+- `painting.js` takes the larger trees' numbers, lays rocks and people flat in small pictures, and cuts again what changes.
+- `painting-wgsl.js` is how it looks: a program each for the land, for trees, and for rocks and people.
+- `paintedDrawing` in `draw.js` draws the sky, then the paper; nothing else of the scene is drawn.
 
 ## Shortcuts that stand against the principle (Shawn asked for these to be named, 31 December)
 
 A look should ask the scene, and only what is asked be worked out ([economy](../principles.md)). Each picture nearly keeps to
-that; opening does not. The list is public, at `/paper/#hacks` (`design/paper.ts`): the detailed scene is built whole and set aside
+that; opening does not. The list is public, at `/painted/#hacks` (`design/painted.ts`): the detailed scene is built whole and set aside
 (854,042 pieces of plants); which trees to ask is read from the detailed plants' table;
-`isTree` stands in for “too fine to show”; `UNDER_PAPER` knows layers by name; rocks and people are traced from full detail; the
+`isTree` stands in for “too fine to show”; `UNDER_PAINTING` knows layers by name; rocks and people are traced from full detail; the
 distances in `ENDS` are fixed.
 
 Trees are now asked at a coarse size, as all should be (`roughly`, in `plant-shapes.ts`). **Proposal, not built, and Orin's to review

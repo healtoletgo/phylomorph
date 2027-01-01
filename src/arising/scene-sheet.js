@@ -37,7 +37,7 @@ const STATE = {
   snowLine: ['Snow line', (n) => `${Math.round(n)} m`],
   lift: ['Summit raised', (n) => `${Math.round(n)} m`],
   layers: ['Shown within the body', (names) => names.join(', ') || 'nothing'],
-  look: ['Look', (name) => (name === 'none' ? 'as it is' : name)],
+  look: ['Look', (name) => name],
 };
 
 /** @param {string} id @param {[string, string][]} rows */

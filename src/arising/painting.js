@@ -1,4 +1,4 @@
-// The scene as sheets of cut paper under its own sky (meta/design/paper.md). It takes the place of the land, the grass, the
+// The scene as sheets of cut paper under its own sky (meta/design/painting.md). It takes the place of the land, the grass, the
 // water, the plants, the rocks and the people, none of which is drawn while it is on: that is why it costs so little.
 
 import { formChance } from '../language/hash.ts';
@@ -6,10 +6,10 @@ import { LAID as BLEND, FORMAT } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { message } from './messages.js';
 import { programAt, withMore } from './painted.ts';
-import { cutLand, ENDS, FACE_HIGH, FACE_ROUND, facings, HILLS, isTree, ROUND, SHEETS } from './paper-cut.js';
-import { coveredTo, linesBefore } from './paper-ground.js';
-import { crownLine, FACET, rockPieces } from './paper-pieces.js';
-import { chances, TOOTH } from './paper-tooth.js';
+import { cutLand, ENDS, FACE_HIGH, FACE_ROUND, facings, HILLS, isTree, ROUND, SHEETS } from './painting-cut.js';
+import { coveredTo, linesBefore } from './painting-ground.js';
+import { crownLine, FACET, rockPieces } from './painting-pieces.js';
+import { chances, TOOTH } from './painting-tooth.js';
 import {
   CARD_NUMBERS,
   CARD_WGSL,
@@ -22,7 +22,7 @@ import {
   UNDER_NUMBERS,
   WOOD_CORNERS,
   WOOD_NUMBERS,
-} from './paper-wgsl.js';
+} from './painting-wgsl.js';
 import { LAID as BODY, BUFFERS } from './people.js';
 import { pictures, shrinking } from './pictures.js';
 import { PLACES, PLANT, WAYS } from './plant-looks.ts';
@@ -86,7 +86,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   const layoutOf = (label, entries) =>
     device.createBindGroupLayout({
       label,
-      // (and the paper itself: paper-tooth.js)
+      // (and the paper itself: painting-tooth.js)
       entries: [
         ...entries.map((entry, binding) => ({ ...entry, binding })),
         // (and the ring of light that runs out from a touch: ring.js)
@@ -98,38 +98,38 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   const map = { visibility: FRAGMENT, texture: { sampleType: /** @type {const} */ ('unfilterable-float') } };
   const list = { visibility: both, buffer: { type: /** @type {const} */ ('read-only-storage') } };
   const numbers = { visibility: both, buffer: {} };
-  const land = layoutOf('Arising paper land', [map, map, numbers, map]);
-  const form = layoutOf('Arising paper', [list, list, list, list, list]);
-  const card = layoutOf('Arising paper people', [
+  const land = layoutOf('Arising painting land', [map, map, numbers, map]);
+  const form = layoutOf('Arising painting', [list, list, list, list, list]);
+  const card = layoutOf('Arising painting people', [
     list,
     map,
     { visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
     { visibility: FRAGMENT, sampler: {} },
   ]);
   const one = device.createBindGroupLayout({
-    label: 'Arising paper cut',
+    label: 'Arising painting cut',
     entries: [{ binding: 0, visibility: both, buffer: {} }],
   });
   const { NOISE } = await import('./noise.js');
   const [landed, formed, carded, rocked, bodied] = await Promise.all([
-    compileWGSL(device, 'Arising paper land', code + NOISE + LAND_WGSL(estuary.materials)),
-    compileWGSL(device, 'Arising paper', code + NOISE + FORM_WGSL(estuary.materials, programs)),
-    compileWGSL(device, 'Arising paper people', code + NOISE + CARD_WGSL(estuary.materials, programs)),
+    compileWGSL(device, 'Arising painting land', code + NOISE + LAND_WGSL(estuary.materials)),
+    compileWGSL(device, 'Arising painting', code + NOISE + FORM_WGSL(estuary.materials, programs)),
+    compileWGSL(device, 'Arising painting people', code + NOISE + CARD_WGSL(estuary.materials, programs)),
     compileWGSL(
       device,
-      'Arising paper rocks',
+      'Arising painting rocks',
       CUT(
         '',
         '@location(0) place: vec4f, @location(1) face: vec4f',
         'vec3f(place.xy, -place.z)',
         'vec4f(vec3f(face.xy, -face.z) * 0.5 + 0.5, floor(place.w))',
-        // (how far off it is there, from its nearest to its farthest: paper-ground.js)
+        // (how far off it is there, from its nearest to its farthest: painting-ground.js)
         '(130.0 + 125.0 * clamp((2.0 * c.clip.z - 1.0) * length(cut.foot.xz) / (2.0 * cut.size.x) + 0.5, 0.0, 1.0)) / 255.0',
       ),
     ),
     compileWGSL(
       device,
-      'Arising paper people',
+      'Arising painting people',
       CUT(
         bodies.code + BODY + MARKED,
         'c: Laid',
@@ -149,7 +149,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   const make = async (name, format, layouts, module, [vs, fs], target, depthStencil, more = {}) => {
     const { buffers = [], ...rest } = more;
     const pipeline = await device.createRenderPipelineAsync({
-      label: `Arising paper ${name} ${format}`,
+      label: `Arising painting ${name} ${format}`,
       layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
       vertex: { module, entryPoint: vs, buffers },
       fragment: { module, entryPoint: fs, targets: [{ format, ...target }] },
@@ -180,7 +180,8 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   ]);
   const get = (/** @type {string} */ name, format = 'rgba8unorm') => {
     const found = made.get(name + format);
-    if (!found) throw new Error(`Paper: nothing draws "${name}" in ${format}. The formats are ${formats.join(', ')}.`);
+    if (!found)
+      throw new Error(`Painting: nothing draws "${name}" in ${format}. The formats are ${formats.join(', ')}.`);
     return found;
   };
   return { get, land, form, card, one };
@@ -387,12 +388,12 @@ const linear = (/** @type {number[]} */ colour) => [...colour.map((x) => x ** 2.
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the sheets, what cuts them and what lays them are one layer
-export function createPaper(context, { things, bodies, state, layer, fail }) {
+export function createPainting(context, { things, bodies, state, layer, fail }) {
   const { device, stats } = context;
   const gpu = allocator(device, stats);
   const { UNIFORM, STORAGE, COPY_DST } = GPUBufferUsage;
   const { TEXTURE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
-  const wanted = () => state().look === 'paper';
+  const wanted = () => state().look === 'painted';
   /** @type {Awaited<ReturnType<typeof pipelinesOf>> | null} */
   let drawn = null;
   /** what paints rocks and people, as the programs above have it @type {readonly string[]} */
@@ -409,7 +410,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
   let failed = '';
   /** the plants' own table is made anew when others stand @type {Map<any, number>} */
   const tables = new Map();
-  const paper = gpu.buffer({ label: 'Arising paper', size: 32, usage: UNIFORM | COPY_DST });
+  const paper = gpu.buffer({ label: 'Arising painting', size: 32, usage: UNIFORM | COPY_DST });
   // the paper itself, made when it is first asked for
   /** @type {GPUTexture | null} */
   let tile = null;
@@ -419,10 +420,10 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
   });
   async function paperItself() {
     /** @type {Uint8Array<ArrayBuffer>[]} */
-    const copies = await ask('paper-painted', 'Painting the paper itself', null);
+    const copies = await ask('painting-tile', 'Painting the brush’s strokes', null);
     const usage = TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
     const made = gpu.texture({
-      ...{ label: 'Arising paper itself', format: 'rgba8unorm', size: [TOOTH, TOOTH] },
+      ...{ label: 'Arising painting itself', format: 'rgba8unorm', size: [TOOTH, TOOTH] },
       ...{ mipLevelCount: copies.length, usage },
     });
     for (const [mipLevel, data] of copies.entries()) {
@@ -435,10 +436,10 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
   async function readBack(texture, count) {
     const each = 4 * SIDE * SIDE;
     const buffer = gpu.buffer({
-      ...{ label: 'Arising paper rocks', size: each * count },
+      ...{ label: 'Arising painting rocks', size: each * count },
       usage: GPUBufferUsage.MAP_READ | COPY_DST,
     });
-    const encoder = device.createCommandEncoder({ label: 'Arising paper rocks' });
+    const encoder = device.createCommandEncoder({ label: 'Arising painting rocks' });
     encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: 4 * SIDE, rowsPerImage: SIDE }, [
       SIDE,
       SIDE,
@@ -472,11 +473,11 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     return texture;
   };
   const deep = (/** @type {number} */ side) =>
-    gpu.texture({ label: 'Arising paper depth', size: [side, side], format: FORMAT, usage: RENDER_ATTACHMENT });
+    gpu.texture({ label: 'Arising painting depth', size: [side, side], format: FORMAT, usage: RENDER_ATTACHMENT });
   /** Lays one form flat in its own picture. @param {GPUCommandEncoder} encoder @param {GPUTexture} to @param {number} at which of them */
   function cutOne(encoder, to, at, depth, pipeline, uniform, paint) {
     const pass = encoder.beginRenderPass({
-      label: 'Arising paper cut',
+      label: 'Arising painting cut',
       colorAttachments: [
         {
           view: to.createView({ dimension: '2d', baseArrayLayer: at, arrayLayerCount: 1, mipLevelCount: 1 }),
@@ -493,7 +494,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     pass.end();
   }
   const uniformOf = (/** @type {any} */ card) => {
-    const buffer = gpu.buffer({ label: 'Arising paper cut', size: 32, usage: UNIFORM | COPY_DST });
+    const buffer = gpu.buffer({ label: 'Arising painting cut', size: 32, usage: UNIFORM | COPY_DST });
     const write = (/** @type {any} */ { foot, half, tall }) =>
       device.queue.writeBuffer(buffer, 0, Float32Array.of(...foot, 0, half, tall, 0, 0));
     write(card);
@@ -520,7 +521,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const known = new Map(plants.map((one) => [key([one.x, one.z, one.height]), one]));
     const trees = rows.map((row) => {
       const found = known.get(key([row[0], row[2], row[3]]));
-      if (!found) throw new Error(`Paper: no plant was asked for at ${row[0]}, ${row[2]}, and one stands there.`);
+      if (!found) throw new Error(`Painting: no plant was asked for at ${row[0]}, ${row[2]}, and one stands there.`);
       return found;
     });
     const feet = rows.map((row) => [...row.subarray(0, 3)]);
@@ -558,10 +559,10 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
       .sort((a, b) => b.angle - a.angle)
       .slice(0, ROCKS);
     const stones = gpu.texture({
-      ...{ label: 'Arising paper rocks', format: 'rgba8unorm', size: [SIDE, SIDE, Math.max(1, rocks.length)] },
+      ...{ label: 'Arising painting rocks', format: 'rgba8unorm', size: [SIDE, SIDE, Math.max(1, rocks.length)] },
       usage: RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-    const encoder = device.createCommandEncoder({ label: 'Arising paper rocks' });
+    const encoder = device.createCommandEncoder({ label: 'Arising painting rocks' });
     const depth = deep(SIDE);
     const held = rocks.map(({ box, lay }, k) => {
       const [w, e, low, high, s, n] = box;
@@ -581,7 +582,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
       const pieces = rockPieces({ ...card, chance }, seen[k], SIDE);
       cards.push({ ...card, chance, pieces, covers: covers[k], clothes: painted(rocks[k].r), from: 'rocks' });
     }
-    const people = pictures(gpu, 'Arising paper people', PERSON, Math.max(1, things.people.length));
+    const people = pictures(gpu, 'Arising painting people', PERSON, Math.max(1, things.people.length));
     const persons = things.people.map((/** @type {any} */ person, /** @type {number} */ i) => {
       const card = personAt(i);
       cards.push({ ...card, layer: i, person: 1, from: 'people', i });
@@ -603,7 +604,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const listed = (of, each, numbers) => {
       for (const [k, card] of of.entries()) card.at = k;
       const size = 4 * each * Math.max(1, of.length);
-      const buffer = gpu.buffer({ label: 'Arising paper', size, usage: STORAGE | COPY_DST });
+      const buffer = gpu.buffer({ label: 'Arising painting', size, usage: STORAGE | COPY_DST });
       device.queue.writeBuffer(buffer, 0, Float32Array.from(of.flatMap(numbers)));
       return buffer;
     };
@@ -640,7 +641,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
         first += list.length;
         return { first: (3 * (first - list.length)) / FACET, count: (3 * list.length) / FACET };
       });
-      const buffer = gpu.buffer({ label: 'Arising paper pieces', size: all.byteLength, usage: STORAGE | COPY_DST });
+      const buffer = gpu.buffer({ label: 'Arising painting pieces', size: all.byteLength, usage: STORAGE | COPY_DST });
       device.queue.writeBuffer(buffer, 0, all);
       return { buffer, places: places_ };
     };
@@ -648,9 +649,9 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const facets = triangles(formed.map((card) => card.pieces));
     for (const [n, card] of formed.entries()) card.drawn = facets.places[n];
     const sheets = [
-      table('Arising paper edges', 'rgba32float', 4, withGround(lines.edges), [ROUND, SHEETS + 2]),
-      table('Arising paper water', 'rg32float', 2, lines.water),
-      table('Arising paper facings', 'rgba32float', 4, faces, [FACE_ROUND, FACE_HIGH]),
+      table('Arising painting edges', 'rgba32float', 4, withGround(lines.edges), [ROUND, SHEETS + 2]),
+      table('Arising painting water', 'rg32float', 2, lines.water),
+      table('Arising painting facings', 'rgba32float', 4, faces, [FACE_ROUND, FACE_HIGH]),
     ];
     const itself = [
       { binding: 7, resource: { buffer: context.ring } },
@@ -696,7 +697,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     cut(from)
       .catch((error) => {
         failed = from;
-        fail(error, 'Cutting the scene out of paper, which goes on being drawn as it was');
+        fail(error, 'Painting the scene, which goes on being shown as it was');
       })
       .finally(() => {
         if (cutting === from) cutting = '';
@@ -714,7 +715,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const key = [format, ...seen].join();
     const kept = bundles.get(key);
     if (kept) return kept;
-    const label = 'Arising paper sheets';
+    const label = 'Arising painting sheets';
     const pass = device.createRenderBundleEncoder({ label, colorFormats: [format], depthStencilFormat: FORMAT });
     pass.setBindGroup(0, context.group);
     for (const { from, i, at, wood, firstWood, under, drawn: own } of laid.cards) {
@@ -741,12 +742,12 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
   }
   let told = false;
   return {
-    name: 'paper',
+    name: 'painting',
     /** Whether the picture is to be drawn as paper now, and there is some to draw. */
     instead() {
       if (!wanted()) return false;
       keepUp();
-      if (!laid && !told) message('The scene is being cut out of paper. Mist and moving water are not in it yet.');
+      if (!laid && !told) message('The scene is being painted. Mist and moving water are not in it yet.');
       told = true;
       return laid !== null;
     },

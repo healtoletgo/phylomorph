@@ -1,12 +1,12 @@
 // @ts-check
-// How the sheets of cut paper look (paper.js): the land's, mountains too, all in one program for the whole picture; crowns;
-// the planes that rocks are cut into (paper-pieces.js); and trunks and people. One brush goes over all of it, from one tile of
-// strokes (paper-tooth.js).
+// How the sheets of cut paper look (painting.js): the land's, mountains too, all in one program for the whole picture; crowns;
+// the planes that rocks are cut into (painting-pieces.js); and trunks and people. One brush goes over all of it, from one tile of
+// strokes (painting-tooth.js).
 import { SOLID_PAINTED_WGSL } from './painted.ts';
-import { ENDS, FACE_HIGH, FACE_LOW, FACE_ROUND, FACE_TOP, HILLS, NARROWS, ROUND, SHEETS } from './paper-cut.js';
-import { ACROSS } from './paper-ground.js';
-import { ROWS } from './paper-pieces.js';
-import { TILES, TOOTH } from './paper-tooth.js';
+import { ENDS, FACE_HIGH, FACE_LOW, FACE_ROUND, FACE_TOP, HILLS, NARROWS, ROUND, SHEETS } from './painting-cut.js';
+import { ACROSS } from './painting-ground.js';
+import { ROWS } from './painting-pieces.js';
+import { TILES, TOOTH } from './painting-tooth.js';
 import { PLACES } from './plant-looks.ts';
 import { RING } from './ring.js';
 
@@ -15,8 +15,13 @@ const PAPER = (materials) => {
   const vec = (/** @type {number[]} */ c) => `vec3f(${c.map((x) => x.toFixed(4)).join(', ')})`;
   return /* wgsl */ `${RING}
 @group(1) @binding(7) var<uniform> ring: Ring;
-/** the light of the ring that runs out from a touch, on a colour */
-fn ringed(colour: vec3f, much: f32) -> vec3f { return colour * (1.0 + ringLight(much, ring)); }
+/** The light of the ring that runs out from a touch, on a colour. What is bright already, as snow by day, turns to honey and keeps its strokes */
+fn ringed(colour: vec3f, much: f32) -> vec3f {
+  let lit = colour * (1.0 + ringLight(much, ring));
+  let top = max(lit.r, max(lit.g, lit.b));
+  if top <= 1.0 { return lit; }
+  return mix(lit / top, colour * vec3f(1.06, 0.90, 0.60), min(1.1 * (top - 1.0), 0.85));
+}
 // the snow line, whether there is any, the Eye's height over the sea; the river's colour
 struct Paper { snow: vec4f, water: vec4f }
 const ROUND = ${ROUND};
@@ -51,7 +56,7 @@ fn stepped(x: f32, steps: f32, soft: f32) -> f32 {
 fn fill_() -> vec3f { return fill_evaluate(vec3f(0.0, 0.8, 0.6)) * vec3f(1.56, 1.32, 1.24); }
 /** What is far is painted plainer: its grain is fainter */
 fn plainer(far: f32) -> f32 { return mix(1.0, 0.25, smoothstep(2.0, 8.0, log(max(far, 1.0)))); }
-/** the paper they are painted on, its rough side up (paper-tooth.js): one tile, over and over, fixed to the directions one looks in */
+/** the paper they are painted on, its rough side up (painting-tooth.js): one tile, over and over, fixed to the directions one looks in */
 @group(1) @binding(8) var tooth: texture_2d<f32>;
 @group(1) @binding(9) var tiled: sampler;
 const TILED = ${TILES}.0 / TURN;
@@ -136,6 +141,24 @@ fn facingAt(turn: f32, slope: f32, k: i32, b: Bearing) -> vec4f {
   if most <= 0.0 { return vec4f(0.0, 1.0, 0.0, mix(lies.x, lies.y, 0.5)); }
   return vec4f(sum.xyz / most, exp(sum.w / most) - 1.0);
 }
+/** How much of the ring is on a sheet's land or water there. Its distance goes evenly from one cell of the facings to the next, whichever
+ * sheet each is of, and is held to where this sheet lies: a jump in it would show as a straight edge in the light. */
+fn ringOn(way: vec3f, turn: f32, slope: f32, k: i32, b: Bearing) -> f32 {
+  if ring.strong <= 0.0 { return 0.0; }
+  let p = vec2f(fract(turn / TURN) * FACE_SIZE.x, (rowOf(atan(slope)) - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW)) * FACE_SIZE.y) - 0.5;
+  let f = fract(p);
+  var sum = vec2f(0.0);
+  for (var i = 0; i < 4; i++) {
+    let o = vec2i(i & 1, i >> 1u);
+    let at = vec2i(floor(p)) + o;
+    let one = textureLoad(faces, vec2i((at.x + i32(FACE_SIZE.x)) % i32(FACE_SIZE.x), clamp(at.y, 0, i32(FACE_SIZE.y) - 1)), 0).w;
+    // (the sky is no distance off)
+    sum += vec2f(one, 1.0) * mix(1.0 - f.x, f.x, f32(o.x)) * mix(1.0 - f.y, f.y, f32(o.y)) * step(0.001, one);
+  }
+  let lies = vec2f(select(0.0, edgeAt(b, max(k - 1, 0)).y, k > 0), edgeAt(b, k).y);
+  let off = select(lies.y, exp(sum.x / max(sum.y, 1e-6)) - 1.0, sum.y > 1e-6);
+  return ringAt(way / max(length(way.xz), 1e-4) * clamp(off, lies.x, lies.y), ring);
+}
 const WAYS = 8.0;
 /** strokes that run one of the eight ways there are (a whole even number of tiles to a round, so that they meet) */
 fn runningAt(on: vec2f, way: f32) -> vec2f {
@@ -190,7 +213,7 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
   }
   let light = lit.direct * share * mix(0.26, 1.0, past) + 1.2 * lit.fill;
   let lit_ = shown(weathered(colour * brushed(vec2f(turn * 2.0 / 3.0, 1.6 * slope), out_, 0.85 * brush) * light, way * far));
-  return ringed(lit_, ringAt(way / level * out_, ring));
+  return ringed(lit_, ringOn(way, turn, slope, k, b));
 }
 /** Hills and mountains are washes: broad light, by how the land lies there, and the air before them. */
 fn rangeAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, lit: Whole, land: vec4f) -> vec3f {
@@ -229,7 +252,9 @@ fn rangeAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, lit: Whole, la
   let pale = (0.30 * lit.direct + shade) * vec3f(0.60, 0.56, 0.66) * mix(0.80, 1.0, behind);
   let far = ENDS[k];
   let its = mix(light, pale, plain + mix(0.05, 0.14, behind));
-  return shown(weathered(its * brushed(on, far, brush), way / max(length(way.xz), 1e-4) * (0.6 * far)));
+  let level = max(length(way.xz), 1e-4);
+  let lit_ = shown(weathered(its * brushed(on, far, brush), way / level * (0.6 * far)));
+  return ringed(lit_, ringOn(way, turn, slope, k, b));
 }
 fn paintedAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit: Whole) -> vec3f {
   let land = facingAt(turn, slope, k, b);
@@ -329,7 +354,7 @@ fn toneOf(far: f32) -> f32 { return mix(0.80, 1.28, smoothstep(1.6, 5.0, log(max
 fn ownPaper(chance: f32) -> vec3f { return mix(vec3f(0.80, 0.90, 1.12), vec3f(1.22, 1.14, 0.88), fract(chance * 7.0)); }
 `;
 
-/** One triangle of a rock's planes, from the middle of a plane (c) to one of its sides (a, b), as paper-pieces.js writes them.
+/** One triangle of a rock's planes, from the middle of a plane (c) to one of its sides (a, b), as painting-pieces.js writes them.
  * deep: how far the side is from the middle; lies: -1: nothing is beside it there; which way the plane faces and how warm it is; and
  * the same of its two corners, each the mean of the planes that meet there */
 const PIECES = /* wgsl */ `

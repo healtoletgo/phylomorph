@@ -25,7 +25,7 @@ export const VALUES = {
   mist: { is: 'none', from: 0, to: 1, eg: 'mist = 0.3' },
   grown: { is: 'none', from: 0, to: 1, eg: 'grown = 1' },
   moons: { is: 'whole', eg: 'moons = 2' },
-  style: { is: LOOKS, eg: 'style = "ink"', as: 'look' },
+  style: { is: LOOKS, eg: 'style = "painted"', as: 'look' },
   layers: { is: BODY_LAYERS, many: true, eg: 'layers = ["bones"]' },
   pose: { is: 'pose', eg: 'pose = "lotus"', as: 'poses' },
 };

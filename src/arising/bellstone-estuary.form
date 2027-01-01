@@ -600,11 +600,8 @@ world {
         sky { name = "Five moons"; moons = 5 },
         sky { name = "No moon"; moons = 0 }] },
       menu { name = "Looks"; leaves = [
-        look { name = "Paper"; style = "paper" },
-        look { name = "Ink"; style = "ink" },
-        look { name = "Outline"; style = "outline" },
-        look { name = "Glow"; style = "glow" },
-        look { name = "As it is"; style = "none" }] },
+        look { name = "Realistic"; style = "realistic" },
+        look { name = "Painted"; style = "painted" }] },
       menu { name = "Attending"; leaves = [
         attending { name = "Widening"; on = [someone, flowers, hillside, summit, stars] },
         attending { name = "Body scan"; on = [someone]; breaths = 6 },
@@ -623,7 +620,8 @@ world {
   let slowly = breath { inhale = 4s; exhale = 5s }
   let beating = heart { interval = 1.07s }
   let tour = score { name = "The tour"; contents = [
-    look { style = "none" }, body { layers = [] }, sky { moons = 1 }, growth { grown = 1 }, someone { pose = "lotus" },
+    look { style = "realistic" },
+    body { layers = [] }, sky { moons = 1 }, growth { grown = 1 }, someone { pose = "lotus" },
     slowly,
     score { together = true; contents = [
       closeBy { duration = 9s }, moment { date = "2026-06-21"; hour = 11; duration = 7s },

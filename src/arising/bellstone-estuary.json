@@ -73,7 +73,7 @@
         "name": "The tour",
         "score": {
           "contents": [
-            { "change": { "look": "none" } },
+            { "change": { "look": "realistic" } },
             { "change": { "layers": [] } },
             { "change": { "moons": 1 } },
             { "change": { "grown": 1 } },

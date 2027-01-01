@@ -742,7 +742,7 @@ export async function createRocks(
     programs: () => programs,
     /** what the rocks that stand now are drawn from: another whenever some are added */
     forms: () => lots[lots.length - 1].forms,
-    /** The rocks that can be seen from the Eye, each with what draws its shape alone (paper.js). */
+    /** The rocks that can be seen from the Eye, each with what draws its shape alone (painting.js). */
     shapes: () =>
       lots.flatMap(({ forms, indexBuffer, standing }) =>
         (standing() ?? []).map((/** @type {any} */ one) => ({

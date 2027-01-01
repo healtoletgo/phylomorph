@@ -140,8 +140,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     layers: /** @type {string[]} */ ([]),
     /** the pose each of the people is given */
     poses: estuary.poses,
-    /** how the whole picture is drawn (look.js) */
-    look: 'none',
+    /** how the whole picture is drawn (looks.js) */
+    look: 'realistic',
     moons: estuary.moons,
     latitude: estuary.latitude,
     haze: 1,
@@ -414,7 +414,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     footprint = Math.hypot(...camera.slice(4, 7));
     target.setHits(camera);
     // (paper has no grass)
-    if (!target.asPaper()) target.setBlades?.(model.bladeValues(), model.bladeLengths());
+    if (!target.asPainted()) target.setBlades?.(model.bladeValues(), model.bladeLengths());
     target.setLight?.(model.lightValues());
     target.setStirs?.(world?.stirs ?? [], windClock.at, touches.now());
     return values;
@@ -526,8 +526,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       const met_ = target.reach ? await target.reach(x, y, way) : distance;
       if (met_ === null || own !== selected) return null;
       // (on paper the picture's depth is the order of the sheets)
-      const { paper } = made;
-      const solid = target.asPaper() ? (paper.reached(way, met_, distance) ?? distance) : met_;
+      const { painting } = made;
+      const solid = target.asPainted() ? (painting.reached(way, met_, distance) ?? distance) : met_;
       // (a leaf has no depth in the picture)
       const leaf = leafAlong(way);
       const shows = leaf < (solid || Infinity) ? leaf : solid;
@@ -542,7 +542,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         }
       }
       const wet = made.water?.meets(way, distance) ?? null;
-      made.light?.rest(way, distance, wet === null);
+      // (real water answers with rings of its own; painted water with light, as all else there does)
+      made.light?.rest(way, wet?.distance || distance, wet === null || target.asPainted());
       const there = wet ?? { owner: distance ? 'Land' : 'Sky', distance };
       if (!there.distance) return there;
       const at = way.map((n) => n * there.distance);
@@ -685,7 +686,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     apart: () => (together ? null : apart),
     draw(v) {
       // (paper costs so little that it needs no picture kept)
-      const paper = target.asPaper();
+      const paper = target.asPainted();
       if (apart && !together && !paper) {
         if (still() && !apart.due(v)) target.redraw();
         return apart.draw(v, canvas.width, canvas.height);

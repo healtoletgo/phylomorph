@@ -305,7 +305,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       });
     },
     setLand: (given) => bodies.setLand(given),
-    /** what lays one of them down, whichever program is set (paper.js) */
+    /** what lays one of them down, whichever program is set (painting.js) */
     lay,
     /** How much of them is glass, 0 to 1: what is within shows (within.js). @param {number} share */
     glass(share) {

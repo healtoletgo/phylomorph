@@ -584,7 +584,7 @@ export async function createPlants(context, { things, land, river }) {
       pass.setBindGroup(1, stand.now.shadeGroup);
       drawBoxes(pass, stand.now.behind.length);
     },
-    /** What stands there now; the plants as they were asked for, with how they look; and what they are of (paper.js). */
+    /** What stands there now; the plants as they were asked for, with how they look; and what they are of (painting.js). */
     standing: () => stand.now,
     asked: () => ({ plants: stand.asked(), looks: stand.known() }),
     matters: () => mattersOf(stand.known()),

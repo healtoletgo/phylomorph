@@ -667,3 +667,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-31 | orin (Opus) | Review of `requires`, packs that go on from others, before it was built | 38,500 | movement |
 | 2026-12-31 | orin (Opus) | Review of the same as built, before the merge | 79,637 | movement |
 | 2027-01-01 | orin (Opus) | Review of Loop, and of moves that follow one another, before they were built | 69,865 | movement |
+| 2027-01-01 | orin (Opus) | Review of Realistic and Painted, the only two looks, before they were built | 75,712 | main |

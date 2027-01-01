@@ -1,6 +1,6 @@
 // The rough shape of a tree, asked of its own form: how far its crown reaches at each height and to each side, and the lines
 // of its trunks and largest limbs. Its program is told that nothing finer is worth making, so it never makes a twig or a
-// leaf (plant-shapes.ts, build). A worker: the page asks it for the trees that paper shows (paper.js).
+// leaf (plant-shapes.ts, build). A worker: the page asks it for the trees that paper shows (painting.js).
 import type { Look } from '../language/eval.ts';
 import { HEIGHTS, PLACES, WAYS } from './plant-looks.ts';
 import { type Piece, type Plant, roughly, type Standing, type V3 } from './plant-shapes.ts';
@@ -143,7 +143,7 @@ export function roughOf(t: Standing & { matters: number }): Rough {
   return { crown, wood, matters: t.matters };
 }
 
-/** what paper.js asks for: these trees, where the feet of each are */
+/** what painting.js asks for: these trees, where the feet of each are */
 interface Asked {
   plants: Shown[];
   looks: Look[];

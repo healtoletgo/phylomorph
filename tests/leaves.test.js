@@ -48,7 +48,7 @@ test('leaves that say what they may', () => {
     'attending { name = "A"; on = [someone, someone, north] }',
     'sky { name = "A"; moons = 40 }',
     'sky { name = "A"; moons = 0 }',
-    'look { name = "A"; style = "none" }',
+    'look { name = "A"; style = "realistic" }',
     'walking { name = "A"; count = 1 }',
     'passing { name = "A" }',
     'heart { name = "A" }',
@@ -201,7 +201,7 @@ test('a view leaf is one of the views, by its name too', () => {
 test('a sky, a look and a walking say what they need', () => {
   refused('sky { name = "A"; moons = 1.5 }', /"moons" to be a whole number/);
   refused('sky { name = "A"; zenith = color(0.5, 0.1, 20°, 1) }', /gives another zenith/);
-  refused('look { name = "A"; style = "cubist" }', /"ink"/);
+  refused('look { name = "A"; style = "cubist" }', /"painted"/);
   refused('walking { name = "A"; interval = 0s }', /"interval" to be a time over 0/);
   refused('passing { name = "A"; rate = 0 }', /"rate" to be a number that is not 0/);
   refused('heart { name = "A"; interval = 0.45s }', /interval from 0.5 to 1.5 s/);

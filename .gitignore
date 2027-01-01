@@ -31,6 +31,7 @@ docs/phylomorph/report/
 docs/phylomorph/movement/
 docs/phylomorph/poses/
 docs/phylomorph/paper/
+docs/phylomorph/painted/
 docs/phylomorph/forms/
 docs/phylomorph/**/*.js.map
 /.codex-usage.jsonl

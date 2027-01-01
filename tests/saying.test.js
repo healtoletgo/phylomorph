@@ -67,8 +67,8 @@ test('any leaf can be said, with the names of the scene', async () => {
   assert.deepEqual(await say('becoming { from = someone; to = words { text = "me" } }'), { began: 'becoming' });
   await say('score { contents = [weather { visibility = 40km }, view { pan = 3°; tilt = 0°; fov = 20° }, bell {}] }');
   assert.equal(on.played.score.contents[0].change.visibility, 40, 'in the page’s units');
-  on.now.look = 'ink';
-  assert.deepEqual(await say('look { style = "ink" }'), { changed: [] });
+  on.now.look = 'painted';
+  assert.deepEqual(await say('look { style = "painted" }'), { changed: [] });
   // (the weather it borrowed to read the line is given back)
   assert.deepEqual((await say('weather { mist = 0.5 }')).changed.length, 1);
 });

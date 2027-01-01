@@ -286,9 +286,9 @@ async function smokePage(name: string): Promise<Result> {
         canvas.dispatchEvent(new PointerEvent('pointerdown',{...at,buttons:1}));
         canvas.dispatchEvent(new PointerEvent('pointerup',{...at,buttons:0}));
         await frames(4);
-        await window.arising.setObservation({look:'ink'});
+        await window.arising.setObservation({look:'painted'});
         await frames(4);
-        await window.arising.setObservation({look:'none'});
+        await window.arising.setObservation({look:'realistic'});
         await frames(2);
         await window.arisingRuntime.idle?.();
         // a note is written, saved and listed
