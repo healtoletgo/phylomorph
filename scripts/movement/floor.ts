@@ -35,8 +35,8 @@ const ON_BACK = [0.3, 0.6] as const;
 /** hips this low, metres, let the whole body down on the floor, and from the second of these up none of it: only there does anyone hop */
 const LETS_DOWN = [0.4, 0.6] as const;
 
-/** how high the lowest skin of a body is, metres over the floor: of its hands, and of all the rest */
-function lowest(body: Body): (sk: Skeleton) => Lowest {
+/** for each bone, the skin that can be its lowest: a mesh of few points, which `skinned` lays */
+export function endsOf(body: Body) {
   const { pos, skinI, skinW } = body.skin;
   const bones = body.h.bones;
   const most = new Map<number, { far: number; at: number }[]>();
@@ -57,7 +57,7 @@ function lowest(body: Body): (sk: Skeleton) => Lowest {
     });
     return some;
   };
-  const parts = [...most].map(([bone, ends]) => {
+  return [...most].map(([bone, ends]) => {
     const outer = [...new Set(ends.map(({ at }) => at))];
     const mesh = {
       ...body.skin,
@@ -69,10 +69,14 @@ function lowest(body: Body): (sk: Skeleton) => Lowest {
     const hangs = outer.map((v) => less(place(pos, v), place(body.rest, bone)));
     const name = bones[bone] as string;
     return {
-      ...{ bone, mesh, hangs, deep: Math.max(...hangs.map(long)), placed: new Float32Array(3 * outer.length) },
+      ...{ name, bone, mesh, hangs, deep: Math.max(...hangs.map(long)), placed: new Float32Array(3 * outer.length) },
       ...{ hands: HANDS.test(name), thick: SEAT.test(name) ? THICK : 0, gives: SEAT.test(name) ? GIVES : 0 },
     };
   });
+}
+/** how high the lowest skin of a body is, metres over the floor: of its hands, and of all the rest */
+function lowest(body: Body): (sk: Skeleton) => Lowest {
+  const parts = endsOf(body);
   return (sk) => {
     const low: Lowest = { hands: Infinity, rest: Infinity, under: 0 };
     // (first about where each part would be if its bone alone moved it, as most are far too high to be looked at closely)

@@ -1,10 +1,13 @@
 // Every pose of the library as it stands on our body, on both sides, worked out once by the server: a page took most of a second to.
 import type { Body, Pose } from '../../src/arising/body.ts';
-import { type Entry, poseOf } from './library.ts';
+import { type Entry, mirroredPose, poseOf } from './library.ts';
 
 /** for each entry its pose, and its other side */
 export const stoodOf = (body: Body, entries: readonly Entry[]): Pose[] =>
-  entries.flatMap((entry) => [poseOf(body, entry), poseOf(body, entry, true)]);
+  entries.flatMap((entry) => {
+    const pose = poseOf(body, entry);
+    return [pose, mirroredPose(body, pose)];
+  });
 /** all of them as bytes: where each is, and then how each is turned, exactly */
 export function bytesOf(poses: readonly Pose[]): Uint8Array {
   const turns = poses[0]?.q.length ?? 0;

@@ -45,8 +45,8 @@ test('every pose of the library stands on the floor, and says where it comes fro
   );
   for (const [i, pose] of poses.entries()) {
     const low = Math.min(...fk(body, stands(i)).wp.map((at) => at[1]));
-    // (a chest that lies on the floor is this deep)
-    assert.ok(low > 0 && low < 0.12, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
+    // (a chest that lies on the floor is this deep, and the crown of a head over the joints of the eyes)
+    assert.ok(low > 0 && low < 0.13, `${pose.name}: its lowest bone is ${low.toFixed(3)} m over the floor`);
   }
 });
 test('a body rests on its skin: none of its poses is over the floor, and only a seat is pressed into it', () => {
