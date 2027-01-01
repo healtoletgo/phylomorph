@@ -13,9 +13,9 @@ import { stoodFrom } from '../stood.ts';
 import { named } from '../take.ts';
 import { variantsIn } from '../variants.ts';
 import { addressing, asked, type Shows, stopAt, takeName, tick } from './address.ts';
-import { clocking, type Timed } from './clocking.ts';
+import { clocking, moves, oneAtTheEnd, onward, pressed, type Timed } from './clocking.ts';
 import { copying } from './copying.ts';
-import { endsOn } from './ends.ts';
+import { sayFinishing, showEnds } from './ends.ts';
 import { checkPlaced } from './filter.ts';
 import { type Stage, stageOn } from './gl.ts';
 import { beginsIn, going, type Library } from './going.ts';
@@ -67,7 +67,7 @@ function mirroring(stage: Stage): void {
   const mirror = element<HTMLInputElement>('mirror');
   mirror.onchange = () => {
     stage.mirrorView(mirror.checked);
-    for (const one of ['picture', 'bar']) element(one).classList.toggle('mirrored', mirror.checked);
+    element('picture').classList.toggle('mirrored', mirror.checked);
   };
 }
 const KINDS = ['poses', 'takes', 'webcam'] as const;
@@ -125,12 +125,13 @@ interface Playing {
 }
 /** the take as the slider and the clock are of it */
 const takeTimed = (of: Playing): Timed => ({
-  ...{ seconds: () => of.play.seconds, gone: () => of.seconds, playing: () => of.going },
+  ...{ seconds: () => of.play.seconds, gone: () => Math.min(of.seconds, of.play.seconds) },
+  playing: () => of.going && moves(of.seconds, of.play.seconds),
   play() {
-    of.going = !of.going;
+    [of.seconds, of.going] = pressed(of.seconds, of.going, of.play.seconds);
   },
   seek(to) {
-    of.seconds = to;
+    [of.seconds, of.going] = [to, false];
   },
 });
 const takeNow = (of: { take: Listed; seconds: number; going: boolean }): object => ({
@@ -371,7 +372,6 @@ async function start(): Promise<void> {
     reopen(name);
   });
   const ways = () => (sides.on() ? sides : trip);
-  const showEnds = endsOn(body, stage, ways);
   const sayTime = clocking(() => (playing ? takeTimed(playing) : ways()));
 
   // the camera
@@ -432,8 +432,8 @@ async function start(): Promise<void> {
     let [worked, looking] = [false, 0];
     try {
       if (playing) {
-        if (playing.going) playing.seconds = (playing.seconds + dt * paceNow()) % Math.max(playing.play.seconds, 1e-3);
-        const at = playing.play.at(playing.seconds);
+        if (playing.going) playing.seconds = onward(playing.seconds, dt * paceNow(), playing.play.seconds);
+        const at = playing.play.at(Math.min(playing.seconds, playing.play.seconds));
         if (at.changed) {
           stand(at.sk, 0);
           worked = true;
@@ -454,6 +454,7 @@ async function start(): Promise<void> {
       else draw(element<HTMLInputElement>('figure').checked ? figure : null);
       if (!cam.live()) sayTime();
       if (opened) write(now);
+      sayFinishing(trip.finishing() && !sides.asked());
       element('toward').hidden = !posing || sides.asked() || trip.gone() >= trip.seconds();
     } catch (error) {
       say(`This could not be shown: ${words(error)}`);
@@ -474,6 +475,7 @@ async function start(): Promise<void> {
 }
 sheets();
 spacePlays();
+oneAtTheEnd();
 start().catch((error: unknown) => {
   endLoading(element('list'), element('count'));
   say(`The page could not start: ${words(error)}`);

@@ -3,15 +3,13 @@
 import { element, say, words } from './messages.ts';
 
 /** what counts as small is said here alone: style.css goes by the class */
-const SMALL = '(max-width: 640px), (max-height: 480px)';
+const SMALL = '(max-width: 860px), (max-height: 480px)';
 /** how far a finger may go and have tapped, CSS pixels */
 const TAP = 8;
 /** where each is in a small window, in this order */
 const toggleOf = (id: string): HTMLElement => element(id).closest('label') ?? element(id);
 const PLACES: readonly (readonly [() => HTMLElement, string])[] = [
   [() => element('side'), 'scene'],
-  [() => element('names'), 'title'],
-  [() => element('random'), 'steering'],
   [() => element('posed'), 'rest'],
   [() => toggleOf('sides'), 'rest'],
   [() => toggleOf('wander'), 'rest'],

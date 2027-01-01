@@ -1,8 +1,9 @@
-// The body keeps to a pack (packs.ts): it goes only by the pack's links, and on the way to one pose it can turn to another.
+// The body keeps to a pack (packs.ts): it goes only by the pack's links, and what is picked on the way comes after.
 import type { Pose } from '../../../src/arising/body.ts';
 import type { Choice, Entry, traveller, Way } from '../library.ts';
 import { type Packed, packing } from '../packs.ts';
 import { named } from '../take.ts';
+import { onward } from './clocking.ts';
 import { element, say } from './messages.ts';
 
 type Traveller = ReturnType<typeof traveller>;
@@ -19,12 +20,33 @@ export interface Trip {
   gone: number;
   /** in a pack, the links that it goes by */
   choice?: Choice;
+  /** where it was picked while the body was on another way: that one first */
+  lead?: Lead;
+}
+/** The end of the way before, and on through its last pose without a stop: the way itself has gone nowhere until then. */
+interface Lead {
+  /** both ways as one, and how far the body is on it */
+  way: Way;
+  gone: number;
+  /** when that is through the pose that the next begins in */
+  until: number;
+  /** the way before, alone */
+  before: UnderWay;
+}
+/** a way that the body has not finished */
+interface UnderWay {
+  choice: Choice;
+  start: Pose;
+  from: Placed | null;
+  to: Placed;
 }
 /** a body that turns to another pose midway is looked for within so many seconds of where it is, in so many looks either way */
 const [NEARBY, LOOKS] = [0.4, 8];
 
 /** When on one move of a way the body is most as it is now: a move that is gone on from is not as fast at its end as one that stops. */
-function likest(pose: Pose, way: Way, leg: number, gone: number): number {
+function likest(pose: Pose, way: Way, gone: number): number {
+  const leg = way.ends.findIndex((end) => end > gone);
+  if (leg < 0) return gone;
   const [first, last] = [way.ends[leg - 1] ?? 0, way.ends[leg] as number];
   let [best, least] = [gone, Infinity];
   for (let k = -LOOKS; k <= LOOKS; k++) {
@@ -37,25 +59,32 @@ function likest(pose: Pose, way: Way, leg: number, gone: number): number {
   }
   return best;
 }
-/** The way to another pose of a body that is in the middle of one: on to the next pose, and from there; null if it is in none.
- * @param start how it was as that way began */
-function turnedTo(
-  entry: number,
-  pack: ReturnType<typeof packing>,
-  travel: Pick<Traveller, 'by'>,
-  start: Pose,
-  trip: Trip | null,
-): Trip | null {
-  if (!trip?.choice?.each || trip.gone <= 0 || trip.gone >= trip.to.seconds) return null;
-  const { by, each } = trip.choice;
-  const leg = trip.to.ends.findIndex((end) => end > trip.gone);
-  const on = pack.choose((by[leg] as number) >> 1, entry);
-  const choice = {
-    by: [...by.slice(0, leg + 1), ...on.by],
-    each: [...(each ?? []).slice(0, leg + 1), ...(on.each ?? [])],
-  };
-  const to = travel.by(start, choice);
-  return { to, choice, gone: likest(trip.to.at(trip.gone), to, leg, trip.gone) };
+/** the way that the body has not finished, how far it is on it, and how it will be at its end; null if it stands */
+function underWay({ at, before, start, trip }: Was): { is: UnderWay; gone: number; ends: Pose } | null {
+  if (!start || !trip?.choice) return null;
+  const { lead, to, choice, gone } = trip;
+  if (lead && lead.gone < lead.until) return { is: lead.before, gone: lead.gone, ends: start.pose };
+  if (gone >= to.seconds) return null;
+  return { is: { choice, start: start.pose, from: before, to: at }, gone, ends: to.at(to.seconds) };
+}
+/** the body so many seconds further on its way */
+export function further(trip: Trip, seconds: number): Pose {
+  const { to, lead } = trip;
+  if (!lead) {
+    trip.gone = onward(trip.gone, seconds, to.seconds);
+    return to.at(Math.min(trip.gone, to.seconds));
+  }
+  lead.gone += seconds;
+  if (lead.gone >= lead.way.seconds) return arrived(trip);
+  // (gone on to without a stop, it is not quite as long as alone)
+  trip.gone = (Math.max(0, lead.gone - lead.until) / (lead.way.seconds - lead.until)) * to.seconds;
+  return lead.way.at(lead.gone);
+}
+/** the body at the end of its way */
+export function arrived(trip: Trip): Pose {
+  delete trip.lead;
+  trip.gone = trip.to.seconds;
+  return trip.to.at(trip.gone);
 }
 /** a pose, by its place in the library */
 export interface Placed {
@@ -97,12 +126,27 @@ export function keeping(packs: readonly Packed[], entries: readonly Entry[], tra
       const to = { entry, mirrored: false };
       if (!pack || !has(to)) return null;
       if (entry === at.entry) return { at, before, start, trip };
-      const turned = start && turnedTo(entry, pack, travel, start.pose, trip);
-      if (turned) return { at: to, before, start, trip: turned };
-      const from = trip?.gone === 0 && before ? before : at;
-      const choice = pack.choose(from.entry, entry);
-      const set = { pose: now, midway: false };
-      return { at: to, before: from, start: set, trip: { to: travel.by(now, choice), choice, gone: 0 } };
+      const midst = underWay({ at, before, start, trip });
+      const set = (from: Placed | null, pose: Pose, next: Trip): Was => ({
+        ...{ at: to, before: from, trip: next },
+        start: { pose, midway: false },
+      });
+      if (!midst) {
+        const choice = pack.choose(at.entry, entry);
+        return set(at, now, { to: travel.by(now, choice), choice, gone: 0 });
+      }
+      const { is, gone, ends } = midst;
+      // (the next had not begun, and the body is on its way to this one already)
+      if (entry === is.to.entry) {
+        const way = travel.by(is.start, is.choice);
+        return set(is.from, is.start, { to: way, choice: is.choice, gone: likest(now, way, gone) });
+      }
+      const choice = pack.choose(is.to.entry, entry);
+      const both = { by: [...is.choice.by, ...choice.by], each: [...(is.choice.each ?? []), ...(choice.each ?? [])] };
+      const way = travel.by(is.start, both);
+      const until = way.ends[is.choice.by.length - 1] as number;
+      const lead = { way, gone: likest(now, way, gone), until, before: is };
+      return set(is.to, ends, { to: travel.by(ends, choice), choice, gone: 0, lead });
     },
     /** the ways there are between two of its poses, by who made them; null without a pack */
     ways(from: Placed | null, to: Placed, whole: (one: Placed) => Pose): Made[] | null {

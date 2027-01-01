@@ -195,12 +195,22 @@ How all the other poses would be packed is a proposal, at `/poses/` (`design/mov
 nothing is recorded, kept or generated, and what a webcam recorded is not listed. Anyone on that network can open it. A browser gives no camera to
 such a page.
 
-In a small window the body has all of it but a bar: the slider, Library, back, play, random and More. Library and More open over the body from
+In a small window the body has all of it but a bar: the slider, Loop, Library, back, play, random and More. Library and More open over the body from
 below, one at a time, and the body stands in what is left. Each control is there once, and `small.ts` moves it to its place.
 
 At an address with a pack the page is given that pack alone (`opening.ts`), under a megabyte, and All poses opens it again with the whole library. What
 takes and the webcam are read with is worked out when the first of them is opened. A browser keeps what it was given, and asks only whether it
 has changed.
+
+## Once, or again and again
+
+What plays, a move, several side by side or a take, goes once and stays at its end, and Play has it go from the beginning. Loop has it start again by
+itself (Shawn, 1 January). Loop and *Go on by itself* both say what comes at the end, so each turns the other off. One clock says all of this
+(`clocking.ts`).
+
+In a pack, what is picked while the body is on its way from A to B begins at B: the body finishes that way, goes on through B without a stop, and
+the slider is then of the way from B. A pick that the body has not set off on gives place to the next (`keeping.ts`). With all the poses it still
+turns from where it is, as the way is chosen from there.
 
 ## Side by side, and what a model generates
 

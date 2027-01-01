@@ -40,8 +40,6 @@ void main() {
 
 /** a stage narrower than this has its title over the body and not beside it, so the body is under this much of its top, CSS pixels */
 const [NARROW, TITLE] = [600, 84];
-/** how much room a still has round the joints, for the flesh, metres */
-const ROUND = 0.1;
 /** how far to the body's left its figure stands, metres */
 const BESIDE = 1.1;
 
@@ -57,8 +55,6 @@ export interface Stage {
   draw: (lift: number, figure: Figure | null, over: V, head: V) => void;
   /** draw a body in each of these parts of the stage, all looked at from the same way */
   drawSides: (sides: readonly { within: HTMLElement; sk: Skeleton }[]) => void;
-  /** draw a body once in a small canvas of its own, as large as it fits there, with nothing behind it */
-  still: (sk: Skeleton, on: HTMLCanvasElement) => void;
   /** where it is looked at from */
   looked: () => { yaw: number; pitch: number; far: number; mirrored: boolean };
   /** look at it from so many degrees round and up, and metres off */
@@ -149,7 +145,7 @@ function rowOf(canvas: HTMLCanvasElement): number {
   // (what leaves the body no room is over it)
   return over < 0.7 * stage.height ? over : 0;
 }
-/** where the stage is looked at from at first, and a still always: a little to the side and from above */
+/** where the stage is looked at from at first: a little to the side and from above */
 const AT_FIRST = { yaw: 0.45, pitch: 0.18, far: 3.4 };
 /** how wide it sees: where it is narrow there is still room for a body with its arms out */
 const lensOf = (aspect: number): number => 2.4 * Math.min(1, aspect / 0.8);
@@ -250,21 +246,6 @@ function cleared(on: WebGL2RenderingContext, canvas: HTMLCanvasElement, ground: 
   on.clear(on.COLOR_BUFFER_BIT | on.DEPTH_BUFFER_BIT);
   on.enable(on.DEPTH_TEST);
   return [w, h];
-}
-/** what a still is looked at about, and how far off the joint that is furthest out needs it to be, with room round it for the flesh */
-function framing(sk: Skeleton, aspect: number): { middle: V; far: number } {
-  const middle = [0, 1, 2].map((k) => {
-    const along = sk.wp.map((p) => p[k] as number);
-    return (Math.min(...along) + Math.max(...along)) / 2;
-  }) as V;
-  const { yaw, pitch } = AT_FIRST;
-  const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-  const needs = sk.wp.map((p) => {
-    const [x, y, z] = p.map((at, k) => (at as number) - (middle[k] as number)) as V;
-    const [aside, up] = [Math.abs(cy * x - sy * z), Math.abs(-sy * sp * x + cp * y - cy * sp * z)];
-    return sy * cp * x + sp * y + cy * cp * z + lensOf(aspect) * Math.max((aside + ROUND) / aspect, up + ROUND);
-  });
-  return { middle, far: Math.max(...needs) };
 }
 export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   const gl = canvas.getContext('webgl2', { antialias: true });
@@ -396,24 +377,6 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
         const { view, eye } = viewing([at[0], 0.85, at[2]], width / height);
         drawScene(view, eye, 0);
       }
-    },
-    still(sk, on) {
-      const flat = on.getContext('2d');
-      if (!flat) throw new Error('This browser gives no 2D canvas, so a pose has no still.');
-      const was = posed;
-      cleared(gl, canvas, ground);
-      set(sk);
-      const [w, h] = [Math.min(on.width, canvas.width), Math.min(on.height, canvas.height)];
-      const { middle, far } = framing(sk, w / h);
-      const { view, eye } = viewing(middle, w / h, { ...AT_FIRST, far, mirrored: false });
-      gl.viewport(0, 0, w, h);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.uniform3fv(uEye as WebGLUniformLocation, eye);
-      drawBody(view, 0);
-      flat.clearRect(0, 0, on.width, on.height);
-      flat.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, on.width, on.height);
-      if (was) set(was);
     },
     looked: lookedFrom.looked,
     look: lookedFrom.look,

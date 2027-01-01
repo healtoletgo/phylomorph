@@ -5,7 +5,7 @@ import { poseOf, traveller } from '../scripts/movement/library.ts';
 import { everyPose, wholeLinks, wholePacks, wholeRules } from '../scripts/movement/library-files.ts';
 import { bodyDrawn, packsAlone } from '../scripts/movement/opening.ts';
 import { checkedPack, packing, shapedPack } from '../scripts/movement/packs.ts';
-import { keeping } from '../scripts/movement/page/keeping.ts';
+import { further, keeping } from '../scripts/movement/page/keeping.ts';
 import { body } from '../scripts/movement/rig.ts';
 import { stoodFrom, stoodOf } from '../scripts/movement/stood.ts';
 import { readBody } from '../src/arising/body.ts';
@@ -88,7 +88,7 @@ test('sent elsewhere midway, the body goes on from where it is, and comes to the
   first.trip.gone = 0.9;
   const was = first.trip.to.at(0.9);
   const turned = pack.go(at('Table'), first, was);
-  const now = turned.trip.to.at(turned.trip.gone);
+  const now = further(turned.trip, 0);
   const off = Math.hypot(...now.p.map((x, i) => x - was.p[i]));
   assert.ok(off < 0.08, `its hips jump ${(100 * off).toFixed(0)} cm`);
   const [end, asked] = [turned.trip.to.at(turned.trip.to.seconds), poseOf(body, entries[at('Table')])];
@@ -97,6 +97,34 @@ test('sent elsewhere midway, the body goes on from where it is, and comes to the
   const near = (i) => Math.abs([0, 1, 2, 3].reduce((sum, k) => sum + end.q[4 * i + k] * asked.q[4 * i + k], 0));
   const far = body.h.bones.filter((_, i) => i !== root && near(i) < 0.99);
   assert.deepEqual(far, []);
+});
+test('what is picked on the way begins where that way ends, and what was picked and not begun gives place', () => {
+  globalThis.document = { getElementById: () => ({ checked: false }) };
+  try {
+    const travel = traveller(body, wholeRules(), entries, wholeLinks(), all);
+    const pack = keeping([core], entries, travel);
+    pack.pick('Core', at('Standing at ease'));
+    const stood = poseOf(body, entries[at('Standing at ease')]);
+    const begun = { at: { entry: at('Standing at ease'), mirrored: false }, before: null, start: null, trip: null };
+    const ends = ({ before, at: to }) => [entries[before.entry].name, entries[to.entry].name];
+    // (never set off at all, as with the ways side by side, which once asked for a way from a pose to itself)
+    const first = pack.go(at('Forward fold'), begun, stood);
+    const back = pack.go(at('Standing at ease'), first, stood);
+    assert.deepEqual(ends(back), ['Forward fold', 'Standing at ease']);
+    let now = further(first.trip, 0.5);
+    const next = pack.go(at('Plank'), first, now);
+    assert.deepEqual(ends(next), ['Forward fold', 'Plank']);
+    for (let n = 0, was = now; n < 900 && next.trip.gone < next.trip.to.seconds; n++, was = now) {
+      now = further(next.trip, 1 / 60);
+      const off = Math.hypot(...now.p.map((x, i) => x - was.p[i]));
+      assert.ok(off < 0.08, `its hips jump ${(100 * off).toFixed(0)} cm`);
+    }
+    assert.ok(!next.trip.lead && next.trip.gone === next.trip.to.seconds);
+    const again = pack.go(at('Forward fold'), pack.go(at('Plank'), first, now), now);
+    assert.deepEqual(ends(again), ['Standing at ease', 'Forward fold']);
+  } finally {
+    delete globalThis.document;
+  }
 });
 test('the list has every pose of a pack, one that is a variant or in between too, and marks the one that the body is in', async () => {
   const { listing } = await import('../scripts/movement/page/listing.ts');
