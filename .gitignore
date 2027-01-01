@@ -29,6 +29,7 @@ docs/phylomorph/design/
 docs/phylomorph/vision/
 docs/phylomorph/report/
 docs/phylomorph/movement/
+docs/phylomorph/poses/
 docs/phylomorph/paper/
 docs/phylomorph/forms/
 docs/phylomorph/**/*.js.map

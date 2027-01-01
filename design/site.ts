@@ -7,6 +7,7 @@ import { home } from './home.ts';
 import { IMAGES } from './intro.ts';
 import { movement } from './movement.ts';
 import { paper, paperPictures } from './paper.ts';
+import { poses, posesFiles } from './poses.ts';
 import { REPORT_IMAGES, report } from './report.ts';
 import { vision } from './vision.ts';
 
@@ -22,6 +23,9 @@ fs.writeFileSync(at('../docs/phylomorph/movement/index.html'), movement());
 fs.mkdirSync(at('../docs/phylomorph/paper'), { recursive: true });
 for (const f of paperPictures) fs.copyFileSync(at(`paper/${f}`), at(`../docs/phylomorph/paper/${f}`));
 fs.writeFileSync(at('../docs/phylomorph/paper/index.html'), paper());
+fs.mkdirSync(at('../docs/phylomorph/poses'), { recursive: true });
+for (const [f, bytes] of posesFiles()) fs.writeFileSync(at(`../docs/phylomorph/poses/${f}`), bytes);
+fs.writeFileSync(at('../docs/phylomorph/poses/index.html'), poses());
 fs.mkdirSync(at('../docs/phylomorph/report'), { recursive: true });
 for (const f of REPORT_IMAGES) fs.copyFileSync(at(`img/${f}`), at(`../docs/phylomorph/report/${f}`));
 fs.writeFileSync(at('../docs/phylomorph/report/index.html'), report());
