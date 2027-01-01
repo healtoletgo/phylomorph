@@ -122,6 +122,10 @@ export const HILLS = 5;
 const OFF = 0.01;
 /** bearings to each side that its line is evened over first */
 const SPIKE = 7;
+/** and that its corners are rounded over after */
+const ROUNDED = 7;
+/** a sheet that comes less than this (a slope) over those before it is not seen over them: nothing shows as a thread */
+const THREAD = 0.008;
 /** Hills and mountains are cut with straight scissors: from one point that matters in their line to the next.
  * @param {Float32Array} edges @param {() => Promise<void>} breathe @returns {Promise<number[][]>} those points, each sheet's */
 async function straightened(edges, breathe) {
@@ -148,6 +152,16 @@ async function straightened(edges, breathe) {
       }
     }
     ridges[k].sort((a, b) => a - b);
+  }
+  for (let i = 0; i < 2; i++) await broadened(edges, 0, ROUNDED, breathe, SHEETS, HILLS);
+  for (let c = 0; c < ROUND; c++) {
+    let before = -Infinity;
+    for (let k = 0; k < SHEETS; k++) {
+      const at = 4 * (k * ROUND + c);
+      const over = edges[at] - before;
+      if (k >= HILLS && over > 0 && over < 2 * THREAD) edges[at] = before + 2 * (over - THREAD);
+      before = Math.max(before, edges[at]);
+    }
   }
   return ridges;
 }

@@ -59,20 +59,23 @@ function trianglesOf(cuts, pieces, laid, most = Infinity) {
     if (corners.length < 3) continue;
     const at = corners.map(({ x, y }) => laid(x, y));
     const middle = [0, 1].map((k) => at.reduce((sum, p) => sum + p[k], 0) / at.length);
-    for (const [c, { by }] of corners.entries()) {
-      const [a, b] = [at[c], at[(c + 1) % at.length]];
-      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (long < 1e-6) continue;
-      const deep = Math.abs((b[0] - a[0]) * (a[1] - middle[1]) - (b[1] - a[1]) * (a[0] - middle[0])) / long;
-      const other = by < 0 ? i : by;
-      // (of two that meet one lies over the other; -1: nothing is beside it)
-      const lies = by < 0 ? -1 : Number(cuts[i].chance > cuts[by].chance);
-      const of = [pieces[i], pieces[other]];
-      const own = [...middle, deep, lies, ...of.flatMap(({ faces, chance }) => [...faces, chance])];
-      for (const { more = [0, 0] } of of) own.push(...more);
-      const parts = Math.max(1, Math.ceil(long / most));
-      const on = (/** @type {number} */ n) => [0, 1].map((k) => a[k] + ((b[k] - a[k]) * n) / parts);
-      for (let n = 0; n < parts; n++) out.push(...on(n), ...on(n + 1), ...own);
+    for (const [c, p] of corners.entries()) {
+      const [q, next] = [corners[(c + 1) % corners.length], at[(c + 1) % at.length]];
+      const parts = Math.max(1, Math.ceil(Math.hypot(next[0] - at[c][0], next[1] - at[c][1]) / most));
+      const on = Array.from({ length: parts + 1 }, (_, n) =>
+        laid(p.x + ((q.x - p.x) * n) / parts, p.y + ((q.y - p.y) * n) / parts),
+      );
+      const of = [pieces[i], pieces[p.by < 0 ? i : p.by]];
+      // (-1: nothing is beside it)
+      const lies = p.by < 0 ? -1 : 0;
+      for (let n = 0; n < parts; n++) {
+        const [a, b] = [on[n], on[n + 1]];
+        const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (long < 1e-6) continue;
+        const deep = Math.abs((b[0] - a[0]) * (a[1] - middle[1]) - (b[1] - a[1]) * (a[0] - middle[0])) / long;
+        out.push(...a, ...b, ...middle, deep, lies, ...of.flatMap(({ faces, chance }) => [...faces, chance]));
+        for (const { more = [0, 0] } of of) out.push(...more);
+      }
     }
   }
   return out;
@@ -87,34 +90,16 @@ function strewn(/** @type {number[]} */ [x0, x1], /** @type {number[]} */ [y0, y
   return out;
 }
 
-/** how far across a crown one piece goes, and how steeply they wind up round it */
-const [HALF, WINDS] = [0.42, 2.5];
-/** A crown: its pieces wind up round it, and its outline is straight from one of their corners to the next.
- * @param {{low: number, high: number, sides: (up: number) => number[], faces: (across: number, up: number) => number[]}} crown
- * @param {number} chance */
-export function crownPieces({ low, high, sides, faces }, chance) {
-  const next = chances(Math.floor(chance * 4294967296));
-  const deep = high - low;
-  const [left, right] = sides(0.4);
-  const turns = Math.min(5.2, Math.max(1.8, (2 * deep) / Math.max(0.1, right - left)));
-  // (trees of one wood do not all wind one way)
-  const way = chance * 11 - Math.floor(chance * 11) < 0.72 ? WINDS : -WINDS;
-  const wound = (/** @type {number} */ x, /** @type {number} */ up) => [x, up * turns - way * x];
-  const sheet = box([wound(-HALF, 0), wound(HALF, 0), wound(HALF, 1), wound(-HALF, 1)]);
-  const all = strewn([-1, 1], [-WINDS * HALF - 1, turns + WINDS * HALF + 1], next);
-  const cuts = pieced(all, () => sheet, next, 0.3);
-  const acrossOf = (/** @type {number} */ x) => Math.sin(((x / HALF) * Math.PI) / 2);
-  const upOf = (/** @type {number} */ x, /** @type {number} */ y) => Math.min(1, Math.max(0, (y + way * x) / turns));
-  const pieces = cuts.map(({ corners, chance: own }) => {
-    const [x, y] = ['x', 'y'].map((k) => corners.reduce((sum, c) => sum + c[k], 0) / Math.max(1, corners.length));
-    return { faces: faces(acrossOf(x), upOf(x, y)), chance: own };
-  });
-  return trianglesOf(cuts, pieces, (x, y) => {
-    const [across, up] = [acrossOf(x), upOf(x, y)];
-    const [l, r] = sides(Math.max(0.045, up));
-    // (its lowest side hangs a little in the middle)
-    return [(l + r) / 2 + (across * (r - l)) / 2, low + deep * (up + 0.05 * (1 - up) ** 6 * across * across)];
-  });
+/** places up a crown's outline, closest together at its ends, which are round */
+export const ROWS = 56;
+/** A crown's outline, as the program's Crown has it: aside, up, half its width, and how far up it that is.
+ * @param {{low: number, high: number, sides: (up: number) => number[]}} crown */
+export function crownLine({ low, high, sides }) {
+  return Array.from({ length: ROWS }, (_, i) => {
+    const up = 0.5 - 0.5 * Math.cos((Math.PI * i) / (ROWS - 1));
+    const [l, r] = sides(up);
+    return [(l + r) / 2, low + (high - low) * up, (r - l) / 2, up];
+  }).flat();
 }
 
 /** the corners of the tightest outline round these places, in turn @param {number[][]} places */
@@ -134,7 +119,15 @@ function hullOf(places) {
   return [...half(sorted), ...half(sorted.reverse())];
 }
 /** a rock's outline has so many corners at most, and so many pieces go across it */
-const [CORNERS, BROKEN] = [9, 2.5];
+const [CORNERS, BROKEN] = [8, 1.9];
+/** each corner is cut off so far along its sides, and what that leaves again: no stone is sharp */
+const WORN = [0.15, 0.25];
+/** @param {number[][]} outline @param {number} share */
+const worn = (outline, share) =>
+  outline.flatMap((p, i) => {
+    const q = outline[(i + 1) % outline.length];
+    return [share, 1 - share].map((t) => [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+  });
 /** A rock, from its own picture: which way it faces at each pixel, and whether it is there.
  * @param {{half: number, tall: number, chance: number}} card @param {Uint8Array} picture @param {number} side */
 export function rockPieces({ half, tall, chance }, picture, side) {
@@ -163,7 +156,7 @@ export function rockPieces({ half, tall, chance }, picture, side) {
   }
   const [xs, ys] = [0, 1].map((k) => outline.map((p) => p[k]));
   const span = (/** @type {number[]} */ of) => [Math.min(...of) - 0.5, Math.max(...of) + 0.5];
-  const cuts = pieced(strewn(span(xs), span(ys), next), () => box(outline), next, 0.35);
+  const cuts = pieced(strewn(span(xs), span(ys), next), () => box(WORN.reduce(worn, outline)), next, 0.45);
   const pieces = cuts.map(({ corners, chance: own }) => {
     const sum = [0, 0, 0];
     for (const c of corners) {
@@ -188,7 +181,13 @@ const slanted = (x, y) => [(x * RUN + y * RISE) / LONG, y * RUN - x * RISE];
 /** @type {(u: number, v: number) => [number, number]} */
 const unslanted = (u, v) => [u * LONG * RUN - v * RISE, u * LONG * RISE + v * RUN];
 /** a mountain's pieces under its ridge are about so wide, and one side of it is never wider; a notch is a side of its own from so wide */
-const [WIDE, SIDE, NOTCH] = [0.125, 0.2, 0.022];
+const [WIDE, SIDE, NOTCH] = [0.2, 0.42, 0.06];
+/** No side of one is straight: every place of a sheet is moved a little aside, as the places round it are. */
+/** @type {(x: number, y: number) => [number, number]} */
+const bent = (x, y) => [
+  x + 0.024 * Math.sin(17 * y + 5 * x) + 0.012 * Math.sin(41 * y - 12 * x + 1),
+  y + 0.026 * Math.sin(13 * x + 2) + 0.009 * Math.sin(37 * x + 11 * y),
+];
 /** Hills and mountains, each sheet's by itself: a piece hangs from every straight side of its ridge, turned as that side is, so a
  * peak has a lit side and a shaded one; under those lie broader ones.
  * @param {Float32Array} edges @param {number[][]} ridges each sheet's corners, by bearing @param {Float32Array} faces */
@@ -247,25 +246,37 @@ export function rangePieces(edges, ridges, faces) {
     // (those near where the round begins are cut again a round away, to be beside the last of it)
     const again = (/** @type {number} */ by, /** @type {(x: number) => boolean} */ which) =>
       seeds.filter(([x]) => which(x)).map(([x, y]) => /** @type {[number, number]} */ ([x + by, y]));
-    const all = [...seeds, ...again(TURN, (x) => x < 1), ...again(-TURN, (x) => x > TURN - 1)];
+    const everyOne = () => [...seeds, ...again(TURN, (x) => x < 1), ...again(-TURN, (x) => x > TURN - 1)];
     const own = new Map(seeds.map((seed) => [seed, next()]));
-    const cuts = pieced(
-      all.map(([x, y]) => slanted(x, y)),
-      (seed) => {
-        const [x] = unslanted(...seed);
-        return box(
-          [
-            [x - 1, lowest],
-            [x + 1, lowest],
-            [x + 1, highest],
-            [x - 1, highest],
-          ].map(([a, b]) => slanted(a, b)),
-        );
-      },
-      next,
-      0,
-      0.9,
-    );
+    const cutAs = (/** @type {[number, number][]} */ of) =>
+      pieced(
+        of.map(([x, y]) => slanted(x, y)),
+        (seed) => {
+          const [x] = unslanted(...seed);
+          return box(
+            [
+              [x - 1, lowest],
+              [x + 1, lowest],
+              [x + 1, highest],
+              [x - 1, highest],
+            ].map(([a, b]) => slanted(a, b)),
+          );
+        },
+        next,
+        0,
+        0.9,
+      );
+    // (a thin one between two others is theirs)
+    const thin = cutAs(everyOne()).map(({ corners: c }) => {
+      const round = c.reduce(
+        (sum, p, n) => sum + Math.hypot(p.x - c[(n + 1) % c.length].x, p.y - c[(n + 1) % c.length].y),
+        0,
+      );
+      return c.length > 2 && areaOf(c) < 0.03 * round * round;
+    });
+    seeds.splice(0, seeds.length, ...seeds.filter((__, n) => !thin[n]));
+    const all = everyOne();
+    const cuts = cutAs(all);
     const pieces = cuts.map(({ chance }, n) => {
       const [x, y] = all[n];
       const seed = seeds[n] ?? seeds.find(([a, b]) => b === y && Math.abs(Math.abs(a - x) - TURN) < 1e-6);
@@ -285,8 +296,8 @@ export function rangePieces(edges, ridges, faces) {
     const all_ = trianglesOf(
       cuts.map((one, n) => (n < seeds.length ? one : { ...one, corners: [] })),
       pieces,
-      (u, v) => unslanted(u, v),
-      0.06,
+      (u, v) => bent(...unslanted(u, v)),
+      0.03,
     );
     const seen = [];
     for (let n = 0; n < all_.length; n += FACET) {

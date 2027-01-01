@@ -7,28 +7,32 @@ import { allocator, compileWGSL } from './gpu.js';
 import { message } from './messages.js';
 import { programAt, withMore } from './painted.ts';
 import { cutLand, ENDS, FACE_HIGH, FACE_ROUND, facings, HILLS, isTree, ROUND, SHEETS } from './paper-cut.js';
-import { crownPieces, FACET, rangePieces, rockPieces } from './paper-pieces.js';
-import { TOOTH } from './paper-tooth.js';
+import { crownLine, FACET, rangePieces, rockPieces } from './paper-pieces.js';
+import { chances, TOOTH } from './paper-tooth.js';
 import {
   CARD_NUMBERS,
   CARD_WGSL,
+  CROWN_CORNERS,
   CROWN_NUMBERS,
   FORM_WGSL,
   LAND_WGSL,
   RANGE_WGSL,
   ROCK_NUMBERS,
   STEPS,
+  UNDER_NUMBERS,
   WOOD_CORNERS,
   WOOD_NUMBERS,
 } from './paper-wgsl.js';
 import { LAID as BODY, BUFFERS } from './people.js';
 import { pictures, shrinking } from './pictures.js';
-import { HEIGHTS, PLANT, WAYS } from './plant-looks.ts';
+import { PLACES, PLANT, WAYS } from './plant-looks.ts';
 import { estuary } from './shape.js';
 import { ask } from './worker.js';
 
 /** sheets of their own at most: a tree and a rock less high than this, a metre out, are left to the land's */
 const [TREES, ROCKS, HIGH, HUGE] = [100, 60, 0.035, 0.02];
+/** metres off that tufts of grass still show */
+const TUFTED = 30;
 const [SIDE, PERSON] = [128, 512];
 const CLEAR = [0, 0, 0, 0];
 
@@ -93,7 +97,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   const numbers = { visibility: both, buffer: {} };
   const land = layoutOf('Arising paper land', [map, map, numbers, map]);
   const range = layoutOf('Arising paper mountains', [list, map, numbers]);
-  const form = layoutOf('Arising paper', [list, list, list, list]);
+  const form = layoutOf('Arising paper', [list, list, list, list, list]);
   const card = layoutOf('Arising paper people', [
     list,
     map,
@@ -135,6 +139,8 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   const nearest = { depthWriteEnabled: true, depthCompare: /** @type {const} */ ('less') };
   // (a crown lies on its own trunk, at one depth with it)
   const onto = { depthWriteEnabled: true, depthCompare: /** @type {const} */ ('less-equal') };
+  // (what lies under a form hides nothing)
+  const over = { ...onto, depthWriteEnabled: false };
   /** @type {Map<string, GPURenderPipeline>} */
   const made = new Map();
   const make = async (name, format, layouts, module, [vs, fs], target, depthStencil, more = {}) => {
@@ -161,7 +167,8 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
       make('mask', format, [layout, land], landed, ['whole', 'mask_fs'], { writeMask: 0 }, always),
       make('land', format, [layout, land], landed, ['whole', 'land_fs'], { blend: LAY.land }, always),
       make('range', format, [layout, range], ranged, ['range_vs', 'range_fs'], { blend: LAY.land }, always),
-      make('crown', format, [layout, form], formed, ['crown_vs', 'piece_fs'], { blend: LAY.form }, onto),
+      make('crown', format, [layout, form], formed, ['crown_vs', 'crown_fs'], { blend: LAY.form }, onto, strip),
+      make('under', format, [layout, form], formed, ['under_vs', 'under_fs'], { blend: LAY.form }, over, strip),
       make('stone', format, [layout, form], formed, ['rock_vs', 'rock_fs'], { blend: LAY.form }, onto),
       make('wood', format, [layout, form], formed, ['wood_vs', 'wood_fs'], { blend: LAY.form }, onto, strip),
       make('card', format, [layout, card], carded, ['card_vs', 'card_fs'], { blend: LAY.form }, nearest, strip),
@@ -223,34 +230,8 @@ function filled(side) {
         out[i] = Math.max(out[i], side[a] + ((side[b] - side[a]) * (i - a)) / (b - a));
   return out.map((x, i) => side[i] + 0.25 * (x - side[i]));
 }
-/** Which way a crown faces at a place the Eye sees: its volume's own slopes (east, up, north).
- * @param {import('./plant-rough.ts').Rough['crown']} crown @param {number[]} right to the right of who looks (x, z)
- * @returns {(across: number, upward: number) => number[]} across: from -1 at its left; upward: from 0 at its lowest */
-function facesOf({ low, high, reach }, [rx, rz]) {
-  const deep = (high - low) / HEIGHTS;
-  /** its reach at a height and a way round, both between those it is known at */
-  const at = (/** @type {number} */ h, /** @type {number} */ w) => {
-    const [a, b] = [Math.min(HEIGHTS - 1, Math.max(0, h)), ((((w / (2 * Math.PI)) * WAYS) % WAYS) + WAYS) % WAYS];
-    const [i, k] = [Math.min(HEIGHTS - 2, Math.floor(a)), Math.floor(b)];
-    const row = (/** @type {number[]} */ of) => of[k % WAYS] + (b - k) * (of[(k + 1) % WAYS] - of[k % WAYS]);
-    return row(reach[i]) + (a - i) * (row(reach[i + 1]) - row(reach[i]));
-  };
-  // (x and z go round from east by south: the Eye is a quarter turn on from its right)
-  const toRight = Math.atan2(rz, rx);
-  return (across, upward) => {
-    const w = toRight + Math.acos(Math.max(-1, Math.min(1, across)));
-    const h = upward * HEIGHTS - 0.5;
-    const r = Math.max(at(h, w), 0.1);
-    const round = (at(h, w + 0.3) - at(h, w - 0.3)) / (0.6 * r);
-    const up = (at(h + 1.5, w) - at(h - 1.5, w)) / (3 * deep);
-    const [c, s] = [Math.cos(w), Math.sin(w)];
-    // (over its top it is round, whatever its reach there)
-    const lid = Math.max(0, upward - 0.75) * 3;
-    const n = [c + round * s, lid - up, -(s - round * c)];
-    const long = Math.hypot(...n);
-    return n.map((x) => x / long);
-  };
-}
+/** no kink in a crown's outline @param {number[]} side */
+const evenly = (side) => side.map((x, i) => (2 * x + (side[i - 1] ?? x) + (side[i + 1] ?? x)) / 4);
 /** How far a crown comes to the left and to the right at a share of its depth: one curve past all its heights, closed at both ends.
  * @param {number[][]} own at each height @returns {(up: number) => number[]} */
 function sidesOf(own) {
@@ -260,7 +241,7 @@ function sidesOf(own) {
     const t = up * own.length - i;
     const shares = [0.5 * (1 - t) ** 2, 0.75 - (t - 0.5) ** 2, 0.5 * t * t];
     const two = [0, 1].map((side) => shares.reduce((sum, share, n) => sum + share * at(i - 1 + n)[side], 0));
-    const [under, over] = [up / 0.2, (1 - up) / 0.14].map((end) =>
+    const [under, over] = [up / 0.2, (1 - up) / 0.09].map((end) =>
       Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, end)) ** 2)),
     );
     const middle = (two[0] + two[1]) / 2;
@@ -288,7 +269,7 @@ function treeOf(row, { crown, wood, matters: first }, matters) {
       return side * (mx * right + mz * south) + most;
     }),
   );
-  const [left, rest] = [0, 1].map((k) => filled(reaches.map((both) => both[k])));
+  const [left, rest] = [0, 1].map((k) => evenly(filled(reaches.map((both) => both[k]))));
   const [leaves, bark] = [matters[first], matters[first + 1]];
   /** a colour between its two ends, and some of what shines through */
   const between = (/** @type {any} */ { color, transmission }, share = 0.5) =>
@@ -313,13 +294,11 @@ function treeOf(row, { crown, wood, matters: first }, matters) {
   const foot = [x, y, -z];
   const sides = sidesOf(left.map((l, h) => [-l * grown, rest[h] * grown]));
   return {
-    pieces: crownPieces(
-      { low: crown.low * grown, high: crown.high * grown, sides, faces: facesOf(crown, [right, south]) },
-      chance,
-    ),
+    wide: 7 * Math.max(...wood.map(({ line }) => line[0][3])) * grown,
     crown: (/** @type {number} */ depth) => [
       ...[...foot, depth, ...leaf, 0, ...(leaves.turns ? autumn : leaf), 0],
-      ...[height * grown, chance, sides(0.4)[1] - sides(0.4)[0], 0],
+      ...[height * grown, chance, 0, 0],
+      ...crownLine({ low: crown.low * grown, high: crown.high * grown, sides }),
     ],
     wood: trunks.flatMap((trunk) =>
       wood
@@ -342,6 +321,45 @@ function depthOf(edges, [x, , north]) {
   const share = Math.min(0.97, Math.max(0.03, (far - end(k - 1)) / (end(k) - end(k - 1))));
   const from = k > 0 ? ENDS[k - 1] : 0.5;
   return from + share * (ENDS[k] - from);
+}
+/** What lies close under a form, in the order of the program's Under: where its ground is, how that leans, and how wide the form is.
+ * @param {any} card @param {import('./ground.js').Ground} ground */
+function underOf({ from, foot: [x, , north], depth, half, wide }, ground) {
+  const at = (/** @type {number} */ e, /** @type {number} */ n) => ground.height(x + e, north + n) - ground.eye;
+  const leans = [at(0.5, 0) - at(-0.5, 0), at(0, 0.5) - at(0, -0.5)];
+  // (ground that is seen from its side shows none of it)
+  const up = (leans[0] * x + leans[1] * north - at(0, 0)) / Math.hypot(x, at(0, 0), north) / Math.hypot(...leans, 1);
+  const seen = Math.min(1, Math.max(0, (up - 0.05) / 0.1));
+  const reach = { trees: wide, rocks: 0.8 * half, people: 0.6 * half }[from];
+  return [x, at(0, 0), north, depth, ...leans, reach, (from === 'trees' ? 0.35 : 0.5) * seen];
+}
+/** A few blades of grass beside a rock that is near: one rock in two or so has some. They are paper's own, and nothing in the scene
+ * says that they are there. @param {any} card @param {import('./ground.js').Ground} ground */
+function tuftsBy({ from, foot: [x, , north], half, chance }, ground) {
+  const far = Math.hypot(x, north);
+  if (from !== 'rocks' || far > TUFTED) return [];
+  const next = chances(Math.floor(chance * 4294967296) ^ 77);
+  if (next() > 0.75) return [];
+  const [east, ahead] = [north / far, -x / far];
+  const side = (next() < 0.5 ? -1 : 1) * half * (0.75 + 0.3 * next());
+  const nearer = 0.45 * half;
+  const [fx, fn] = [x + east * side - (x / far) * nearer, north + ahead * side - (north / far) * nearer];
+  const foot = [fx, ground.height(fx, fn) - ground.eye, fn];
+  const tall = 0.3 + 0.022 * far;
+  const wood = Array.from({ length: 4 + Math.floor(3 * next()) }, (_, i) => {
+    const [starts, high, leans] = [
+      0.12 * tall * (next() - 0.5),
+      tall * (0.55 + 0.45 * next()),
+      (i % 2 ? 1 : -1) * tall * (0.1 + 0.5 * next()),
+    ];
+    const line = Array.from({ length: PLACES }, (__, k) => {
+      const up = k / (PLACES - 1);
+      return [starts + leans * up ** 1.8, high * up - 0.02, 0.06 * tall * (1 - up) ** 0.7, 0];
+    }).flat();
+    const colour = [0.44, 0.42, 0.16].map((c) => c * (0.8 + 0.4 * next()));
+    return (/** @type {number} */ depth) => [...foot, depth, ...colour, 0, tall, chance, 0, 0, ...line];
+  });
+  return [{ from: 'tufts', foot, wood }];
 }
 const linear = (/** @type {number[]} */ colour) => [...colour.map((x) => x ** 2.2), 1];
 
@@ -545,6 +563,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
       cards.push({ ...card, layer: i, person: 1, from: 'people', i });
       return { person, uniform: uniformOf(card) };
     });
+    cards.push(...cards.flatMap((card) => tuftsBy(card, ground)));
     for (const card of cards) card.depth = depthOf(lines.edges, card.foot);
     cards.sort((a, b) => b.depth - a.depth);
     for (const card of cards)
@@ -565,12 +584,17 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
       return buffer;
     };
     const those = (/** @type {string} */ kind) => cards.filter((card) => card.from === kind);
+    const grounded = cards.filter((card) => card.from !== 'tufts');
+    const unders = listed(grounded, UNDER_NUMBERS, (card) => underOf(card, ground));
+    for (const card of grounded) card.under = card.at;
     const crowns = listed(those('trees'), CROWN_NUMBERS, (card) => card.crown(card.depth));
     const stoneRows = listed(those('rocks'), ROCK_NUMBERS, ({ foot, depth: at, clothes, tall, chance, half }) => [
       ...[...foot, at, ...clothes, tall, chance, 2 * half, 0],
     ]);
     // (each tree's trunks and limbs, one tree after another)
-    const strips = those('trees').flatMap((card) => card.wood.map((/** @type {any} */ row) => ({ card, row })));
+    const strips = cards
+      .filter((card) => card.wood)
+      .flatMap((card) => card.wood.map((/** @type {any} */ row) => ({ card, row })));
     const woods = listed(strips, WOOD_NUMBERS, ({ card, row }) => row(card.depth));
     for (const { card, at } of strips) card.firstWood ??= at;
     const rows = listed(those('people'), CARD_NUMBERS, numbersOf);
@@ -613,14 +637,15 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const high = sheets[0].createView();
     const ofForms = bound(
       drawn.form,
-      [crowns, facets.buffer, woods, stoneRows].map((buffer) => ({ buffer })),
+      [crowns, facets.buffer, woods, stoneRows, unders].map((buffer) => ({ buffer })),
     );
     const groups = {
       trees: ofForms,
+      tufts: ofForms,
       rocks: ofForms,
       people: bound(drawn.card, [{ buffer: rows }, high, people.createView({ dimension: '2d-array' }), smoothly]),
     };
-    const held_ = [crowns, woods, rows, stoneRows, facets.buffer, range.buffer, ...sheets, people];
+    const held_ = [unders, crowns, woods, rows, stoneRows, facets.buffer, range.buffer, ...sheets, people];
     const old = laid;
     laid = {
       ...{ from, cards, rows, groups, people, persons, depth: deep(PERSON), held: held_ },
@@ -665,15 +690,22 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const label = 'Arising paper sheets';
     const pass = device.createRenderBundleEncoder({ label, colorFormats: [format], depthStencilFormat: FORMAT });
     pass.setBindGroup(0, context.group);
-    for (const { from, i, at, wood, firstWood, drawn: own } of laid.cards) {
+    for (const { from, i, at, wood, firstWood, under, drawn: own } of laid.cards) {
       if (from === 'people' && seen[i]) continue;
-      pass.setBindGroup(1, laid.groups[from]);
-      if (from === 'trees' && wood.length > 0) {
+      pass.setBindGroup(1, laid.groups.trees);
+      if (from !== 'tufts') {
+        pass.setPipeline(drawn.get('under', format));
+        pass.draw(4, 1, 0, under);
+      }
+      if (wood?.length > 0) {
         pass.setPipeline(drawn.get('wood', format));
         pass.draw(WOOD_CORNERS, wood.length, 0, firstWood);
       }
+      if (from === 'tufts') continue;
+      pass.setBindGroup(1, laid.groups[from]);
       pass.setPipeline(drawn.get({ trees: 'crown', rocks: 'stone', people: 'card' }[from], format));
       if (from === 'people') pass.draw(2 * (STEPS + 1), 1, 0, at);
+      else if (from === 'trees') pass.draw(CROWN_CORNERS, 1, 0, at);
       else pass.draw(own.count, 1, own.first, at);
     }
     const made = pass.finish({ label });

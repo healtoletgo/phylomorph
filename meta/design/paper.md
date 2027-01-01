@@ -26,26 +26,29 @@ is named in the messages, never left out silently.
   bearing. Near sheets are dark and far ones pale, with other papers laid in: white where the snow lies, blue where there is water,
   and a darker paper on the sides turned from the light.
 - **A tree** is asked for its rough shape: its own program is run with a coarse `finest`, and gives a crown's volume (its reach at 20
-  heights and 24 ways round), its trunks and their largest limbs (`plant-rough.ts`). Its crown is cut into pieces that wind up round
+  heights and 24 ways round), its trunks and their largest limbs (`plant-rough.ts`). Its crown is one paper with patches of light on
   it; each trunk with its limbs is another paper, those behind darker. Grass, flowers, reeds, ferns and shrubs are left out, and not worked out
   for any picture.
-- **Pieces** (Shawn, 31 December: smooth shading looked like computer graphics; he gave a painted picture to aim for). A crown, a rock and
-  a mountain are each cut once into a few flat pieces with straight sides (`paper-pieces.js`), and drawn as triangles: one colour a
-  piece, worked out at its corners and never at a pixel. Which way each faces is its own: the crown's volume (`facesOf`), the rock's
-  picture, the land's slopes (`facings`) and the lean of the ridge over it. A triangle runs from a piece's middle to one side, so a
-  pixel knows how far that side is: for its soft edge, and the shade of the piece that lies over it.
-- **The lens bends long lines**, so a mountain's sides are split short, and two pieces always end a shared side in one place. Else
-  gaps show between them.
-- **The paper itself** is one tile of brush strokes and grain (`paper-tooth.js`), fixed to the directions one looks in. Strokes of olive,
-  sage and ochre on the land come from it too.
+- **An illustrated landscape** (Shawn, 31 December, with a picture to aim for): outline, colour, depth and light first, and grain last.
+  Smooth shading looked synthetic, and straight-sided pieces like a low-poly game. So shapes are soft and colours flat.
+- **A crown** is one paper with a smooth outline (`crownLine`) and two or three curved patches, by the light on a round form and two slow
+  waves of the tree's own chance (`crown_fs`).
+- **Mountains and rocks** are cut once into a few pieces (`paper-pieces.js`). A triangle runs from a piece's middle to one side, so a pixel
+  knows how far that side is, and goes softly into the next piece there. Every place of a mountain is moved a little aside (`bent`), so
+  no side is straight and no gap opens. Two pieces that meet must have the same air between them and the Eye: it is worked out at each
+  pixel, or a thread shows between them.
+- **Distance**: the farther, the paler, plainer and nearer to one violet (`rangeAt`), with less grain (`plainer`).
+- **Ground**: a soft dark lies close under each form (`under_fs`), and a few tufts stand by near rocks (`tuftsBy`). Those few blades are
+  asked for; no others are.
+- **The paper itself** is one tile of brush strokes and grain (`paper-tooth.js`), fixed to the directions one looks in.
 - **Shadows on the ground** (Shawn, 31 December) are the scene's own map of them (`shadow.js`, `groundPast`), asked for each place on the
   near land by how far off it is (`facings`, last number). Paper asks for whole shapes (`encode`, `plain`): no gaps in a crown.
-- **The air** is the scene's own (`visibility`), and paper adds none.
+- **The air** is the scene's own (`visibility`).
 - **Rocks and people** have the outline that the scene's own have.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.
 - **The wind** bends a tree's sheet from its foot.
 - **A sheet has one depth.** A form stands before it or behind it, and is never sliced by it.
-- **The sky, the clouds, the moon and the stars** are the scene's own, unchanged.
+- **The sky, the clouds, the moon and the stars** are the scene's own, under a thin pale wash by day.
 
 The hour, the season, the snow line and the weather change the papers' colours as they change the scene's.
 
