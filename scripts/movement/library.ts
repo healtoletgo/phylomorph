@@ -10,6 +10,7 @@ import { kneeing } from './knees.ts';
 import { palms } from './palms.ts';
 import { ranging } from './ranges.ts';
 import { limbsOf, standing } from './reach.ts';
+import { resting } from './resting.ts';
 import { rising } from './rising.ts';
 import { beside, planter, type Route, type Rules, rollsOf, router } from './route.ts';
 import { between, type Shape, shaper } from './shape.ts';
@@ -112,6 +113,7 @@ function settling(body: Body): (pose: Pose) => void {
   if (known) return known;
   const [knees, range, limbs] = [kneeing(body), ranging(body), limbsOf(body, standing(body).wp)];
   const lays = palms(body, limbs, range);
+  const rests = resting(body, limbs, range);
   const settle = (pose: Pose): void => {
     knees(pose);
     // (a joint put in its range by one of its turns can be out by another: 434 of 2,109 poses had one after once, 57 after this)
@@ -119,34 +121,43 @@ function settling(body: Body): (pose: Pose) => void {
     onFloor(body, pose, limbs, true);
     // (put on the floor again once its hands are down, its knees may be what is lowest)
     for (let k = 0; k < LAYS_IN; k++) {
-      if (!lays(pose) && k === 0) return;
+      if (!lays(pose) && k === 0) break;
       onFloor(body, pose, limbs, true);
     }
     for (let k = 0; k < SETTLES_IN; k++) range(pose);
     onFloor(body, pose, limbs, true);
+    rests(pose);
   };
   SETTLES.set(body, settle);
   return settle;
 }
-/** an entry's pose on our body, or its other side: left for right */
+/** a pose in a mirror: left for right */
+export function mirroredPose({ h: { bones } }: Body, { p, q }: Pose): Pose {
+  const over = new Float32Array(q.length);
+  bones.forEach((bone, i) => {
+    const other = bone.replace(/\.([LR])$/, (_, side: string) => (side === 'L' ? '.R' : '.L'));
+    const k = 4 * bones.indexOf(other);
+    // (a turn about the axis that points across stays, and one about the others goes the other way)
+    over.set([q[k] as number, -(q[k + 1] as number), -(q[k + 2] as number), q[k + 3] as number], 4 * i);
+  });
+  return { p: [-p[0], p[1], p[2]], q: over };
+}
+/** an entry's pose on our body, or its other side: that is the same pose in a mirror, and not one that is laid on the floor by itself */
 export function poseOf(body: Body, entry: Entry, mirrored = false): Pose {
   const q = new Float32Array(body.h.bones.length * 4);
   for (let i = 3; i < q.length; i += 4) q[i] = 1;
   for (const [bone, turn] of Object.entries(entry.turns)) {
-    const other = bone.replace(/\.([LR])$/, (_, side: string) => (side === 'L' ? '.R' : '.L'));
-    const i = body.h.bones.indexOf(mirrored ? other : bone);
+    const i = body.h.bones.indexOf(bone);
     if (i < 0) throw new Error(`The pose "${entry.name}" turns the bone "${bone}", which the body has not.`);
     const size = Math.hypot(...turn);
-    // (in a mirror a turn about the axis that points across stays, and one about the others goes the other way)
     q.set(
-      [turn[0] / size, ((mirrored ? -1 : 1) * turn[1]) / size, ((mirrored ? -1 : 1) * turn[2]) / size, turn[3] / size],
+      turn.map((x) => x / size),
       4 * i,
     );
   }
-  const [x, y, z] = entry.root;
-  const pose: Pose = { p: [mirrored ? -x : x, y, z], q };
+  const pose: Pose = { p: [...entry.root], q };
   settling(body)(pose);
-  return pose;
+  return mirrored ? mirroredPose(body, pose) : pose;
 }
 /** how far, degrees, one goes in one move: past it people go by way of something, as from standing to lying */
 const REACH = 60;
