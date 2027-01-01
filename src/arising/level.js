@@ -12,13 +12,13 @@ import { ROCK_SKIN } from './rocks.js';
 import { estuary } from './shape.js';
 
 /** @param {string} name */
-async function bring(name) {
+export async function bring(name) {
   const answer = await fetch(new URL(`./${name}?v=BUILD_ID`, import.meta.url));
   if (!answer.ok) throw new Error(`Could not load ${name}: HTTP ${answer.status}. Reload the page.`);
   return answer;
 }
 /** @param {string} name */
-const unpacked = async (name) =>
+export const unpacked = async (name) =>
   new Response((await bring(name)).body?.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 
 /** the kernel, with the estuary's ground and grass @param {number} sea */
