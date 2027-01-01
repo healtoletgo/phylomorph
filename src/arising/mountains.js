@@ -103,9 +103,9 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     (things) => ({ things }),
     (error) => ({ error }),
   );
-  const { rock, meadow, snow, soil, pebbles, rockAt, snowAt } = estuary.materials;
+  const { rock, meadow, snow, soil, soilTo, pebbles, rockAt, snowAt } = estuary.materials;
   const model = new Mountains(
-    new Float32Array([...rock, ...meadow, ...snow, ...soil, ...pebbles, ...rockAt, snowAt[1]]),
+    new Float32Array([...rock, ...meadow, ...snow, ...soil, ...soilTo, ...pebbles, ...rockAt, snowAt[1]]),
     estuary.sea,
     new Float32Array([...estuary.meadow.height, estuary.meadow.transmission, ...estuary.meadow.wild]),
     estuary.meadow.seed,

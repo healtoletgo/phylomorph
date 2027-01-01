@@ -300,10 +300,10 @@ impl Mountains {
         seed: u32,
         flowers: &[f32],
     ) -> Result<Self, JsError> {
-        if palette.len() != 18 {
+        if palette.len() != 21 {
             return Err(crate::input::length(
                 "Mountain palette",
-                "18",
+                "21",
                 palette.len(),
             ));
         }
@@ -323,6 +323,9 @@ impl Mountains {
                 "soil red",
                 "soil green",
                 "soil blue",
+                "other soil red",
+                "other soil green",
+                "other soil blue",
                 "pebbles red",
                 "pebbles green",
                 "pebbles blue",
@@ -334,7 +337,7 @@ impl Mountains {
         crate::input::check("Mountains", &[sea], &["sea level"])?;
         let meadow = Meadow::new([palette[3], palette[4], palette[5]], grass, flowers)?;
         let ground = {
-            let &[rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, pr, pg, pb, angle, width, blend] =
+            let &[rr, rg, rb, mr, mg, mb, sr, sg, sb, er, eg, eb, tr, tg, tb, pr, pg, pb, angle, width, blend] =
                 palette
             else {
                 unreachable!()
@@ -345,6 +348,7 @@ impl Mountains {
                 rock: linear([rr, rg, rb]),
                 snow: linear([sr, sg, sb]),
                 soil: linear([er, eg, eb]),
+                soil_to: linear([tr, tg, tb]),
                 pebbles: linear([pr, pg, pb]),
                 at: [angle, width],
                 blend,

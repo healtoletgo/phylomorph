@@ -158,6 +158,10 @@ test('the ground says its soil and its pebbles', () => {
     w.pebbles.color.map((x) => x ** 2.2),
     [0.23, 0.205, 0.155],
   );
+  near(
+    w.soilTo.map((x) => x ** 2.2),
+    [0.125, 0.13, 0.05],
+  );
   const of = (soil: string) => () => world(scene.replace('= ground {', `= ground { soil = ${soil};`), prelude);
   assert.match(scene, /= ground \{/);
   assert.match(
@@ -165,6 +169,8 @@ test('the ground says its soil and its pebbles', () => {
       .help,
     /let mine = .* above the world/,
   );
+  const one = of('soilMatter')();
+  assert.deepEqual(one.soilTo, one.soil.color);
   for (const soil of ['grassMatter', 'streamMatter']) assert.throws(of(soil), /takes one matter that lets no light by/);
 });
 

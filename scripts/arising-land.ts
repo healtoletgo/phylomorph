@@ -169,6 +169,7 @@ const fixture = {
     snow: snow.matter.color,
     snowAt: [snow.at, snow.softness],
     soil: world.soil.color,
+    soilTo: world.soilTo,
     pebbles: world.pebbles.color,
     meadow: meadow.matter.color,
   },

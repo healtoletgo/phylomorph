@@ -115,8 +115,9 @@ renderer. Round them, from above and a face close by all work with the Eye where
   summer morning. That needed no case in the evaluator: a part that a scene writes takes the place of the library's, and Bellstone, which writes all of them, compiles to the very
   same bytes. Its people have one body, made once (`scripts/arising-body.ts`, 0.5 MB), in place of Bellstone's 3.2 MB. What the trial can't draw yet, such as a
   rock, is refused by name.
-- **Not right yet:** flesh is as in standing, so clothes crease wrongly in some poses. Only a person of 30 is drawn; another age is refused. And bare ground always has some green in
-  it, whatever soil a scene says: the turf's colour is written into `bareGround` (`land.wgsl`). To take it from the grass's own matter would change Bellstone.
+- **Not right yet:** flesh is as in standing, so clothes crease wrongly in some poses. Only a person of 30 is drawn; another age is refused.
+- **Bare ground is what its soil says.** The turf in it was a colour in the kernel, so that every scene had it. Now a soil may be a range of colours, as leaves and bark
+  are, and goes from one to the other in patches. `ground` has earth to low turf, as Bellstone did; the library's level ground has earth alone.
 - **The Eye's height is a value** and no longer a constant of the programs: the last number of the land's grid, which they read already. Raised while a
   scene is open, it gives the picture of one that opened there. The whole grid is made again for it, 12 ms on this Mac, so looking up and down by dragging needs less than that on
   a phone: on level ground nothing but what hides what depends on it.

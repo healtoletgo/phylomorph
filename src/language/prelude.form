@@ -60,8 +60,11 @@ let ground = object {
   // snow above `snowLine` (as Terrain's materials lay them)
   input matter: Matter = higher(steeper(grassMatter, rockMatter, rockSlope, rockSoftness), snowMatter, snowLine,
     snowSoftness)
-  // what shows where no grass stands, and the small stones that lie on it (their roughness is not read yet)
-  input soil: Matter = soilMatter
+  // what shows where no grass stands, and the small stones that lie on it (their roughness is not read yet).
+  // A soil of a range of colors goes from one to the other in patches: here from earth to low turf
+  input soil: Matter = matter {
+    color = color(0.5376, 0.0409, 79.8°, 1)..color(0.495231, 0.052757, 110.6101°, 1); roughness = 0.9
+  }
   input pebbles: Matter = pebbleMatter
   let land = sum([high([flat(groundAtEye), sum([masses, flat(level)])]), noise(90m, detail, 9, 1)])
   output height: Field = trenched(pinned(shore(land, shoreline, level, bank, beach, lip, depth), parts(self)), rivers)

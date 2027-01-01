@@ -43,11 +43,20 @@ function readLevel(text, library) {
 }
 /** the kernel, with the scene's ground. (No grass stands, so what a blade of it is like is asked by nothing.)
  * @param {import('../language/eval.ts').World} world */
-function kernel({ matter, soil, pebbles, sea }) {
+function kernel({ matter, soil, soilTo, pebbles, sea }) {
   const never = [matter.color, [Math.PI, 0.1]];
   const [rock, rockAt] = never;
   return new Mountains(
-    new Float32Array([...rock, ...matter.color, ...matter.color, ...soil.color, ...pebbles.color, ...rockAt, 0.1]),
+    new Float32Array([
+      ...rock,
+      ...matter.color,
+      ...matter.color,
+      ...soil.color,
+      ...soilTo,
+      ...pebbles.color,
+      ...rockAt,
+      0.1,
+    ]),
     sea,
     new Float32Array([0.1, 0.2, matter.transmission, 0, 1, 1]),
     0,
