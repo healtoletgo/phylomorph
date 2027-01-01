@@ -259,6 +259,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     },
     left,
     stopped,
+    given: (/** @type {number} */ i) => !!all[i]?.given,
     /** How one's joints are turned, in place of their own moves; null gives those back. @param {number} i @param {Turns|null} turns */
     give(i, turns) {
       const one = all[i];

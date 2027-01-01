@@ -6,7 +6,7 @@
 import { FORMAT } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { PLANT } from './plant-looks.ts';
-import { clearance } from './radial.js';
+import { eyeAt } from './radial.js';
 import { HEIGHT_AT } from './shadow.js';
 import { EVERY as ANSWERED, WET } from './water-wgsl.js';
 
@@ -47,7 +47,7 @@ fn grassOf(p: vec2f) -> f32 {
     if n == 0.0 { continue; }
     let far = n / sum;
     let at = way * far;
-    return vec4f(far, clamp(at.y + ${clearance} - heightAt(at.xz), 0.0, 1.2), 1.0 - f32(ring) / 6.0, 0.0);
+    return vec4f(far, clamp(at.y + grid[${eyeAt}u] - grid[0] - heightAt(at.xz), 0.0, 1.2), 1.0 - f32(ring) / 6.0, 0.0);
   }
   return vec4f(0.0);
 }`;

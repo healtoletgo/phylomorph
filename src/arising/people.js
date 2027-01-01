@@ -267,7 +267,9 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
         const from = [...light].join();
         const key = [bodies.now(i).turns, from].join();
         const now = performance.now();
-        if (one.key === key || !seen(i) || (one.light === from && now - one.at < LASTS)) return;
+        // (one who is given their turns may have gone any way since, and may not be drawn again)
+        const lasts = one.light === from && now - one.at < LASTS && !bodies.given(i);
+        if (one.key === key || !seen(i) || lasts) return;
         Object.assign(one, { key, light: from, at: now });
         const pass = encoder.beginRenderPass({
           label: "Arising people's light",

@@ -47,7 +47,7 @@ fn north(p: vec3f) -> vec3f { return vec3f(p.x, p.y, -p.z); }
   out.at = north(p);
   out.facing = normalize(n);
   out.past = groundPast(out.at, max(at.y, 0.0));
-  out.skin = p + vec3f(0.0, grid[0] + terrainClearance, 0.0);
+  out.skin = p + vec3f(0.0, grid[terrainEyeAt], 0.0);
   out.slow = fract(lies.w * 7.3);
   // clods of the soil itself among the stones
   out.colour = select(mix(0.72 * STONE, vec3f(0.135, 0.128, 0.115), fract(lies.w * 3.7)), SOIL * 0.85, lies.w < 0.35);

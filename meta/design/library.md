@@ -110,7 +110,10 @@ renderer. Round them, from above and a face close by all work with the Eye where
   from this Mac, a new browser each time. No phone and no slow line has been tried. It still fetches all 2.2 MB of Bellstone's things for the one person in them.
 - **Nothing stops the renderer from running with no river, meadow, rocks or trees.** `createMountains` is what can't: the trial does without it.
 - **Still Bellstone's:** the colours of the ground, the sea's level, the person's body, and their flesh, which is as in standing, so that clothes crease wrongly in some
-  poses. `eyeHeight` is a constant of the programs, so it is set once as a scene opens; it has to become a value.
+  poses.
+- **The Eye's height is a value** and no longer a constant of the programs: the last number of the land's grid, which they read already. Raised while a
+  scene is open, it gives the picture of one that opened there. The whole grid is made again for it, 12 ms on this Mac, so looking up and down by dragging needs less than that on
+  a phone: on level ground nothing but what hides what depends on it.
 
 ## Order
 

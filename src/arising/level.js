@@ -35,7 +35,8 @@ function kernel(sea) {
 }
 
 /** @param {HTMLCanvasElement} canvas @param {{eyeHeight?: number, fail: (error: unknown, action?: string) => void}} given */
-export async function openLevel(canvas, { eyeHeight = 1.7, fail }) {
+export async function openLevel(canvas, { eyeHeight: opensAt = 1.7, fail }) {
+  let eyeHeight = opensAt;
   const times = { began: performance.now(), kernel: 0, renderer: 0, person: 0 };
   const coming = Promise.all([bring('things.json').then((answer) => answer.json()), unpacked('people.bin')]);
   // (one that fails is told of below, where it is waited for)
@@ -43,7 +44,7 @@ export async function openLevel(canvas, { eyeHeight = 1.7, fail }) {
   await init();
   const layout = terrainLayout();
   const sea = layout[3];
-  readLayout([...layout.subarray(0, 4), eyeHeight]);
+  readLayout(layout);
   const model = kernel(sea);
   times.kernel = performance.now();
   const view = {
@@ -99,7 +100,7 @@ export async function openLevel(canvas, { eyeHeight = 1.7, fail }) {
   });
   // (all of it level, at the sea's height and a metre, and no grass)
   const heights = new Float32Array(columns * (rings + 1)).fill(0);
-  target.setGrid(packGrid(heights));
+  target.setGrid(packGrid(heights, eyeHeight));
   const levels = new Float32Array(heights.length).fill(sea);
   const land = target.setLevels(levels);
   const bare = new Uint8Array(4 * (rings + 1) * columns);
@@ -122,6 +123,13 @@ export async function openLevel(canvas, { eyeHeight = 1.7, fail }) {
   await target.ready;
   return {
     ...{ view, bodies, target, times },
+    /** Have the Eye stand so many metres over the ground. (All of the grid is made again, 12 ms on a Mac: too slow for every picture
+     * on a phone.) @param {number} metres */
+    stand(metres) {
+      if (metres === eyeHeight) return;
+      target.setGrid(packGrid(heights, metres));
+      eyeHeight = metres;
+    },
     draw() {
       const values = observe(canvas.width, canvas.height);
       target.setHits(model.hits());

@@ -7,7 +7,7 @@ import { createPicked } from './picked.js';
 // the vertices. Rings of cells, Landfall's (populations.ts RINGS, cells of 0.16 m x 2^k): the cell doubles as the distance
 // does, each ring's blades come in over the last fifth of the one before, and a blade is whole at 6 pixels on screen,
 // gone at 3. Which cells are listed is the view's wedge on the ground; the blade's own rank thins the rest.
-import { clearance, columns, du, r0 as radius0, rings as ringCount, sea } from './radial.js';
+import { columns, du, eyeAt, r0 as radius0, rings as ringCount, sea } from './radial.js';
 
 const CELL0 = 0.16;
 // The rings reach as far as a blade is seen at all (a blade is gone at 3 pixels, so 16 km at the narrowest zoom): past the
@@ -305,7 +305,7 @@ function listCells(view, grass, terrain) {
   const projectAt = projector(view);
   const outside = frustum(view, 8);
   const allGroups = [];
-  const eyeHeight = terrain.heights[0] + clearance;
+  const eyeHeight = terrain.eye;
   // (as much over the tallest blade as it is over the prelude's)
   const tallest = Math.max(1.2, 1.5 * tallestSown());
   if (cacheEye !== eyeHeight || cacheTerrain !== terrain || hideHeight !== tallest) {
@@ -664,7 +664,7 @@ export async function createBlades(device, code, grid, shadow, cover, stirs, for
 
   /** The terrain's packed grid (radial.js packGrid): the listing reads the ground's heights from it. */
   function setTerrain(packed) {
-    terrain = { heights: packed.subarray(0, columns * (ringCount + 1)) };
+    terrain = { heights: packed.subarray(0, columns * (ringCount + 1)), eye: packed[eyeAt] };
     terrainCount++;
     key = '';
   }

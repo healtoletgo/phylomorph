@@ -2,7 +2,7 @@
 // Landfall's, metres from the Eye with x east and z south; `north` turns them to the Eye's where the light is asked.
 import { MIRRORED } from './mirror.js';
 import { NOISE } from './noise.js';
-import { clearance, columns, du, r0, rings, sea } from './radial.js';
+import { columns, du, eyeAt, r0, rings, sea } from './radial.js';
 
 const GRAVITY = 9.81;
 /** metres a tile of the wave picture spans: the ripples', the waves', the rapids' (waves.ts) */
@@ -84,10 +84,10 @@ const FROM = 2500.0;
 const TAPS = 40;
 @compute @workgroup_size(8, 8) fn bed_cs(@builtin(global_invocation_id) id: vec3u) {
   if (id.x > ${rings}u || id.y >= ${columns}u) { return; }
-  let h = grid[id.x * ${columns}u + id.y] - grid[0] - ${clearance};
+  let h = grid[id.x * ${columns}u + id.y] - grid[${eyeAt}u];
   textureStore(made, id.xy, 0, vec4f(0.0, 0.0, 0.0, h));
 }
-fn seaHeight() -> f32 { return ${sea} - grid[0] - ${clearance}; }
+fn seaHeight() -> f32 { return ${sea} - grid[${eyeAt}u]; }
 fn depthAt(p: vec2f) -> f32 { return seaHeight() - textureSampleLevel(bed, smoothly, gridUV(polarOf(p)), 0.0).w; }
 // a wave's number (radians a metre) in water so deep, met by a current running against it (m/s): shorter in both
 fn number(depth: f32, against: f32) -> f32 {
@@ -151,7 +151,7 @@ fn standing(p: vec2f, id: vec2u, water: vec4f) -> vec4f {
     let there = waterAt(q);
     let speed = length(there.yz);
     // not standing in running water
-    let ground = textureSampleLevel(bed, smoothly, gridUV(q), 0.0).w + grid[0] + ${clearance};
+    let ground = textureSampleLevel(bed, smoothly, gridUV(q), 0.0).w + grid[${eyeAt}u];
     if (there.x < -1e4 || speed < 0.3 || there.x < ground) { continue; }
     let way = there.yz / speed;
     let along = dot(d, way);
