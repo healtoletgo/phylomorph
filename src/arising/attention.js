@@ -17,10 +17,15 @@ const OVER = { long: 2.6, more: 0.12, far: 1.3 }; // seconds over a thing, and m
 const COMES = 0.9; // seconds to come, and to go
 
 const ATTENTION = /* wgsl */ `
+@group(1) @binding(1) var solids: texture_depth_2d;
+/** how far off what shows at a pixel is, whatever it is: a trunk, a leaf, someone's back or the land; 0: the sky (clipOf's depth, the other way about) */
+fn farAt(pixel: vec2f) -> f32 {
+  let depth = textureLoad(solids, vec2i(pixel), 0);
+  return select(50.0 * depth / (1.0 - depth), 0.0, depth >= 1.0);
+}
 // place.w: how dark it is
 struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32 }
 @group(1) @binding(0) var<uniform> resting: Resting;
-@group(1) @binding(1) var ground: texture_2d<f32>;
 @vertex fn resting_vs(@builtin(vertex_index) vertex: u32) -> @builtin(position) vec4f {
   let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0;
   let here = clipOf(resting.place.xyz);
@@ -32,12 +37,12 @@ struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32 }
 @fragment fn resting_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
   let onIt = pictureAt(pixel.xy);
   let way = rayOf(onIt);
-  let far = abs(textureLoad(ground, vec2i(onIt), 0).x);
+  let far = farAt(pixel.xy);
   let middle = resting.place.xyz / resting.away;
   // on the land it is as round as the land lets it be; in the sky, and on a person, it is round
   let across = length(way - middle) * resting.away;
   let on = length(way * far - resting.place.xyz);
-  // (light on the land lights no sky, nor a tree before it: it would end in a line at the horizon)
+  // (light on the land lights no sky: it would end in a line at the horizon)
   if far == 0.0 && resting.sky < 0.5 { discard; return vec4f(0.0); }
   let off = select(on, across, resting.sky > 0.5) / resting.reach;
   let edge = 1.0 - smoothstep(1.4, 2.1, across / resting.reach);
@@ -46,36 +51,30 @@ struct Resting { place: vec4f, share: f32, away: f32, reach: f32, sky: f32 }
 }`;
 
 const WAVES = /* wgsl */ `${RING}
-@group(1) @binding(2) var solids: texture_depth_2d;
-@group(1) @binding(3) var<uniform> ring: Ring;
+@group(1) @binding(2) var<uniform> ring: Ring;
 @vertex fn wave_vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
   return vec4f(xy[i], 0.0, 1.0);
 }
 @fragment fn wave_fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  // what shows there, whatever it is: a trunk, a leaf, someone's back or the land (clipOf's depth, the other way about)
-  let depth = textureLoad(solids, vec2i(pixel.xy), 0);
-  if depth >= 1.0 { discard; return vec4f(0.0); }
-  let much = ringAt(rayOf(pictureAt(pixel.xy)) * 50.0 * depth / (1.0 - depth), ring);
+  let far = farAt(pixel.xy);
+  if far == 0.0 { discard; return vec4f(0.0); }
+  let much = ringAt(rayOf(pictureAt(pixel.xy)) * far, ring);
   if much < 0.002 { discard; return vec4f(0.0); }
   return vec4f(ringLight(much, ring), 0.0);
 }`;
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 export async function createAttention(context, { still, clock }) {
-  const { device, code, layout, group, formats, depth, stats, pictureValues, hits, solids, ring } = context;
+  const { device, code, layout, group, formats, depth, stats, pictureValues, solids, ring } = context;
   const gpu = allocator(device, stats);
   const { VERTEX, FRAGMENT } = GPUShaderStage;
+  // (where it rests, how far off what shows is, and the ring)
   const own = device.createBindGroupLayout({
     entries: [
       { binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} },
-      { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'unfilterable-float' } },
-    ],
-  });
-  const over = device.createBindGroupLayout({
-    entries: [
-      { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'depth' } },
-      { binding: 3, visibility: FRAGMENT, buffer: {} },
+      { binding: 1, visibility: FRAGMENT, texture: { sampleType: 'depth' } },
+      { binding: 2, visibility: FRAGMENT, buffer: {} },
     ],
   });
   const module = await compileWGSL(device, 'Arising attention', code + ATTENTION + WAVES);
@@ -86,7 +85,7 @@ export async function createAttention(context, { still, clock }) {
     stats.pipelineBuilds++;
     return device.createRenderPipelineAsync({
       label: `Arising attention ${what} ${format}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, what === 'wave' ? over : own] }),
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout, own] }),
       vertex: { module, entryPoint: `${what}_vs` },
       fragment: { module, entryPoint: `${what}_fs`, targets: [{ format, blend: LAID.lit }] },
       primitive: { topology },
@@ -102,8 +101,6 @@ export async function createAttention(context, { still, clock }) {
   }
   const { UNIFORM, COPY_DST } = GPUBufferUsage;
   const uniform = gpu.buffer({ label: 'Arising attention', size: 32, usage: UNIFORM | COPY_DST });
-  let bound = /** @type {GPUBindGroup|null} */ (null);
-  let seen = /** @type {GPUTextureView|null} */ (null);
   /** where it rests: the way there, and metres (0: the sky) @type {{way: number[], distance: number}|null} */
   let place = null;
   /** how far the light reaches, metres; 0: the usual share of the distance */
@@ -144,44 +141,32 @@ export async function createAttention(context, { still, clock }) {
       }
       ringing = strong > 0;
       if (!place || share === 0) return;
-      const picture = hits();
-      if (picture && picture !== seen) {
-        seen = picture;
-        const entries = [
-          { binding: 0, resource: { buffer: uniform } },
-          { binding: 1, resource: picture },
-        ];
-        bound = device.createBindGroup({ layout: own, entries });
-      }
       const away = place.distance || SKY;
       const values = [...place.way.map((x) => x * away), dark];
       values.push(ease(share) * led, away, reach || Math.max(LEAST, WIDE * away));
       values.push(Number(round || place.distance === 0));
       device.queue.writeBuffer(uniform, 0, Float32Array.from(values));
     },
-    reads: () => strong > 0,
-    lights: true,
-    /** the ring, on whatever is solid */
+    reads: () => strong > 0 || (place !== null && share > 0),
+    /** both, on whatever shows there */
     onSolids(pass, format) {
       const depths = solids();
       const by = pipelines.get(format);
-      if (strong <= 0 || !depths || !by) return;
+      if (!depths || !by) return;
       const entries = [
-        { binding: 2, resource: depths },
-        { binding: 3, resource: { buffer: ring } },
+        { binding: 0, resource: { buffer: uniform } },
+        { binding: 1, resource: depths },
+        { binding: 2, resource: { buffer: ring } },
       ];
+      pass.setBindGroup(0, group);
+      pass.setBindGroup(1, device.createBindGroup({ layout: own, entries }));
+      if (place && share > 0) {
+        pass.setPipeline(by.rest);
+        pass.draw(4);
+      }
+      if (strong <= 0) return;
       pass.setPipeline(by.wave);
-      pass.setBindGroup(0, group);
-      pass.setBindGroup(1, device.createBindGroup({ layout: over, entries }));
       pass.draw(3);
-    },
-    blended(pass, format) {
-      const by = pipelines.get(format);
-      if (!place || !bound || !by || share <= 0) return;
-      pass.setBindGroup(0, group);
-      pass.setBindGroup(1, bound);
-      pass.setPipeline(by.rest);
-      pass.draw(4);
     },
     destroy() {
       gpu.free(uniform);

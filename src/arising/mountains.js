@@ -535,7 +535,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         }
       }
       const wet = made.water?.meets(way, distance) ?? null;
-      made.light?.rest(way, wet?.distance || distance);
+      // (where the picture itself has what was touched: it is what the light is laid on)
+      made.light?.rest(way, solid);
       const there = wet ?? { owner: distance ? 'Land' : 'Sky', distance };
       if (!there.distance) return there;
       const at = way.map((n) => n * there.distance);
