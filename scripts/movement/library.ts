@@ -2,7 +2,7 @@
 // body is. The page and the scene both read it.
 
 import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
-import { ease, less, long, type Q, slerp, type V } from '../../src/arising/turns.ts';
+import { ease, less, long, type V } from '../../src/arising/turns.ts';
 import { hash3 } from '../../src/language/hash.ts';
 import { clearing } from './clear.ts';
 import { onFloor } from './floor.ts';
@@ -14,6 +14,7 @@ import { beside, planter, type Route, type Rules, rollsOf, router } from './rout
 import { between, type Shape, shaper } from './shape.ts';
 import { named } from './take.ts';
 import { troubling } from './troubles.ts';
+import { turnBetween } from './turn-lists.ts';
 import { WAY_IN } from './ways-in.ts';
 import { weigher } from './weight.ts';
 import { mirroredWay, type Went } from './went.ts';
@@ -700,8 +701,7 @@ export function traveller(
         const was = pose.q.slice();
         range(pose);
         for (let k = 0; share < 1 && k < was.length; k += 4) {
-          const [out, kept] = [was, pose.q].map((q) => [...q.subarray(k, k + 4)] as unknown as Q) as [Q, Q];
-          pose.q.set(slerp(out, kept, share), k);
+          pose.q.set(turnBetween(was, pose.q, k / 4, share), k);
         }
         // (and what that turned may have gone under the floor)
         onFloor(body, pose, limbs);

@@ -7,10 +7,12 @@ import { bodyDrawn, packsAlone } from '../scripts/movement/opening.ts';
 import { checkedPack, packing } from '../scripts/movement/packs.ts';
 import { keeping } from '../scripts/movement/page/keeping.ts';
 import { body } from '../scripts/movement/rig.ts';
-import { stoodFrom } from '../scripts/movement/stood.ts';
+import { stoodFrom, stoodOf } from '../scripts/movement/stood.ts';
 import { readBody } from '../src/arising/body.ts';
 
 const entries = everyPose();
+// (worked out once for all the tests, as that takes the longest)
+const all = stoodOf(body, entries);
 const [core] = wholePacks();
 const at = (name) => entries.findIndex((entry) => entry.name === name);
 
@@ -32,7 +34,7 @@ test('a pack with a pose that nothing leads out of, or that the library has not,
   assert.throws(check(pack(['Table', 'Chidl'], [['Table', 'Chidl']])), /no pose "Chidl"/);
 });
 test('sent elsewhere midway, the body goes on from where it is, and comes to the new pose', () => {
-  const travel = traveller(body, wholeRules(), entries, wholeLinks());
+  const travel = traveller(body, wholeRules(), entries, wholeLinks(), all);
   const pack = keeping([core], entries, travel);
   assert.equal(pack.pick('Core', at('Warrior II')), at('Standing at ease'));
   const placed = (name) => ({ entry: at(name), mirrored: false });
@@ -109,9 +111,9 @@ test('the list has every pose of a pack, one that is a variant or in between too
   }
 });
 test('a pack opened by itself goes just as it does in the whole library', () => {
-  const [{ told, stood }] = packsAlone(body);
-  const alone = traveller(body, told.rules, told.poses, told.links, stoodFrom(body, told.poses, stood.buffer));
-  const whole = traveller(body, wholeRules(), entries, { ...wholeLinks(), went: entries.map(() => []) });
+  const [{ told, stood: own }] = packsAlone(body);
+  const alone = traveller(body, told.rules, told.poses, told.links, stoodFrom(body, told.poses, own.buffer));
+  const whole = traveller(body, wholeRules(), entries, { ...wholeLinks(), went: entries.map(() => []) }, all);
   const [from, to] = ['Arms overhead, leaning back', 'Staff'];
   const wayIn = (travel, poses) => {
     const place = (name) => poses.findIndex((entry) => entry.name === name);
