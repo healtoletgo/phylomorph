@@ -9,7 +9,6 @@ const TAP = 8;
 /** where each is in a small window, in this order */
 const toggleOf = (id: string): HTMLElement => element(id).closest('label') ?? element(id);
 const PLACES: readonly (readonly [() => HTMLElement, string])[] = [
-  [() => toggleOf('loop'), 'steering'],
   [() => element('side'), 'scene'],
   [() => element('posed'), 'rest'],
   [() => toggleOf('sides'), 'rest'],
@@ -21,6 +20,7 @@ const PLACES: readonly (readonly [() => HTMLElement, string])[] = [
   [() => element('copy'), 'rest'],
   [() => element('sources'), 'rest'],
   [() => element('timing'), 'rest'],
+  [() => element('pace'), 'steering'],
   [() => element('known'), 'sourced'],
 ];
 type Sheet = 'library' | 'more' | 'sources';
@@ -40,6 +40,7 @@ export function sheets(): void {
     document.body.dataset['sheet'] = sheet ?? '';
     element('caption').hidden = sheet !== 'sources';
     for (const each of SHEETS) element(each).setAttribute('aria-expanded', String(each === sheet));
+    dispatchEvent(new Event('resize'));
     // (a list that was not shown has lost its place)
     if (sheet === 'library')
       element('list').querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
@@ -57,7 +58,13 @@ export function sheets(): void {
     // (what is drawn as large as its place is drawn again)
     dispatchEvent(new Event('resize'));
   };
-  for (const each of SHEETS) element(each).onclick = () => show(open === each ? null : each);
+  for (const each of SHEETS)
+    element(each).onclick = () => {
+      // (where there is room the library stands beside the stage, and is put away)
+      if (small.matches || each !== 'library') return show(open === each ? null : each);
+      document.body.classList.toggle('alone');
+      dispatchEvent(new Event('resize'));
+    };
   element('sources-close').onclick = () => {
     show(null);
     element(small.matches ? 'more' : 'sources').focus();

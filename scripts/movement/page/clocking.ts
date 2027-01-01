@@ -35,14 +35,16 @@ export function pressed(gone: number, playing: boolean, seconds: number): [gone:
 }
 /** @param now what they are of, and the returned shows how far it is: it is called for each frame */
 export function clocking(now: () => Timed): () => void {
-  const [play, seek, clock] = [element('play'), element<HTMLInputElement>('seek'), element('clock')];
+  const [play, seek, clock] = [element<HTMLButtonElement>('play'), element<HTMLInputElement>('seek'), element('clock')];
   play.onclick = () => now().play();
   seek.oninput = () => now().seek(Number(seek.value));
   let was: boolean | null = null;
   return () => {
     const one = now();
     const [seconds, gone, playing] = [one.seconds(), one.gone(), one.playing()];
+    // (until something has moved there is nothing to play; the controls stay in their places)
     seek.disabled = !seconds;
+    play.disabled = !seconds;
     seek.max = String(seconds || 1);
     seek.value = String(gone);
     clock.textContent = `${gone.toFixed(1)} of ${seconds.toFixed(1)} s`;

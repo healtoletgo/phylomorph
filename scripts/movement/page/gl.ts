@@ -1,13 +1,16 @@
 // The stage: our body skinned on the processor and drawn with WebGL2, lit simply, on a floor grid, and beside it on request the
 // points of what it follows.
 import { type Body, type Skeleton, skinned } from '../../../src/arising/body.ts';
-import { ease, mix, type V } from '../../../src/arising/turns.ts';
+import type { V } from '../../../src/arising/turns.ts';
 import type { Figure } from '../figure.ts';
 import { relaxer, uncovered } from '../shirt.ts';
 import { closeupsOf, lookedAt } from './closeups.ts';
-import { darkening, FLOOR_FRAGMENT, FLOOR_VERTEX, floorOn, PAINTS, PAPER, shadowed } from './floor.ts';
+import { darkening, FLOOR_FRAGMENT, FLOOR_VERTEX, floorOn, PAINTS, PAPER, type Reach, SUN, shadowed } from './floor.ts';
+import { type Looked, lookingOn } from './looking.ts';
 import { element, say } from './messages.ts';
 
+/** the way to the light where nothing is painted */
+const LAMP: V = [0.4, 0.8, 0.5];
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 at;
 layout(location = 1) in vec3 normal;
@@ -55,15 +58,18 @@ void main() {
     out_colour = vec4(shown(its * mix(vec3(1.0), brushed(on, strokes, 1.0), 0.6) * (DIRECT * litShare(met) + FILL * (0.85 + 0.25 * m.y))), 1.0);
     return;
   }
-  float sun = max(dot(m, normalize(vec3(0.4, 0.8, 0.5))), 0.0);
+  float sun = max(dot(m, normalize(vec3(${LAMP.join(', ')}))), 0.0);
   float sky = 0.5 + 0.5 * m.y;
   out_colour = vec4(its * (0.25 + 0.3 * sky + 0.6 * sun), 1.0);
 }`;
 
 /** a stage narrower than this has its title over the body and not beside it, so the body is under this much of its top, CSS pixels */
 const [NARROW, TITLE] = [600, 84];
-/** what is left of the meadow's light in the body's shadow */
-const SHADE: V = [0.64, 0.7, 0.85];
+/** which way the light is, and what of the floor's colour its shadow leaves */
+const SHADES: Record<'paper' | 'plain', { sun: V; leaves: V }> = {
+  paper: { sun: SUN, leaves: [0.64, 0.7, 0.85] },
+  plain: { sun: LAMP, leaves: [0.45, 0.45, 0.45] },
+};
 /** how far to the body's left its figure stands, metres */
 const BESIDE = 1.1;
 
@@ -82,9 +88,10 @@ export interface Stage {
   /** draw it all as painted paper, or as it is */
   paper: (on: boolean) => void;
   /** where it is looked at from */
-  looked: () => { yaw: number; pitch: number; far: number; mirrored: boolean };
-  /** look at it from so many degrees round and up, and metres off */
-  look: (from: readonly [yaw: number, pitch: number, far: number]) => void;
+  looked: () => { yaw: number; pitch: number; far: number; mirrored: boolean; byHand: boolean };
+  /** see all of these places, as the body goes through them on its move */
+  fit: (points: readonly V[] | false, kept: boolean) => void;
+  look: (from: Looked) => void;
   /** show it as a mirror does; nothing but the view is turned over */
   mirrorView: (on: boolean) => void;
 }
@@ -171,95 +178,16 @@ function rowOf(canvas: HTMLCanvasElement): number {
   // (what leaves the body no room is over it)
   return over < 0.7 * stage.height ? over : 0;
 }
-/** where the stage is looked at from at first: a little to the side and from above */
-const AT_FIRST = { yaw: 0.45, pitch: 0.18, far: 3.4 };
-/** how wide it sees: where it is narrow there is still room for a body with its arms out */
-const lensOf = (aspect: number): number => 2.4 * Math.min(1, aspect / 0.8);
-/** where it is looked at from: drag turns, scrolling or two fingers come nearer */
-function lookingOn(canvas: HTMLCanvasElement) {
-  let eyeAt = { ...AT_FIRST };
-  let [held, mirrored]: [[number, number] | null, boolean] = [null, false];
-  const nearer = (by: number): void => {
-    eyeAt.far = Math.max(0.45, Math.min(12, eyeAt.far * by));
-  };
-  /** the fingers that are down; two come nearer or go further off */
-  const fingers = new Map<number, [number, number]>();
-  const spread = (): number => {
-    const [a, b] = [...fingers.values()];
-    return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
-  };
-  canvas.addEventListener('pointerdown', (e) => {
-    fingers.set(e.pointerId, [e.clientX, e.clientY]);
-    held = fingers.size === 1 ? [e.clientX, e.clientY] : null;
-    canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    const was = spread();
-    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
-    if (was && spread()) nearer(was / spread());
-    if (!held) return;
-    // (what is under the finger goes with it, in a mirror too)
-    eyeAt.yaw += (e.clientX - held[0]) * (mirrored ? 0.008 : -0.008);
-    eyeAt.pitch = Math.max(-0.1, Math.min(1.4, eyeAt.pitch + (e.clientY - held[1]) * 0.008));
-    held = [e.clientX, e.clientY];
-  });
-  for (const end of ['pointerup', 'pointercancel'])
-    canvas.addEventListener(end, (e) => {
-      fingers.delete((e as PointerEvent).pointerId);
-      // (the finger that stays goes on turning it, from where it is)
-      held = fingers.size === 1 ? ([...fingers.values()][0] as [number, number]) : null;
-    });
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      nearer(Math.exp(e.deltaY * 0.001));
-    },
-    { passive: false },
+/** how wide what stands at the right of the stage is, from top to bottom: the sources, or More in a low window */
+function columnOf(canvas: HTMLCanvasElement): number {
+  const stage = canvas.getBoundingClientRect();
+  const columns = [element('caption'), element('rest')].map((one) => one.getBoundingClientRect());
+  return Math.max(
+    0,
+    ...columns.map(({ width, height, left }) =>
+      width < 0.8 * stage.width && height > 0.8 * stage.height ? stage.right - left : 0,
+    ),
   );
-
-  const looked = () => ({ ...eyeAt, mirrored });
-  /** projection times the turn and place of the eye, column by column */
-  function viewing(
-    over: V,
-    aspect: number,
-    from: ReturnType<typeof looked> = looked(),
-  ): { view: Float32Array; eye: V } {
-    const { yaw, pitch, far } = from;
-    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-    const back: V = [sy * cp, sp, cy * cp];
-    const right: V = [cy, 0, -sy];
-    const up: V = [-sy * sp, cp, -cy * sp];
-    const eye = over.map((x, i) => x + (back[i] as number) * far) as V;
-    const d = (a: V) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2];
-    const [f, near, end] = [lensOf(aspect), 0.1, 60];
-    const rows = [
-      [...right, -d(right)].map((x) => ((from.mirrored ? -x : x) * f) / aspect),
-      [...up, -d(up)].map((x) => x * f),
-      [...back, -d(back)].map(
-        (x, i) => (-x * (end + near)) / (end - near) - (i === 3 ? (2 * end * near) / (end - near) : 0),
-      ),
-      [...back, -d(back)].map((x) => -x),
-    ];
-    const view = new Float32Array(16);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) view[c * 4 + r] = rows[r]?.[c] as number;
-    return { view, eye: back };
-  }
-  return {
-    viewing,
-    looked,
-    look([yaw, pitch, far]: readonly [number, number, number]): void {
-      const within = (x: number, low: number, high: number): number => Math.max(low, Math.min(high, x));
-      eyeAt = {
-        yaw: (yaw * Math.PI) / 180,
-        pitch: within((pitch * Math.PI) / 180, -0.1, 1.4),
-        far: within(far, 0.45, 12),
-      };
-    },
-    mirrorView(on: boolean): void {
-      mirrored = on;
-    },
-  };
 }
 /** the canvas as large as it is shown, and empty */
 function cleared(on: WebGL2RenderingContext, canvas: HTMLCanvasElement, ground: V): [w: number, h: number] {
@@ -272,6 +200,17 @@ function cleared(on: WebGL2RenderingContext, canvas: HTMLCanvasElement, ground: 
   on.clear(on.COLOR_BUFFER_BIT | on.DEPTH_BUFFER_BIT | on.STENCIL_BUFFER_BIT);
   on.enable(on.DEPTH_TEST);
   return [w, h];
+}
+/** its places and, for what is lit, its normals */
+function made(gl: WebGL2RenderingContext, lit: boolean): Drawn {
+  const [vao, at, normal] = [gl.createVertexArray(), gl.createBuffer(), gl.createBuffer()];
+  gl.bindVertexArray(vao);
+  for (const [k, buffer] of (lit ? [at, normal] : [at]).entries()) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(k);
+    gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 0, 0);
+  }
+  return { vao, at, normal };
 }
 export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   const gl = canvas.getContext('webgl2', { antialias: true, stencil: true });
@@ -287,17 +226,6 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   const { floor, paint } = floorOn(gl, linked(gl, FLOOR_VERTEX, FLOOR_FRAGMENT), ground, lines);
   let paper = false;
 
-  /** its places and, for what is lit, its normals */
-  const made = (lit: boolean): Drawn => {
-    const [vao, at, normal] = [gl.createVertexArray(), gl.createBuffer(), gl.createBuffer()];
-    gl.bindVertexArray(vao);
-    for (const [k, buffer] of (lit ? [at, normal] : [at]).entries()) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.enableVertexAttribArray(k);
-      gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 0, 0);
-    }
-    return { vao, at, normal };
-  };
   const meshes = [
     {
       ...{ mesh: body.skin, tri: body.clothTriangles.length ? uncovered(body) : body.triangles },
@@ -305,7 +233,7 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     },
     { mesh: body.clothes, tri: body.clothTriangles, colour: [0.28, 0.4, 0.56], paint: PAINTS.clothes },
   ].map((m) => {
-    const drawn = made(true);
+    const drawn = made(gl, true);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.tri, gl.STATIC_DRAW);
     const n = m.mesh.pos.length;
@@ -322,13 +250,13 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
   if (!body.clothTriangles.length) say('This body file has no clothes, so the body is drawn without them.');
 
   const relax = relaxer(body);
-  const sticks = made(false);
+  const sticks = made(gl, false);
 
   const lookedFrom = lookingOn(canvas);
-  const { viewing } = lookedFrom;
+  const { viewing, framed } = lookedFrom;
   let posed: Skeleton | null = null;
   const closeup = closeupsOf(body);
-  function drawFloor(view: Float32Array, reach?: readonly [number, number]): void {
+  function drawFloor(view: Float32Array, reach?: Reach): void {
     floor(view, paper, reach);
     gl?.useProgram(program);
     gl?.uniform1i(uPaper as WebGLUniformLocation, Number(paper));
@@ -337,8 +265,9 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     if (!posed || !gl) return;
     gl.uniform3fv(uEye as WebGLUniformLocation, eye);
     gl.uniform1i(uLit as WebGLUniformLocation, 0);
-    // (where the body keeps the sun from the meadow, that has the sky's light alone)
-    if (paper) darkening(gl, () => drawMeshes(gl, shadowed(view, lift), () => SHADE));
+    // (the body's shadow shows what it stands on, and what is over the floor)
+    const { sun, leaves } = paper ? SHADES.paper : SHADES.plain;
+    darkening(gl, () => drawMeshes(gl, shadowed(view, lift, sun), () => leaves));
     gl.uniform1i(uLit as WebGLUniformLocation, 1);
     drawMeshes(gl, raised(view, lift), (m) => (paper ? m.paint : m.colour));
   }
@@ -397,6 +326,20 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     posed = sk;
     return low;
   }
+  function drawFigure(on: WebGL2RenderingContext, view: Float32Array, figure: Figure): void {
+    // (beside the body it would be under the close-ups, so with those it is drawn over the body)
+    const aside = element<HTMLInputElement>('closeups').checked ? 0 : BESIDE;
+    if (!aside) on.disable(on.DEPTH_TEST);
+    on.uniform1i(uLit as WebGLUniformLocation, 0);
+    on.uniformMatrix4fv(uView as WebGLUniformLocation, false, view);
+    const ends = figure.flatMap(([x, y, z]) => [x + aside, y, z]);
+    on.bindVertexArray(sticks.vao);
+    on.bindBuffer(on.ARRAY_BUFFER, sticks.at);
+    on.bufferData(on.ARRAY_BUFFER, new Float32Array(ends), on.DYNAMIC_DRAW);
+    on.uniform3f(uColour as WebGLUniformLocation, 0.95, 0.8, 0.35);
+    on.drawArrays(on.LINES, 0, ends.length / 3);
+    on.enable(on.DEPTH_TEST);
+  }
   return {
     set,
     drawSides(sides) {
@@ -412,12 +355,14 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
           Math.round(x * devicePixelRatio),
         ) as [number, number, number, number];
         gl.viewport(...part);
-        const { view, eye } = viewing([at[0], 0.85, at[2]], width / height);
+        const over: V = [at[0], 0.85, at[2]];
+        const { view, eye } = viewing(framed(over, over, width / height), width / height);
         drawFloor(view);
         drawBody(view, eye, 0);
       }
     },
     looked: lookedFrom.looked,
+    fit: lookedFrom.fit,
     look: lookedFrom.look,
     mirrorView: lookedFrom.mirrorView,
     paper(on) {
@@ -426,24 +371,19 @@ export function stageOn(canvas: HTMLCanvasElement, body: Body): Stage {
     },
     draw(lift, figure, over, head) {
       const [w, h] = cleared(gl, canvas, ground);
-      const base = Math.round(rowOf(canvas) * devicePixelRatio);
+      const [base, beside] = [rowOf(canvas), columnOf(canvas)].map((x) => Math.round(x * devicePixelRatio)) as [
+        number,
+        number,
+      ];
       const high = Math.max(1, h - base - (canvas.clientWidth < NARROW ? Math.round(TITLE * devicePixelRatio) : 0));
-      const { view, eye } = viewing(mix(over, head, 1 - ease(0.8, 2.2, lookedFrom.looked().far)), w / high);
+      const wide = Math.max(1, w - beside);
+      const { view, eye } = viewing(framed(over, head, wide / high), wide / high);
       // (the floor goes on over the whole stage, round the part that the body stands in)
       gl.viewport(0, 0, w, h);
-      drawFloor(view, [h / high, (h - 2 * base) / high - 1]);
-      gl.viewport(0, base, w, high);
+      drawFloor(view, [w / wide, beside / wide, h / high, (h - 2 * base) / high - 1]);
+      gl.viewport(0, base, wide, high);
       drawBody(view, eye, lift);
-      if (figure) {
-        gl.uniform1i(uLit as WebGLUniformLocation, 0);
-        gl.uniformMatrix4fv(uView as WebGLUniformLocation, false, view);
-        const ends = figure.flatMap(([x, y, z]) => [x + BESIDE, y, z]);
-        gl.bindVertexArray(sticks.vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, sticks.at);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ends), gl.DYNAMIC_DRAW);
-        gl.uniform3f(uColour as WebGLUniformLocation, 0.95, 0.8, 0.35);
-        gl.drawArrays(gl.LINES, 0, ends.length / 3);
-      }
+      if (figure) drawFigure(gl, view, figure);
       if (posed) drawCloseups(gl, posed, lift);
     },
   };

@@ -195,12 +195,19 @@ How all the other poses would be packed is a proposal, at `/poses/` (`design/mov
 nothing is recorded, kept or generated, and what a webcam recorded is not listed. Anyone on that network can open it. A browser gives no camera to
 such a page.
 
-In a small window the body has all of it but a bar: the slider, Loop, Library, back, play, random and More. Library and More open over the body from
+In a small window the body has all of it but a bar: the slider and Loop, then Library, pace, play, random and More; going back is a caret before the title. Library and More open over the body from
 below, one at a time, and the body stands in what is left. Each control is there once, and `small.ts` moves it to its place.
 
 At an address with a pack the page is given that pack alone (`opening.ts`), under a megabyte, and All poses opens it again with the whole library. What
 takes and the webcam are read with is worked out when the first of them is opened. A browser keeps what it was given, and asks only whether it
 has changed.
+
+## Seeing the whole move
+
+As a move is picked, the stage comes as near as it can and still see all that the body goes through on it, and then stands still (`page/looking.ts`;
+Vesper, 1 January). A hand that comes nearer or goes off says how far until the next move, and the address has that as a third number of `look`. The
+marks on the slider are the poses that the body goes by. The body's shadow falls on the floor in both looks. No control leaves the bar or moves
+along it when it has nothing to do: it waits, pale, so that a second press of Random is a press of Random.
 
 ## Once, or again and again
 

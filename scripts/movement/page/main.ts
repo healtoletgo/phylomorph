@@ -19,7 +19,7 @@ import { sayFinishing, showEnds } from './ends.ts';
 import { checkPlaced } from './filter.ts';
 import { type Stage, stageOn } from './gl.ts';
 import { beginsIn, going, type Library } from './going.ts';
-import { packsOn } from './keeping.ts';
+import { type Around, packsOn } from './keeping.ts';
 import { endLoading, type Listed, readTake } from './list.ts';
 import { listing } from './listing.ts';
 import { element, entitle, get, say, words } from './messages.ts';
@@ -60,6 +60,19 @@ function standing(body: Body, stage: Stage) {
       head = plus(sk.wp[top] as V, [0, lift + 0.05, 0]);
     },
     draw: (figure: Figure | null): void => stage.draw(lift, figure, over, head),
+  };
+}
+/** have the stage see all of a move, once for each
+ * @returns is told for each frame what the body goes through, or false where nothing is known of that */
+function seeing(body: Body, stage: Stage): (of: Around | null | false, opened: boolean) => void {
+  let key: object | false = false;
+  return (of, opened) => {
+    // (a way that is still being chosen is seen when it is known)
+    const next = of ? of.key : false;
+    if (of === null || next === key) return;
+    key = next;
+    // (as the page opens, it is as far off as its address says)
+    stage.fit(of ? of.poses().flatMap((pose) => fk(body, pose).wp as V[]) : false, !opened);
   };
 }
 /** the view, of the body and of the camera's picture alike: what is seen, and so kept, is never turned over */
@@ -185,9 +198,10 @@ function takeOf(name: string, takes: readonly Listed[]): Listed {
   return one;
 }
 function lookedAt(stage: Stage): Shows['look'] {
-  const { yaw, pitch, far } = stage.looked();
+  const { yaw, pitch, far, byHand } = stage.looked();
   const degrees = (x: number): number => Math.round((x * 180) / Math.PI);
-  return [degrees(yaw) % 360, degrees(pitch), Math.round(far * 100) / 100];
+  const way = [degrees(yaw) % 360, degrees(pitch)] as const;
+  return byHand ? [...way, Math.round(far * 100) / 100] : way;
 }
 /** say what the pose is and where it is from; what it was made from can be played, if it is on this computer */
 function sayPose(
@@ -310,7 +324,7 @@ async function start(): Promise<void> {
     figure = figureOfBody(body, stood() as Skeleton);
   };
   // the poses: whether the body is in one of the library, or on its way to one; and how many takes were asked for
-  let [posed, picked] = [true, 0];
+  let [posed, picked, opened] = [true, 0, false];
   const arrive = () => {
     [playing, posed] = [null, true];
     picked++;
@@ -332,7 +346,6 @@ async function start(): Promise<void> {
     list.of(one);
   });
 
-  // the takes
   let [takes, generates]: [Listed[] | null, boolean] = [null, false];
   const sides = sideBySide(
     body,
@@ -408,7 +421,6 @@ async function start(): Promise<void> {
   const write = addressing(() =>
     playing || posed ? { ...(playing ? takeShown(playing) : moveShown(trip, ways())), look: lookedAt(stage) } : null,
   );
-  let opened = false;
   /** the page as its address asks; a take can be asked for once it is known which there are */
   async function open(): Promise<void> {
     if (wants.look) stage.look(wants.look);
@@ -431,6 +443,7 @@ async function start(): Promise<void> {
     await pick(takeOf(name, takes ?? []), 0, at === undefined);
     if (playing && at !== undefined) stopAt(at, takeTimed(playing));
   }
+  const see = seeing(body, stage);
   let before = performance.now();
   function frame(now: number): void {
     requestAnimationFrame(frame);
@@ -456,6 +469,7 @@ async function start(): Promise<void> {
         }
       }
       const posing = posed && !playing && !cam.live();
+      see(posing && (sides.on() ? sides : trip).around(), opened);
       worked ||= posing;
       if (posing && !sides.on()) pose(trip.after(dt));
       if (posing && sides.on()) stage.drawSides(sides.after(dt * paceNow()));
@@ -463,7 +477,6 @@ async function start(): Promise<void> {
       if (!cam.live()) sayTime();
       if (opened) write(now);
       sayFinishing(trip.finishing() && !sides.asked());
-      element('toward').hidden = !posing || sides.asked() || trip.gone() >= trip.seconds();
     } catch (error) {
       say(`This could not be shown: ${words(error)}`);
       playing = null;

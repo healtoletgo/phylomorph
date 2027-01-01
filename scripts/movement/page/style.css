@@ -358,6 +358,10 @@ main[data-pack] #posed {
   display: flex;
   gap: 6px;
 }
+#search::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 #search {
   flex: 1;
   min-width: 0;
@@ -441,9 +445,6 @@ main[data-pack] #posed {
   font-weight: 400;
   line-height: 1.2;
   text-wrap: balance;
-}
-#toward {
-  color: var(--muted);
 }
 #title p {
   margin-top: 4px;
@@ -541,7 +542,7 @@ main.sides #posed {
   position: absolute;
   z-index: 3;
   inset: 0 0 0 auto;
-  width: min(26rem, 100%);
+  width: min(22rem, 45%);
   box-sizing: border-box;
   overflow: auto;
   padding: 16px 18px;
@@ -653,26 +654,88 @@ main.sides #posed {
   border-color: transparent;
   background-color: transparent;
 }
-#options .toggle span {
+#wandering span,
+#comparing span {
   display: none;
 }
-/* (nothing has moved yet: there is one pose, and what to do next) */
-main[data-kind="pose"] #bar.waiting :is(#time, #timing, #play, #comparing) {
-  display: none;
+/* (one size for every icon) */
+html:not(.small) :is(#viewing > *, #library, #random, #bar .toggle) {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
 }
-main[data-kind="pose"] #bar.waiting {
-  justify-content: space-between;
+/* (nothing has moved yet: what has nothing to play waits in its place) */
+:is(#play, #seek):disabled {
+  opacity: 0.4;
+}
+#acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#along {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+/* (where on its way the body is in each pose that it goes by: a slider's middle is half its knob from either end) */
+#passes i {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: calc(8px + (100% - 16px) * var(--at) - 1px);
+  width: 2px;
+  height: 16px;
+  background: var(--ink);
+  pointer-events: none;
+}
+main:not([data-kind="pose"]) #passes {
+  display: none;
 }
 /* (what only a small window has) */
-#library,
 #more,
 #rest {
   display: none;
+}
+.alone {
+  grid-template-columns: 0 1fr;
+}
+.alone aside {
+  visibility: hidden;
+  padding: 0;
+}
+/* (the ways stand in what the sources leave) */
+#scene:has(#caption:not([hidden])) #parts {
+  right: min(22rem, 45%);
+}
+#library[data-tip]::after {
+  left: 0;
+  transform: none;
+}
+#list button:has(small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (which take it is, after what it is) */
+#list small {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: inherit;
 }
 /* A small window, as on a phone (small.ts says what is small): the body has all of it but a bar, and the rest opens over the body. */
 .small body {
   height: 100dvh;
   grid-template-columns: 100%;
+}
+.small #rest :is(#wandering, #comparing) span {
+  display: inline;
+}
+.small #caption {
+  width: 100%;
 }
 .small #viewing {
   display: none;
@@ -687,16 +750,12 @@ main[data-kind="pose"] #bar.waiting {
   right: 14px;
 }
 .small #title #back {
-  width: 40px;
-  height: 40px;
-  margin: -9px 0 -9px -14px;
+  width: 44px;
+  height: 44px;
+  margin: -11px 0 -11px -14px;
 }
 .small #title h1 {
   font-size: 19px;
-}
-/* (a long name goes on from the word before it) */
-.small #toward:not([hidden]) + #doing {
-  display: inline;
 }
 .small #sourced {
   margin-bottom: 8px;
@@ -706,15 +765,15 @@ main[data-kind="pose"] #bar.waiting {
 }
 .small #bar {
   display: block;
-  padding: 10px 14px 8px;
+  padding: 4px 14px 8px;
   border: 0;
 }
 .small main[data-kind="webcam"] :is(#time, #play, #rest #timing) {
   display: none;
 }
 .small #acts {
-  display: flex;
   justify-content: space-between;
+  gap: 0;
 }
 .small #acts .group {
   display: contents;
@@ -733,9 +792,27 @@ main[data-kind="pose"] #bar.waiting {
 .small #acts .toggle {
   box-sizing: border-box;
 }
-/* (Library, Loop, Play, Random, More) */
+/* (Library, pace, Play, Random, More) */
 .small :is(#play, #random, #more) {
   order: 1;
+}
+.small #steering #pace {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  text-align: center;
+  text-align-last: center;
+}
+.small #time .toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  margin-right: -6px;
 }
 .small #acts button[aria-expanded="true"] {
   background: var(--selected);
@@ -744,9 +821,7 @@ main[data-kind="pose"] #bar.waiting {
   width: 24px;
   height: 24px;
 }
-.small main[data-kind="webcam"] #acts #play,
-.small main[data-kind="pose"] #bar.waiting :is(#steering .toggle, #play),
-.small main:has(#bar.waiting) #rest :is(#comparing, #timing) {
+.small main[data-kind="webcam"] #acts #play {
   display: none;
 }
 /* (the sheets) */
@@ -786,6 +861,29 @@ main[data-kind="pose"] #bar.waiting {
   }
   .small #side #count {
     display: none;
+  }
+  .small [data-sheet="more"] #rest {
+    inset: 0 0 0 auto;
+    width: 320px;
+    border-radius: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+@container (min-height: 401px) {
+  /* (the tabs and the pack are one row, and the list has the rest) */
+  .small #side #kinds {
+    width: max-content;
+  }
+  .small #side #kinds span {
+    display: none;
+  }
+  .small #side #kinds button {
+    width: 44px;
+    padding: 0;
+  }
+  .small #side #packs {
+    height: 44px;
+    margin: -52px 0 0 152px;
   }
 }
 .small #side :is(#kinds, #seeking) button,

@@ -9,7 +9,7 @@ import { type Between, named, type Posed } from '../take.ts';
 import { choosers } from './choosing.ts';
 import { moves, pressed } from './clocking.ts';
 import type { Ends } from './ends.ts';
-import { arrived, further, keeping, type Placed, type Trip, type Was } from './keeping.ts';
+import { type Around, aroundTrip, arrived, further, keeping, type Placed, type Trip, type Was } from './keeping.ts';
 import { element, say, words } from './messages.ts';
 import { variants } from './variants.ts';
 
@@ -52,6 +52,24 @@ export function beginsIn(poses: readonly Entry[]): number {
 const ownOf = (poses: readonly Entry[]): number[] =>
   poses.flatMap((pose, i) => (pose.variantOf || IN_BETWEEN.has(pose.name) ? [] : [i]));
 const oneOf = (some: readonly number[]): number => some[Math.floor(Math.random() * some.length)] as number;
+/** what is said of a way: nothing before the first */
+function endsOf(
+  from: string | null,
+  midway: boolean,
+  trip: Trip | null,
+  { compared, packed, choosing }: Record<'compared' | 'packed' | 'choosing', boolean>,
+): Ends {
+  if (!from) return { first: null, by: [], passes: [] };
+  const by = trip?.to.by.slice(0, -1) ?? [];
+  return {
+    passes: compared ? [] : passesOf(trip?.to),
+    first: midway && !compared ? `midway to ${from}` : from,
+    // (outside a pack each of several ways goes through poses of its own)
+    by: compared && !packed ? [] : choosing ? null : by,
+  };
+}
+/** when a way is in each pose that it goes by, as shares of the whole */
+const passesOf = (way?: Trip['to']): number[] => way?.ends.slice(0, -1).map((end) => end / way.seconds) ?? [];
 export function going(
   body: Body,
   { rules, poses, links, stood, variantsOf, packs, whole: isWhole }: Library,
@@ -166,6 +184,8 @@ export function going(
   const whole = ({ entry, mirrored }: typeof at): Pose => poseOf(body, poses[entry] as Entry, mirrored);
   return {
     posed: (): Posed => posed(at),
+    /** what the body goes through on its way, and what that is the same way as; null while it is being chosen */
+    around: (): Around | null => (choosing ? null : aroundTrip(trip, at, now)),
     /** whether it is still on the way before, which it finishes first */
     finishing: (): boolean => !!trip?.lead && trip.lead.gone < trip.lead.until,
     /** whether that way began in the middle of another */
@@ -197,6 +217,7 @@ export function going(
       chosen();
     },
     /** in a pack, the ways there are between the two poses, by who made them; null where the body keeps to none */
+    several: (): boolean => pack.several(before, at),
     waysInPack: () => pack.ways(before, at, whole),
     go: (pose: Entry): void => void go(poses.indexOf(pose), false),
     /** the body after so many seconds more: it breathes all the while, and once it is there it comes to sway as it stands */
@@ -233,13 +254,8 @@ export function going(
     },
     /** where that way begins, and what it goes through */
     ends(): Ends {
-      if (!before || !start) return { first: null, by: [] };
-      const name = named(posed(before));
-      return {
-        first: start.midway && !compared() ? `midway to ${name}` : name,
-        // (outside a pack each of several ways goes through poses of its own)
-        by: compared() && !pack.name() ? [] : choosing ? null : (trip?.to.by.slice(0, -1) ?? []),
-      };
+      const is = { compared: compared(), packed: pack.name() !== null, choosing };
+      return endsOf(before && named(posed(before)), Boolean(start?.midway), trip, is);
     },
     /** the two poses of that way */
     between: (): Between | null => before && { from: posed(before), to: posed(at) },

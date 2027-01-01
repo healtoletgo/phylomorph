@@ -4,7 +4,7 @@ import { fitted } from '../fitted.ts';
 import { type Between, type Generated, named } from '../take.ts';
 import { moves, onward, pressed } from './clocking.ts';
 import type { Way } from './going.ts';
-import type { Made } from './keeping.ts';
+import { type Around, type Made, seenOn } from './keeping.ts';
 import { type Listed, readTake } from './list.ts';
 import { element, get, say, words } from './messages.ts';
 
@@ -32,6 +32,8 @@ interface Going {
   waysOf: () => Promise<((seed?: number) => Way) | null>;
   /** those of a pack, by who made them, or null where the body keeps to none */
   waysInPack: () => Made[] | null;
+  /** whether there is more than one */
+  several: () => boolean;
 }
 /** a button for each way, to show it or put it away, but for one that is alone */
 function showButtons(row: HTMLElement, ways: readonly Shown[], hidden: Set<string>, changed: () => void): void {
@@ -50,11 +52,17 @@ function showButtons(row: HTMLElement, ways: readonly Shown[], hidden: Set<strin
     }),
   );
 }
+/** say on the box what it does, or why it can't: @returns whether it can't */
+function offer(moved: boolean, several: boolean): boolean {
+  const why = !moved ? 'pick a pose to go to first' : several ? '' : 'there is only one way between these two';
+  element('comparing').dataset['tip'] = `Side by side: ${why || 'other ways between the same two poses'}`;
+  return why !== '';
+}
 /** @param takes those that there are, and whether more can be generated
  * @param changed after it is turned on or off, and @param again reads the takes again */
 export function sideBySide(
   body: Body,
-  { between, waysOf, waysInPack }: Going,
+  { between, waysOf, waysInPack, several }: Going,
   takes: () => { takes: readonly Listed[]; generates: boolean },
   changed: () => void,
   again: () => Promise<void>,
@@ -174,7 +182,8 @@ export function sideBySide(
   }
   function update(): void {
     document.querySelector('main')?.classList.toggle('sides', toggle.checked);
-    toggle.disabled = !between();
+    // (once it is on, it stays on for a move that has only one)
+    toggle.disabled = offer(between() !== null, several() || toggle.checked);
     element('sides-row').hidden = !toggle.checked;
     element('wandering').hidden = toggle.checked;
     if (toggle.checked) build().catch((error: unknown) => say(`The ways could not be shown: ${words(error)}`));
@@ -214,6 +223,7 @@ export function sideBySide(
   return {
     on: (): boolean => toggle.checked && ways.length > 0,
     asked: (): boolean => toggle.checked,
+    around: (): Around => ({ key: ways, poses: () => ways.flatMap((way) => seenOn(way)) }),
     /** another pair of poses, or other takes */
     update,
     seconds: longest,

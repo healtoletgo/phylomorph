@@ -667,3 +667,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-31 | orin (Opus) | Review of `requires`, packs that go on from others, before it was built | 38,500 | movement |
 | 2026-12-31 | orin (Opus) | Review of the same as built, before the merge | 79,637 | movement |
 | 2027-01-01 | orin (Opus) | Review of Loop, and of moves that follow one another, before they were built | 69,865 | movement |
+| 2027-01-01 | vesper (Opus) | Adversarial visual review of the movement page: 18 findings, all acted on | 165,795 | movement |

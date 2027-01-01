@@ -35,13 +35,13 @@ vec3 shown(vec3 c) { return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }`;
 /** (one triangle covers the picture; `reach` is for a body that stands in a part of it: the floor goes on round that) */
 export const FLOOR_VERTEX = `#version 300 es
 uniform mat4 view;
-uniform vec2 reach;
+uniform vec4 reach;
 out vec4 from;
 out vec4 to;
 void main() {
   vec2 on = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
   mat4 back = inverse(view);
-  vec2 at = vec2(on.x, on.y * reach.x + reach.y);
+  vec2 at = on * reach.xz + reach.yw;
   from = back * vec4(at, -1.0, 1.0);
   to = back * vec4(at, 1.0, 1.0);
   gl_Position = vec4(on, 0.0, 1.0);
@@ -130,15 +130,17 @@ export function darkening(gl: WebGL2RenderingContext, draw: () => void): void {
   gl.enable(gl.DEPTH_TEST);
 }
 /** a view of the shadow on the floor of what stands so many metres higher */
-export function shadowed(view: Float32Array, lift: number): Float32Array {
+export function shadowed(view: Float32Array, lift: number, sun: V): Float32Array {
   const m = view.slice();
   for (let r = 0; r < 4; r++) {
     const [x, z] = [view[r] as number, view[8 + r] as number];
-    m[4 + r] = (-SUN[0] * x - SUN[2] * z) / SUN[1];
+    m[4 + r] = (-sun[0] * x - sun[2] * z) / sun[1];
     m[12 + r] = (view[12 + r] as number) + (m[4 + r] as number) * lift;
   }
   return m;
 }
+/** a part of the canvas by the part of it that the body is seen in: how many times as wide, how far aside, and the same of its height */
+export type Reach = readonly [number, number, number, number];
 /** @param under the program of the two shaders above */
 export function floorOn(gl: WebGL2RenderingContext, under: WebGLProgram, ground: V, lines: V) {
   const [uView, uReach, uGround, uLines, uPixel, uPaper] = ['view', 'reach', 'ground', 'lines', 'pixel', 'paper'].map(
@@ -152,11 +154,11 @@ export function floorOn(gl: WebGL2RenderingContext, under: WebGLProgram, ground:
       made.tile ??= paintTile(gl);
     },
     /** the floor, all over the part of the canvas that is set, and in paper the sky too
-     * @param reach that part, from top to bottom, by the part that the body is seen in */
-    floor(view: Float32Array, paper: boolean, reach: readonly [number, number] = [1, 0]): void {
+     * @param reach that part, by the part that the body is seen in */
+    floor(view: Float32Array, paper: boolean, reach: Reach = [1, 0, 1, 0]): void {
       gl.useProgram(under);
       gl.uniformMatrix4fv(uView as WebGLUniformLocation, false, view);
-      gl.uniform2f(uReach as WebGLUniformLocation, ...reach);
+      gl.uniform4f(uReach as WebGLUniformLocation, ...reach);
       gl.uniform3fv(uGround as WebGLUniformLocation, ground);
       gl.uniform3fv(uLines as WebGLUniformLocation, lines);
       gl.uniform1f(uPixel as WebGLUniformLocation, devicePixelRatio);

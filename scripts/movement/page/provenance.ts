@@ -58,7 +58,8 @@ export function poseFrom(
   play: (take: string, seconds: number) => void,
 ): void {
   const about = element('about');
-  const known = (how: string): void => entitle(pose.name, [...pose.synonyms, how].join(' · '));
+  const known = (how: string): void =>
+    entitle(pose.name, [...pose.synonyms.filter((one) => one !== `${pose.name} Pose`), how].join(' · '));
   const head = made('p', made('strong', pose.name));
   if (pose.page) {
     const source = from.find((one) => pose.sources.includes(one.source));

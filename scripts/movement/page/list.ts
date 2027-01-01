@@ -58,7 +58,7 @@ export function pickRandom(list: HTMLElement): void {
   const others = [...list.querySelectorAll<HTMLButtonElement>('button:not([aria-current="true"])')];
   const one = others[Math.floor(Math.random() * others.length)];
   if (!one) {
-    say('There is no other in this list to pick. Search for less, or clear the filter.', 'note');
+    say('Nothing else in this list. Clear the search or the filter.', 'note');
     return;
   }
   one.scrollIntoView({ block: 'center' });
@@ -89,7 +89,13 @@ export function showList(
     (t) => t.source,
     (t) => {
       const button = document.createElement('button');
-      button.textContent = `${t.name}${t.says && !t.name.endsWith(t.says) ? ` · ${t.says}` : ''}`;
+      // (what it is first, and then which, without the source that is its heading)
+      const which = t.name.replace(new RegExp(`^${t.source} `), '');
+      const says = t.says && !t.name.endsWith(t.says) ? t.says : '';
+      button.append(
+        says || which,
+        ...(says ? [Object.assign(document.createElement('small'), { textContent: which })] : []),
+      );
       button.setAttribute('aria-current', String(chosen?.source === t.source && chosen.file === t.file));
       button.onclick = () => pick(t);
       return button;
