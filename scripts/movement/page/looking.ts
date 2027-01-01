@@ -82,32 +82,6 @@ export function lookingOn(canvas: HTMLCanvasElement) {
   );
 
   const looked = () => ({ ...eyeAt, mirrored });
-  /** projection times the turn and place of the eye, column by column */
-  function viewing(
-    over: V,
-    aspect: number,
-    from: ReturnType<typeof looked> = looked(),
-  ): { view: Float32Array; eye: V } {
-    const { yaw, pitch, far } = from;
-    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-    const back: V = [sy * cp, sp, cy * cp];
-    const right: V = [cy, 0, -sy];
-    const up: V = [-sy * sp, cp, -cy * sp];
-    const eye = over.map((x, i) => x + (back[i] as number) * far) as V;
-    const d = (a: V) => a[0] * eye[0] + a[1] * eye[1] + a[2] * eye[2];
-    const [f, near, end] = [lensOf(aspect), 0.1, 60];
-    const rows = [
-      [...right, -d(right)].map((x) => ((from.mirrored ? -x : x) * f) / aspect),
-      [...up, -d(up)].map((x) => x * f),
-      [...back, -d(back)].map(
-        (x, i) => (-x * (end + near)) / (end - near) - (i === 3 ? (2 * end * near) / (end - near) : 0),
-      ),
-      [...back, -d(back)].map((x) => -x),
-    ];
-    const view = new Float32Array(16);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) view[c * 4 + r] = rows[r]?.[c] as number;
-    return { view, eye: back };
-  }
   /** What it is looked at about, as wide as the part of the stage is for its height: all that the body goes through on its move, or where that
    * is not known the body itself; from near by, the head. It gets there in a moment, and then stands still. */
   function framed(over: V, head: V, aspect: number): V {
@@ -120,7 +94,7 @@ export function lookingOn(canvas: HTMLCanvasElement) {
     return mix(stands.over, head, byHand ? 1 - ease(0.25, 0.65, far / wants.far) : 0);
   }
   return {
-    viewing,
+    lensOf,
     framed,
     looked: () => ({ ...looked(), byHand }),
     /** look at all of these places @param kept whether it stays as far off as a hand or an address has it */

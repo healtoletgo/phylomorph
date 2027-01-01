@@ -120,7 +120,7 @@ renderer. Round them, from above and a face close by all work with the Eye where
   are, and goes from one to the other in patches. `ground` has earth to low turf, as Bellstone did; the library's level ground has earth alone.
 - **The Eye's height is a value** and no longer a constant of the programs: the last number of the land's grid, which they read already. Raised while a
   scene is open, it gives the picture of one that opened there. The whole grid is made again for it, 12 ms on this Mac, so looking up and down by dragging needs less than that on
-  a phone: on level ground nothing but what hides what depends on it.
+  a phone: on level ground nothing but what hides what depends on it. (So it is now: `seenFrom`, 0.13 ms, and the very same numbers.)
 
 ## Order
 
@@ -130,7 +130,10 @@ renderer. Round them, from above and a face close by all work with the Eye where
    through the tree, the warrior and the triangle, which no pack that is built has. And packs are for level ground, where Bellstone's goes from 36 cm under the
    person's feet to 8 cm over them within 1.2 m, and the baked moves are laid on it (`grounded.ts`). Until then there are two sources, behind one function (`goes` in `bodies.js`).
 3. **The Arising demo** on the library, with nothing of its own.
-4. **The movement viewer** on it. Its own renderer is deleted (`gl.ts`, `floor.ts`, `looking.ts` and the painted copy).
+4. **The movement viewer** on it. **Done for the picture, 1 January,** before step 3, as Shawn asked for it first: its own renderer is deleted (`gl.ts`, `floor.ts` and the painted copy).
+   Every view of it is a scene (`page/stage.ts`): the body, the face, each hand, each way side by side, and the body on `/poses/`. It brings the library by its address, as any website would,
+   and uses `change` and `project` and nothing else. Still to come: its packs and ways through the library's `ways`; and a phone on this network can't open it, as a browser gives
+   WebGPU only to https. The site (step 5) is the way for phones.
 5. **The site**: a page with the example above running, the reference made from the code's own comments, and the movement viewer. There it has
    poses, packs, moves, side by side and the styles; not the sources' takes, recordings or generating.
 

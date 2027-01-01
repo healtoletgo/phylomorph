@@ -7,7 +7,9 @@ import { element, say } from './messages.ts';
 
 /** the boxes that an address can tick, by their ids, as Copy lists them */
 const BOXES = ['figure', 'mirror', 'closeups', 'painted', 'sides', 'loop', 'wander'] as const;
-const KNOWN = ['pack', 'pose', 'from', 'take', 'at', 'pace', 'on', 'look'];
+/** those that are ticked when a page opens, which an address can turn off */
+const TICKED: readonly string[] = ['painted'];
+const KNOWN = ['pack', 'pose', 'from', 'take', 'at', 'pace', 'on', 'off', 'look'];
 /** how often it is written, ms: a browser stops a page that writes it all the time */
 const EVERY = 600;
 
@@ -103,12 +105,16 @@ export function tick(): void {
       );
     else if (!box.checked) box.click();
   }
+  for (const name of (new URLSearchParams(location.search).get('off') ?? '').split(',').filter(Boolean)) {
+    if (!TICKED.includes(name)) say(`The address has off=${name}. It can turn off only ${TICKED.join(', ')}.`);
+    else if (element<HTMLInputElement>(name).checked) element(name).click();
+  }
 }
 function partsOf(is: Shows): [string, string][] {
-  const [pace, on] = [
-    element<HTMLSelectElement>('pace').value,
-    BOXES.filter((name) => element<HTMLInputElement>(name).checked),
-  ];
+  const pace = element<HTMLSelectElement>('pace').value;
+  const ticked = (name: string): boolean => element<HTMLInputElement>(name).checked;
+  const on = BOXES.filter((name) => ticked(name) && !TICKED.includes(name));
+  const off = TICKED.filter((name) => !ticked(name));
   return [
     ...(is.pack ? [['pack', is.pack] as [string, string]] : []),
     ...(is.from ? [['from', named(is.from)] as [string, string]] : []),
@@ -117,6 +123,7 @@ function partsOf(is: Shows): [string, string][] {
     ...(is.at === undefined ? [] : [['at', String(Math.round(is.at * 100) / 100)] as [string, string]]),
     ...(pace === '1' ? [] : [['pace', pace] as [string, string]]),
     ...(on.length ? [['on', on.join(',')] as [string, string]] : []),
+    ...(off.length ? [['off', off.join(',')] as [string, string]] : []),
     ['look', is.look.join(',')],
   ];
 }

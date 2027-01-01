@@ -2,9 +2,9 @@
 
 import { type Entry, poseOf, traveller } from '../../scripts/movement/library.ts';
 import type { PackAlone } from '../../scripts/movement/opening.ts';
-import { stageOn } from '../../scripts/movement/page/gl.ts';
 import { keeping, type Was } from '../../scripts/movement/page/keeping.ts';
 import { element, say, words } from '../../scripts/movement/page/messages.ts';
+import { stageOn } from '../../scripts/movement/page/stage.ts';
 import { breathAt, resting } from '../../scripts/movement/rest.ts';
 import { fk, type Pose, readBody } from '../../src/arising/body.ts';
 import type { Graph } from './propose.ts';

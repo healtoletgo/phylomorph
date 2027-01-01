@@ -14,7 +14,7 @@ import { FieldError } from './field.ts';
 import { hash3, noiseAt, STREAM } from './hash.ts';
 
 /** each sum as a program has it: so nothing is called for one, in the middle of ten thousand plants */
-const SUMS = {
+export const SUMS = {
   add: (a: string, b: string) => `${a} + ${b}`,
   sub: (a: string, b: string) => `${a} - ${b}`,
   mul: (a: string, b: string) => `${a} * ${b}`,
@@ -42,17 +42,23 @@ const ON_CHIP: Partial<Record<Sum, (...a: string[]) => string>> = {
 };
 /** whether the program being written is for the graphics chip */
 let chip = false;
-/** the same ones, for numbers that are known */
-const known = new Map<Sum, (...a: number[]) => number>();
-function sumOf(op: Sum): (...a: number[]) => number {
-  const had = known.get(op);
-  if (had) return had;
-  const write = SUMS[op] as (...a: string[]) => string;
-  const names = write.length === 0 ? ['...a'] : ['a', 'b', 'c'].slice(0, write.length);
-  const sum = new Function(...names, `return ${write(...names)}`) as (...a: number[]) => number;
-  known.set(op, sum);
-  return sum;
-}
+/** The same ones, for numbers that are known. (Worked out here and not by a program of its own, so that a scene with no
+ * plants can be read on a website that lets no text be run as a program. tests/later-sums.test.ts holds the two tables
+ * to each other.) */
+export const KNOWN: Record<Sum, (...a: number[]) => number> = {
+  add: (a, b) => (a as number) + (b as number),
+  sub: (a, b) => (a as number) - (b as number),
+  mul: (a, b) => (a as number) * (b as number),
+  div: (a, b) => (a as number) / (b as number),
+  neg: (a) => -(a as number),
+  high: (...a) => Math.max(...a),
+  low: (...a) => Math.min(...a),
+  whole: (a) => Math.round(a as number),
+  sin: (a) => Math.sin(((a as number) * Math.PI) / 180),
+  cos: (a) => Math.cos(((a as number) * Math.PI) / 180),
+  power: (a, b) => (a as number) ** (b as number),
+  pick: (test, a, b) => (test ? a : b) as number,
+};
 /** what a program calls: "w" in it */
 export const WORK = {
   mix: (a: number, b: number) =>
@@ -223,7 +229,7 @@ const line = (code: string, deep: number): string => {
 /** One sum: worked out if all it uses is known, else written down. */
 export function worked(op: Sum | 'mix' | 'share' | 'count' | 'noise', dim: Dim, ...of: Num[]): Num {
   if (of.every((n) => n.code === undefined)) {
-    const sum = op in WORK ? (WORK[op as 'mix'] as (...a: number[]) => number) : sumOf(op as Sum);
+    const sum = op in WORK ? (WORK[op as 'mix'] as (...a: number[]) => number) : KNOWN[op as Sum];
     const v = sum(...of.map((n) => n.v));
     if (Number.isNaN(v)) throw new FieldError(`${op} of ${of.map((n) => n.v).join(' and ')} is not a number`);
     return { t: 'num', v, dim };

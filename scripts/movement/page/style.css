@@ -1,5 +1,4 @@
-/* The look is Bell & Silence by night, with its colour jobs: sage for controls, lake blue for what is selected and for focus. The stage reads
- * --stage and --floor (gl.ts). */
+/* The look is Bell & Silence by night, with its colour jobs: sage for controls, lake blue for what is selected and for focus. */
 :root {
   --bg: #1d241b;
   --surface: #273024;
@@ -14,7 +13,6 @@
   --selected: color-mix(in srgb, var(--select) 20%, transparent);
   --hover: color-mix(in srgb, var(--ink) 8%, transparent);
   --stage: #222a20;
-  --floor: #3c4836;
   color-scheme: dark;
   accent-color: var(--sage);
 }
@@ -188,6 +186,31 @@ main {
   touch-action: none;
   cursor: grab;
 }
+/* (the figure's lines, over the scene) */
+#lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#stage.mirrored,
+#lines.mirrored,
+#parts.mirrored .view {
+  transform: scaleX(-1);
+}
+/* (what is looked about by stays there to be dragged) */
+main.sides :is(#stage, #lines) {
+  opacity: 0;
+}
+/* A scene in a part of the page, under what is written there. */
+.view {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
 #about p {
   margin: 0 0 6px;
 }
@@ -234,7 +257,7 @@ main:not(.sides):has(#closeups:checked) #near {
     --high: min(48cqh, 23cqw, 280px);
   }
 }
-/* (where it is narrow they fill a row, and the stage draws the body over them: gl.ts) */
+/* (where it is narrow they fill a row, and the stage draws the body over them: stage.ts) */
 @container (max-aspect-ratio: 11 / 10) {
   #near {
     --high: min(34cqh, (100cqw - 26px) / 3);
@@ -242,6 +265,9 @@ main:not(.sides):has(#closeups:checked) #near {
   }
 }
 #near div {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   flex: none;
   height: var(--high);
   aspect-ratio: 1;
@@ -251,8 +277,20 @@ main:not(.sides):has(#closeups:checked) #near {
   color: var(--muted);
 }
 #near #near-hands {
-  position: relative;
   aspect-ratio: 2;
+}
+/* (a mirror) */
+#near-face .view {
+  transform: scaleX(-1);
+}
+/* (each hand's picture is as wide as both, and shows through its own half: the left one's, and then the right one's) */
+#near-hands .view {
+  left: -25%;
+  clip-path: inset(0 calc(25% + 25% * var(--across)) 0 calc(25% - 25% * var(--across)));
+  transform: translateX(calc(25% * var(--across)));
+}
+#near-hands #view-near-2 {
+  left: 25%;
 }
 /* (between the hands' two pictures: it goes as they become one) */
 #near-hands::after {
@@ -265,8 +303,9 @@ main:not(.sides):has(#closeups:checked) #near {
   background: var(--line);
   transform: scaleY(var(--apart, 1));
 }
-/* (the ways side by side: the stage draws each body where its own part is) */
+/* (the ways side by side: each has a scene of its own) */
 #parts {
+  isolation: isolate;
   display: none;
   position: absolute;
   inset: 0;
@@ -424,16 +463,20 @@ main[data-pack] #posed {
   width: 24px;
   height: 24px;
 }
-/* (written over a painted sky, and not over the night) */
-.painted :is(#title, #viewing, #parts, #near) {
+/* (written over the sky) */
+:is(#title, #viewing, #parts, #near) {
   --ink: #1f2b22;
-  --muted: #3f4c45;
+  --muted: #26342b;
   --surface: #f2efe8;
   --line: #8f9a94;
-  --select: #1c5c7c;
+  --select: #0f4462;
   color: var(--ink);
+  /* (a cloud is light and the sky beside it is not) */
+  text-shadow:
+    0 0 3px #ffffffb3,
+    0 0 10px #ffffff99;
 }
-.painted [data-tip]::after {
+#scene [data-tip]::after {
   color: #f3eee4;
 }
 #title :is(button, select) {
@@ -587,6 +630,8 @@ main.sides #posed {
   color: var(--bg);
 }
 #parts div {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: flex-end;
   border: 1px solid var(--line);

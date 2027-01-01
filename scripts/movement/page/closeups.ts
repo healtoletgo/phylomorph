@@ -1,20 +1,6 @@
 // The views from near: a face as in a mirror, and each hand as the person whose it is sees it.
 import type { Body, Skeleton } from '../../../src/arising/body.ts';
-import {
-  cross,
-  dot,
-  ease,
-  less,
-  long,
-  mix,
-  plus,
-  type Q,
-  times,
-  turned,
-  UP,
-  unit,
-  type V,
-} from '../../../src/arising/turns.ts';
+import { dot, ease, less, long, mix, plus, type Q, turned, UP, type V } from '../../../src/arising/turns.ts';
 
 /** A view from near: the part of an element that it is drawn in, from its left, as shares of its width. */
 export interface Closeup {
@@ -99,24 +85,4 @@ export function closeupsOf(body: Body): (sk: Skeleton) => { views: Closeup[]; to
     };
     return { views: [{ within: 'near-face', from: 0, to: 1, looking }, half(left, 0), half(right, 1)], together };
   };
-}
-/** what takes a place to the picture, column by column, and the way back to the eye */
-export function lookedAt(
-  { eye, at, up, wide, mirrored, across }: Looking,
-  aspect: number,
-): { view: Float32Array; eye: V } {
-  const back = unit(less(eye, at));
-  const right = unit(cross(up, back));
-  const over = cross(back, right);
-  const f = long(less(eye, at)) / wide;
-  const [near, end] = [0.05, 30];
-  const row = (axis: V, by: number): number[] => [...times(axis, by), -dot(axis, eye) * by];
-  const far = row(back, -1);
-  const rows = [
-    row(right, ((mirrored ? -1 : 1) * f) / Math.max(1, aspect)).map((x, i) => x + across * (far[i] as number)),
-    row(over, f * Math.min(1, aspect)),
-    row(back, -(end + near) / (end - near)).map((x, i) => x - (i === 3 ? (2 * end * near) / (end - near) : 0)),
-    far,
-  ];
-  return { view: Float32Array.from({ length: 16 }, (_, k) => rows[k % 4]?.[k >> 2] as number), eye: back };
 }
