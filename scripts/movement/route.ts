@@ -21,6 +21,7 @@ import { SIDES, type Side } from './points.ts';
 import { hingeOf, limbsOf, reach, standing } from './reach.ts';
 import { type Rolling, rolledTo, rolling } from './rolls.ts';
 import { between, facing, type Shape, shaper } from './shape.ts';
+import { turnBetween } from './turn-lists.ts';
 import { turnOf, type Variation, varied, wayOf } from './variation.ts';
 import { goingBy, type Went } from './went.ts';
 
@@ -356,12 +357,6 @@ export function router(body: Body, learned: Rules) {
     const [rootA, rootB] = [a.wq[root] as Q, b.wq[root] as Q];
     const unturned = qmul(about(-turn), rootB);
     const rolled = back === null ? null : rolledTo(rootA, rootB, back);
-    const slerped = (q: Pose['q'], r: Pose['q'], i: number, share: number): Q =>
-      slerp(
-        [...q.subarray(4 * i, 4 * i + 4)] as unknown as Q,
-        [...r.subarray(4 * i, 4 * i + 4)] as unknown as Q,
-        share,
-      );
     const usually =
       rules.order[
         steps.every(({ from: was, to: is, when }) => !when && was.toe[1] < 0.06 && is.toe[1] < 0.06) ? 'still' : 'going'
@@ -445,7 +440,7 @@ export function router(body: Body, learned: Rules) {
         parts.forEach((part, i) => {
           const side = leads && sides[i];
           const done = side ? along(order[part], armShare(side, share)) : way[part];
-          pose.q.set(slerped(from.q, to.q, i, done), 4 * i);
+          pose.q.set(turnBetween(from.q, to.q, i, done), 4 * i);
         });
         pose.q.set(rolled?.(way.hips) ?? qmul(about(turn * way.turn), slerp(rootA, unturned, way.hips)), 4 * root);
         for (const { side, set, straighten } of steady) {

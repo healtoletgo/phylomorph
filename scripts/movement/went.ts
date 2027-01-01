@@ -3,6 +3,7 @@
 import { type Body, fk, type Pose } from '../../src/arising/body.ts';
 import { ease, less, mix, plus, type Q, qmul, slerp, times, turned, undo, type V } from '../../src/arising/turns.ts';
 import { facing } from './shape.ts';
+import { turnAt, turnBetween } from './turn-lists.ts';
 
 /** a way is told at so many moments, as far apart in time, its first and last among them */
 export const MOMENTS = 9;
@@ -67,9 +68,10 @@ export function goingBy(
     if (i < 0) throw new Error(`A way is told by the bone "${bone}", which the body has not.`);
     return i;
   });
+  const untold = body.h.bones.flatMap((_, i) => (at.includes(i) ? [] : [i]));
   const [a, b] = [fk(body, from), fk(body, to)];
   const faces = about(facing(body, a));
-  const own = (pose: Pose, i: number): Q => [...pose.q.subarray(4 * i, 4 * i + 4)] as unknown as Q;
+  const own = (pose: Pose, i: number): Q => turnAt(pose.q, i);
   const recorded = (moment: number, k: number): Q => {
     const turn = whole(went.turns[moment] as number[], k);
     return at[k] === root ? qmul(faces, turn) : turn;
@@ -96,7 +98,8 @@ export function goingBy(
     const [still, already] = [1 - ease(0, DIFFERS, share), ease(1 - DIFFERS, 1, share)];
     const q = new Float32Array(from.q.length);
     // (what no recording turns goes straight there)
-    for (let i = 0; i < q.length / 4; i++) q.set(slerp(own(from, i), own(to, i), ease(0, 1, share)), 4 * i);
+    const straight = ease(0, 1, share);
+    for (const i of untold) q.set(turnBetween(from.q, to.q, i, straight), 4 * i);
     at.forEach((i, k) => {
       const sum: Q = [0, 0, 0, 0];
       by.forEach((count, n) => {
