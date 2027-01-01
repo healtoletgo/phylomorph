@@ -298,7 +298,8 @@ async function smokePage(name: string): Promise<Result> {
         const form=document.querySelector('#say'),keep=form.querySelector('.say-keep');
         form.querySelector('textarea').value='smoke';
         form.requestSubmit();
-        for(let i=0;i<100&&keep.hidden;i++)await new Promise((r)=>setTimeout(r,20));
+        // (the scene is read again to find out: 2.8 s while the tests run beside this)
+        for(let i=0;i<400&&keep.hidden;i++)await new Promise((r)=>setTimeout(r,20));
         if(keep.hidden)throw new Error('a line the scene cannot read is not offered as a note');
         keep.click();
         for(let i=0;i<100&&form.classList.contains('asking');i++)await new Promise((r)=>setTimeout(r,20));
