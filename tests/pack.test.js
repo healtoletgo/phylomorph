@@ -70,7 +70,7 @@ test('the list has every pose of a pack, one that is a variant or in between too
     getElementById: (id) => elements.get(id) ?? elements.set(id, made()).get(id),
   };
   try {
-    let pack = null;
+    const keptTo = new Set();
     const some = core.poses.map((name) => entries[at(name)]);
     const shown = () =>
       elements
@@ -78,14 +78,14 @@ test('the list has every pose of a pack, one that is a variant or in between too
         .children.flatMap(({ children }) => children.filter((one) => one.getAttribute('aria-current')));
     const list = listing(
       body,
-      { poses: () => (pack ? some : entries), pack: () => pack },
+      { poses: () => (keptTo.size ? some : entries), pack: () => [...keptTo][0] ?? null },
       variantsIn(entries),
       () => [],
       () => ({ pose: entries[at('Plank')], take: null }),
       () => {},
       () => {},
     );
-    pack = 'Core';
+    keptTo.add('Core');
     list.show();
     assert.deepEqual(
       shown()
@@ -98,7 +98,7 @@ test('the list has every pose of a pack, one that is a variant or in between too
       current.map((one) => one.textContent),
       ['Plank'],
     );
-    pack = null;
+    keptTo.clear();
     list.show();
     assert.ok(shown().length > 200 && !shown().some((one) => one.textContent === 'Plank'));
   } finally {
