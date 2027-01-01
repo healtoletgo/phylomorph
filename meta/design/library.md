@@ -19,7 +19,6 @@ such websites: neither has a way in that others lack. That is the test of whethe
       part opening = moment { date = "2026-06-21"; hour = 10 }
       part someone = person { where = @N/4m; facing = 180°; pose = "Lotus" }
     }`);
-  // (the scene above is refused today: a world must have a ground, and only Bellstone's can be drawn)
   await scene.change({ people: { someone: { pose: 'Staff' } } });
 </script>
 ```
@@ -93,7 +92,7 @@ Now `open` builds the whole estuary whatever is asked: the land and its grid, gr
 - A scene that says no ground has a level one. **This is the hardest part:** 17 files read Bellstone's own numbers as they load, and a person's
   shape in each pose is worked out for one scene at a time. One body, made ready once, serves every scene instead.
 - The look says what it asks of each form (Bardo's list at `/painted/#hacks`), so a painted scene builds no detailed one.
-- **Aim:** one person on level ground shows within 1 s of a warm load on this Mac. Nobody has measured how near that is.
+- **Aim:** one person on level ground shows within 1 s of a warm load on this Mac. (Tried below: about 0.25 s in headless Chrome.)
 - **Until people come from packs, Bellstone's pictures stay the same to the pixel,** with the clock held.
 
 ## The Eye stays where it is
@@ -107,13 +106,17 @@ falls on them from another side as they turn. On a land it is refused as yet, as
 renderer. Round them, from above and a face close by all work with the Eye where it is.
 
 - **It opens in 0.2 to 0.3 s**, from the page's start to the first picture done (0.19 to 0.28 s, seven times of eight; once 0.7 s). Headless Chrome on this Mac, files
-  from this Mac, a new browser each time. No phone and no slow line has been tried. It still fetches all 2.2 MB of Bellstone's things for the one person in them.
+  from this Mac, a new browser each time. No phone and no slow line has been tried. 
 - **Nothing stops the renderer from running with no river, meadow, rocks or trees.** `createMountains` is what can't: the trial does without it.
 - **Poses by name work** (`src/arising/packed.ts`): a scene names poses, and the smallest pack that has them is brought, 60 KB for Core, 125 KB for the largest, and the body's
   measures beside it. Another pose is gone to from wherever the body is. A name that no pack has is refused with the three most like it. What is written for a page has no
   recorded person's way in it (`scripts/movement/pack-files.ts`, and a test).
-- **Still Bellstone's:** the colours of the ground, the sea's level, the person's body, and their flesh, which is as in standing, so that clothes crease wrongly in some
-  poses.
+- **The scene is its own text.** A world that says no ground, sea, sky, weather or opening has the library's (`world` in `prelude.form`): level ground without grass, on a fair
+  summer morning. That needed no case in the evaluator: a part that a scene writes takes the place of the library's, and Bellstone, which writes all of them, compiles to the very
+  same bytes. Its people have one body, made once (`scripts/arising-body.ts`, 0.5 MB), in place of Bellstone's 3.2 MB. What the trial can't draw yet, such as a
+  rock, is refused by name.
+- **Not right yet:** flesh is as in standing, so clothes crease wrongly in some poses. Only a person of 30 is drawn; another age is refused. And bare ground always has some green in
+  it, whatever soil a scene says: the turf's colour is written into `bareGround` (`land.wgsl`). To take it from the grass's own matter would change Bellstone.
 - **The Eye's height is a value** and no longer a constant of the programs: the last number of the land's grid, which they read already. Raised while a
   scene is open, it gives the picture of one that opened there. The whole grid is made again for it, 12 ms on this Mac, so looking up and down by dragging needs less than that on
   a phone: on level ground nothing but what hides what depends on it.

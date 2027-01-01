@@ -1,5 +1,8 @@
-// A scene of level ground with a person on it, and nothing else: no river, meadow, rocks or trees are fetched, made or drawn
-// (meta/design/library.md, step 1). A trial: the person is the estuary's, and so are the ground's own colours.
+// A scene of level ground with people on it, and nothing else: no river, meadow, rocks or trees are fetched, made or drawn
+// (meta/design/library.md, step 1). All that it is comes from the scene's own text and the language's library.
+
+import { worldOf } from '../language/eval.ts';
+import { sceneOf } from '../language/read.ts';
 import init, { Mountains, setCover, terrainLayout } from './arising.js';
 import { createBodies } from './bodies.js';
 import { createDraw } from './draw.js';
@@ -9,7 +12,6 @@ import { NOISE } from './noise.js';
 import { createPeople } from './people.js';
 import { columns, gridBytes, packGrid, radial, readLayout, rings } from './radial.js';
 import { ROCK_SKIN } from './rocks.js';
-import { estuary } from './shape.js';
 
 /** @param {string} name */
 export async function bring(name) {
@@ -21,31 +23,54 @@ export async function bring(name) {
 export const unpacked = async (name) =>
   new Response((await bring(name)).body?.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 
-/** the kernel, with the estuary's ground and grass @param {number} sea */
-function kernel(sea) {
-  const { rock, meadow, snow, soil, pebbles, rockAt, snowAt } = estuary.materials;
-  const { height, transmission, wild, seed, flowers } = estuary.meadow;
+/** what a scene has that is not drawn on level ground yet @param {import('../language/eval.ts').World} world */
+function undrawnHere({ height, people, meadow, ...world }) {
+  const many = /** @type {const} */ ([
+    ...['rocks', 'words', 'whitewater', 'stirs', 'plants', 'populations', 'beds', 'playing', 'notDrawn'],
+  ]);
+  const has = many.filter((name) => /** @type {any} */ (world)[name].length);
+  const all = [...(height.kind === 'flat' ? [] : ['ground that is not level']), ...(meadow ? ['grass'] : []), ...has];
+  const aged = people.find(({ age }) => age !== 30);
+  return [...all, ...(aged ? [`a person of ${aged.age} years (30 is drawn)`] : [])];
+}
+/** a scene's text, as what is drawn here @param {string} text @param {string} library prelude.form's */
+function readLevel(text, library) {
+  const world = worldOf(sceneOf(text, library, 'The scene'));
+  const not = undrawnHere(world);
+  if (not.length)
+    throw new Error(`The scene has what level ground is not drawn with yet: ${not.join(', ')}. Take it out.`);
+  return world;
+}
+/** the kernel, with the scene's ground. (No grass stands, so what a blade of it is like is asked by nothing.)
+ * @param {import('../language/eval.ts').World} world */
+function kernel({ matter, soil, pebbles, sea }) {
+  const never = [matter.color, [Math.PI, 0.1]];
+  const [rock, rockAt] = never;
   return new Mountains(
-    new Float32Array([...rock, ...meadow, ...snow, ...soil, ...pebbles, ...rockAt, snowAt[1]]),
+    new Float32Array([...rock, ...matter.color, ...matter.color, ...soil.color, ...pebbles.color, ...rockAt, 0.1]),
     sea,
-    new Float32Array([...height, transmission, ...wild]),
-    seed,
-    flowersIn(flowers),
+    new Float32Array([0.1, 0.2, matter.transmission, 0, 1, 1]),
+    0,
+    flowersIn([]),
   );
 }
 
-/** @param {HTMLCanvasElement} canvas @param {{eyeHeight?: number, fail: (error: unknown, action?: string) => void}} given */
-export async function openLevel(canvas, { eyeHeight: opensAt = 1.7, fail }) {
-  let eyeHeight = opensAt;
+/** @param {HTMLCanvasElement} canvas @param {string} text the scene, in the language
+ * @param {{fail: (error: unknown, action?: string) => void}} given */
+export async function openLevel(canvas, text, { fail }) {
   const times = { began: performance.now(), kernel: 0, renderer: 0, person: 0 };
-  const coming = Promise.all([bring('things.json').then((answer) => answer.json()), unpacked('people.bin')]);
+  const coming = Promise.all([bring('body.json').then((answer) => answer.json()), unpacked('body.bin')]);
   // (one that fails is told of below, where it is waited for)
   coming.catch(() => {});
-  await init();
-  const layout = terrainLayout();
-  const sea = layout[3];
-  readLayout(layout);
-  const model = kernel(sea);
+  const [library] = await Promise.all([bring('prelude.form').then((answer) => answer.text()), init()]);
+  const world = readLevel(text, library);
+  const { weather, opening, sea } = world;
+  if (!weather || !opening)
+    throw new Error("The scene has no weather or no opening, and the language's library gives both.");
+  let { eyeHeight } = world;
+  const [across, out, first] = terrainLayout();
+  readLayout([across, out, first, sea]);
+  const model = kernel(world);
   times.kernel = performance.now();
   const view = {
     ...{
@@ -56,17 +81,17 @@ export async function openLevel(canvas, { eyeHeight: opensAt = 1.7, fail }) {
       haze: 1,
       snowLine: 3500,
       snow: false,
-      latitude: estuary.latitude,
+      latitude: world.latitude,
     },
-    ...estuary.opening,
-    ...estuary.weather,
+    ...opening,
+    ...{ ...weather, visibility: weather.visibility / 1000 },
   };
   const started = performance.now();
   function observe(w, h) {
     const at = (performance.now() - started) / 1000;
     model.setWind(at, view.windSpeed, view.windFrom, view.windGust, view.windSpeed * at);
     model.setGrown(1);
-    model.setMist(0);
+    model.setMist(view.mist);
     model.setBreath(0);
     model.setMoon(false);
     model.setLeft(0, 0);
@@ -98,8 +123,8 @@ export async function openLevel(canvas, { eyeHeight: opensAt = 1.7, fail }) {
     gridBytes: gridBytes(),
     beside: async () => null,
   });
-  // (all of it level, at the sea's height and a metre, and no grass)
-  const heights = new Float32Array(columns * (rings + 1)).fill(0);
+  // (all of it level, and no grass)
+  const heights = new Float32Array(columns * (rings + 1)).fill(world.height.k[0]);
   target.setGrid(packGrid(heights, eyeHeight));
   const levels = new Float32Array(heights.length).fill(sea);
   const land = target.setLevels(levels);
@@ -108,15 +133,17 @@ export async function openLevel(canvas, { eyeHeight: opensAt = 1.7, fail }) {
   target.setCover({ map: bare, table: new Float32Array(4 * 512 * 512) });
   setCover(bare);
   times.renderer = performance.now();
-  const [things, bin] = await coming;
+  const [body, bin] = await coming;
+  // (where they are and how they are turned is given after: the body was made standing at the Eye's foot)
+  const all = world.people.map(({ chance, skin, clothes }) => ({ ...body, chance, skin, clothes }));
   const bodies = createBodies(target.light, {
-    people: things.people,
+    people: all,
     bin,
     still: () => false,
     rocks: [],
-    state: () => ({ poses: ['standing'] }),
+    state: () => ({ poses: all.map(() => 'standing') }),
   });
-  const people = await createPeople(target.light, { things: { ...things, bodies: bin }, bodies });
+  const people = await createPeople(target.light, { things: { people: all, bodies: bin }, bodies });
   target.addLayer(people);
   bodies.setLand(land);
   times.person = performance.now();
@@ -137,7 +164,7 @@ export async function openLevel(canvas, { eyeHeight: opensAt = 1.7, fail }) {
       });
   }
   return {
-    ...{ view, bodies, target, times },
+    ...{ view, bodies, target, times, people: world.people },
     /** Have the Eye stand so many metres over the ground. (All of the grid is made again, 12 ms on a Mac: too slow for every picture
      * on a phone.) @param {number} metres */
     stand(metres) {
