@@ -6,7 +6,7 @@ import type { Looked } from './looking.ts';
 import { element, say } from './messages.ts';
 
 /** the boxes that an address can tick, by their ids, as Copy lists them */
-const BOXES = ['figure', 'mirror', 'closeups', 'paper', 'sides', 'loop', 'wander'] as const;
+const BOXES = ['figure', 'mirror', 'closeups', 'painted', 'sides', 'loop', 'wander'] as const;
 const KNOWN = ['pack', 'pose', 'from', 'take', 'at', 'pace', 'on', 'look'];
 /** how often it is written, ms: a browser stops a page that writes it all the time */
 const EVERY = 600;

@@ -83,12 +83,12 @@ function mirroring(stage: Stage): void {
     element('picture').classList.toggle('mirrored', mirror.checked);
   };
 }
-/** all of it painted, as Arising's paper look has it */
-function papering(stage: Stage): void {
-  const paper = element<HTMLInputElement>('paper');
-  paper.onchange = () => {
-    stage.paper(paper.checked);
-    element('scene').classList.toggle('paper', paper.checked);
+/** all of it painted, as Arising's painted look has it */
+function painting(stage: Stage): void {
+  const painted = element<HTMLInputElement>('painted');
+  painted.onchange = () => {
+    stage.painted(painted.checked);
+    element('scene').classList.toggle('painted', painted.checked);
   };
 }
 const KINDS = ['poses', 'takes', 'webcam'] as const;
@@ -411,7 +411,7 @@ async function start(): Promise<void> {
     kept: loadList,
   });
 
-  for (const one of [papering, mirroring]) one(stage);
+  for (const one of [painting, mirroring]) one(stage);
   copying(body, () => {
     const live = Boolean(cam.live());
     const doing = live ? { webcam: element('seen').textContent } : playing ? takeNow(playing) : ways().doing();

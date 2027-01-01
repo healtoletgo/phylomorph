@@ -219,9 +219,9 @@ In a pack, what is picked while the body is on its way from A to B begins at B: 
 the slider is then of the way from B. A pick that the body has not set off on gives place to the next (`keeping.ts`). With all the poses it still
 turns from where it is, as the way is chosen from there.
 
-## Paper
+## Painted
 
-The box Paper (Shawn, 1 January; `on=paper`) paints the page's picture as Arising's paper look does (`paper.md`): its tile of strokes, its honey light
+The box Painted (Shawn, 1 January; `on=painted`) paints the page's picture as Arising's painted look does (`painted.md`): its tile of strokes, its honey light
 and violet shade in a few values, white clothes, a meadow and a sky. `page/floor.ts` has that, written again for WebGL2, as this page has no WebGPU.
 Strokes lie on the body as it is at rest, and on the ground, since here the eye moves: in Arising they are fixed to the directions it looks in. The
 body's shadow is its own shape laid on the floor, and shows where a hand or a foot bears. In both looks the floor is worked out for each pixel,

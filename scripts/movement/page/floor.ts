@@ -1,17 +1,17 @@
 /// <reference path="./painting-tooth.d.ts" />
-// What is behind the body, for each pixel by the way one looks through it: a floor that goes on to the horizon. In paper it is a painted
-// meadow under a painted sky. And the paper look itself: Arising's (src/arising/painting-wgsl.js), here for one body close by.
+// What is behind the body, for each pixel by the way one looks through it: a floor that goes on to the horizon. Painted, it is a
+// meadow under a painted sky. And the painted look itself: Arising's (src/arising/painting-wgsl.js), here for one body close by.
 import { TOOTH, toothed } from '../../../src/arising/painting-tooth.js';
 import type { V } from '../../../src/arising/turns.ts';
 
-/** the way to the sun in paper: from one side, so that forms turn from light to shade and the shadow lies beside the body */
+/** the way to the sun in the painted look: from one side, so that forms turn from light to shade and the shadow lies beside the body */
 export const SUN: V = [0.8, 0.6, 0.02];
-/** what paper people wear and are, and the meadow, as paint: linear */
+/** what painted people wear and are, and the meadow, as paint: linear */
 export const PAINTS = { skin: [0.6, 0.27, 0.13] as V, clothes: [0.84, 0.83, 0.8] as V };
 
 /** The brush, the light and how both are laid on, as in Arising: honey in the light, violet in the shade, a few values of paint and not a
  * smooth run, and one tile of strokes, which run along its x. Strokes lie on things, and not on the picture, as the eye moves here. */
-export const PAPER = `
+export const PAINTED = `
 uniform sampler2D tooth;
 const vec3 SUN = normalize(vec3(${SUN.join(', ')}));
 const vec3 DIRECT = vec3(0.45, 0.39, 0.17);
@@ -53,9 +53,9 @@ in vec4 to;
 uniform vec3 ground;
 uniform vec3 lines;
 uniform float pixel;
-uniform bool paper;
+uniform bool painted;
 out vec4 out_colour;
-${PAPER}
+${PAINTED}
 /** the lines so far apart: one pixel wide however near or far, and gone before they are too close to tell apart */
 float grid(vec2 at, vec2 wide, float apart) {
   vec2 off = abs(fract(at / apart + 0.5) - 0.5) * apart / wide;
@@ -92,7 +92,7 @@ void main() {
   float off = -eye.y / (abs(way.y) < 1e-5 ? -1e-5 : way.y);
   vec2 at = eye.xz + way.xz * off;
   vec2 wide = max(vec2(length(vec2(dFdx(at.x), dFdy(at.x))), length(vec2(dFdx(at.y), dFdy(at.y)))), 1e-6);
-  if (paper) {
+  if (painted) {
     vec3 over = sky(way);
     vec3 under = meadow(at, abs(off));
     out_colour = vec4(shown(off > 0.0 ? under : over), 1.0);
@@ -103,10 +103,10 @@ void main() {
   out_colour = vec4(mix(ground, lines, line * (1.0 - smoothstep(60.0, 400.0, off))), 1.0);
 }`;
 
-/** the tile that paper is painted with, made when it is first asked for (a fifth of a second) */
+/** the tile of strokes, made when it is first asked for (a fifth of a second) */
 function paintTile(gl: WebGL2RenderingContext): WebGLTexture {
   const tile = gl.createTexture();
-  if (!tile) throw new Error('WebGL made no texture for the paper look.');
+  if (!tile) throw new Error('WebGL made no texture for the painted look.');
   gl.bindTexture(gl.TEXTURE_2D, tile);
   for (const [level, pixels] of toothed().entries()) {
     const side = TOOTH >> level;
@@ -143,26 +143,31 @@ export function shadowed(view: Float32Array, lift: number, sun: V): Float32Array
 export type Reach = readonly [number, number, number, number];
 /** @param under the program of the two shaders above */
 export function floorOn(gl: WebGL2RenderingContext, under: WebGLProgram, ground: V, lines: V) {
-  const [uView, uReach, uGround, uLines, uPixel, uPaper] = ['view', 'reach', 'ground', 'lines', 'pixel', 'paper'].map(
-    (name) => gl.getUniformLocation(under, name),
-  );
+  const [uView, uReach, uGround, uLines, uPixel, uPainted] = [
+    'view',
+    'reach',
+    'ground',
+    'lines',
+    'pixel',
+    'painted',
+  ].map((name) => gl.getUniformLocation(under, name));
   const nothing = gl.createVertexArray();
   const made: { tile?: WebGLTexture } = {};
   return {
-    /** have what paper is painted with */
+    /** have the tile of strokes */
     paint(): void {
       made.tile ??= paintTile(gl);
     },
-    /** the floor, all over the part of the canvas that is set, and in paper the sky too
+    /** the floor, all over the part of the canvas that is set, and painted the sky too
      * @param reach that part, by the part that the body is seen in */
-    floor(view: Float32Array, paper: boolean, reach: Reach = [1, 0, 1, 0]): void {
+    floor(view: Float32Array, painted: boolean, reach: Reach = [1, 0, 1, 0]): void {
       gl.useProgram(under);
       gl.uniformMatrix4fv(uView as WebGLUniformLocation, false, view);
       gl.uniform4f(uReach as WebGLUniformLocation, ...reach);
       gl.uniform3fv(uGround as WebGLUniformLocation, ground);
       gl.uniform3fv(uLines as WebGLUniformLocation, lines);
       gl.uniform1f(uPixel as WebGLUniformLocation, devicePixelRatio);
-      gl.uniform1i(uPaper as WebGLUniformLocation, Number(paper));
+      gl.uniform1i(uPainted as WebGLUniformLocation, Number(painted));
       gl.bindVertexArray(nothing);
       gl.disable(gl.DEPTH_TEST);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
