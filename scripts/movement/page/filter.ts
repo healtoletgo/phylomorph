@@ -161,7 +161,7 @@ function filterOf<T>(
   };
 }
 /** say which names in PLACED and IN_BETWEEN no pose has, as those poses are then not where somebody meant them */
-function checkPlaced(poses: readonly Entry[]): void {
+export function checkPlaced(poses: readonly Entry[]): void {
   const names = new Set(poses.map((pose) => pose.name));
   const none = [...Object.values(PLACED).flat(), ...IN_BETWEEN].filter((name) => !names.has(name));
   if (none.length) say(`names.ts places or leaves out poses that the library has not: ${none.join(', ')}.`);
@@ -175,7 +175,6 @@ export function filtering(
   /** whether none is left out, as all were picked */
   isWhole: () => boolean,
 ) {
-  checkPlaced(poses());
   const [button, box] = [element('filter'), element('filters')];
   button.onclick = () => {
     box.hidden = !box.hidden;

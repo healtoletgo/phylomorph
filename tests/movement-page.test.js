@@ -37,7 +37,7 @@ function slowly() {
 }
 test('a new question of where to go takes the place of the one before, and none queue up', async () => {
   const { worker, asked, answer } = slowly();
-  const chooser = choosers(worker);
+  const chooser = choosers(() => worker);
   const [go, compare] = [chooser(), chooser()];
   const pose = { p: [0, 1, 0], q: new Float32Array(4) };
   const [first, second, third, beside] = [

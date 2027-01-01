@@ -12,6 +12,7 @@ import { kept } from './kept.ts';
 import { hasKimodo, makeMoves } from './kimodo.ts';
 import { poseOf, traveller } from './library.ts';
 import { recordedLinks, wholeLibrary, wholeLinks, wholePacks, wholeRules } from './library-files.ts';
+import { bodyDrawn, packsAlone } from './opening.ts';
 import { POINTS, type Point } from './points.ts';
 import { body } from './rig.ts';
 import { bytesOf, stoodOf } from './stood.ts';
@@ -211,19 +212,22 @@ function generate(text: string): Promise<number> {
 }
 
 /** the page's own programs, each in one file: its own, and the worker that chooses the ways */
-export async function pageScripts(): Promise<Record<'main' | 'worker', Uint8Array>> {
+export async function pageScripts(): Promise<Record<'main' | 'worker' | 'mainMap' | 'workerMap', Uint8Array>> {
   const bundled = await build({
     entryPoints: { main: here('page/main.ts'), worker: here('page/worker.ts') },
     outdir: '/',
-    ...{ bundle: true, format: 'esm', target: 'es2023', write: false, sourcemap: 'inline' },
+    ...{ bundle: true, format: 'esm', target: 'es2023', write: false, sourcemap: 'linked', minify: true },
     alias: { 'mediapipe-vision': '@mediapipe/tasks-vision' },
   });
   const made = (name: string): Uint8Array => {
-    const script = bundled.outputFiles.find((file) => path.basename(file.path) === `${name}.js`);
-    if (!script) throw new Error(`esbuild made no ${name}.js for the page.`);
+    const script = bundled.outputFiles.find((file) => path.basename(file.path) === name);
+    if (!script) throw new Error(`esbuild made no ${name} for the page.`);
     return script.contents;
   };
-  return { main: made('main'), worker: made('worker') };
+  return {
+    ...{ main: made('main.js'), worker: made('worker.js') },
+    ...{ mainMap: made('main.js.map'), workerMap: made('worker.js.map') },
+  };
 }
 
 /** this machine's own address on the network at home or at work */
@@ -256,7 +260,9 @@ export async function show(given: string[]): Promise<void> {
     '/style.css': ['text/css', once(fs.readFileSync(here('page/style.css')))],
     '/main.js': ['text/javascript', () => scripts.main],
     '/worker.js': ['text/javascript', () => scripts.worker],
-    '/body.bin': ['application/octet-stream', once(fs.readFileSync(here('../phylomorph-body/body.bin')))],
+    '/main.js.map': ['application/json', () => scripts.mainMap],
+    '/worker.js.map': ['application/json', () => scripts.workerMap],
+    '/body.bin': ['application/octet-stream', once(bodyDrawn(here('../phylomorph-body/body.bin')))],
     '/links.json': ['application/json', once(JSON.stringify(wholeLinks()))],
     '/packs.json': ['application/json', once(JSON.stringify(wholePacks()))],
     '/rules.json': ['application/json', once(JSON.stringify(wholeRules()))],
@@ -265,6 +271,10 @@ export async function show(given: string[]): Promise<void> {
     '/stood.bin': ['application/octet-stream', once(bytesOf(stoodOf(body, wholeLibrary().poses)))],
     '/takes.json': ['application/json', () => JSON.stringify({ ...seenTakes(), generates: !lan && hasKimodo() })],
   };
+  for (const { name, told, stood } of packsAlone(body)) {
+    fixed[`/packs/${name}.json`] = ['application/json', once(JSON.stringify(told))];
+    fixed[`/packs/${name}.bin`] = ['application/octet-stream', once(stood)];
+  }
   let address = '';
   const seenTakes = (): ReturnType<typeof takes> => {
     const all = takes();
@@ -273,10 +283,31 @@ export async function show(given: string[]): Promise<void> {
   // (the links are 20 MB, and a fifth of it packed; what is fixed is packed once)
   const packed = new Map<string, Buffer>();
   const packedOf = (url: string, content: Buffer | string | Uint8Array): Buffer => {
-    const was = packed.get(url) ?? gzipSync(content, { level: 5 });
+    const was = packed.get(url) ?? gzipSync(content);
     packed.set(url, was);
     return was;
   };
+  if (lan) for (const [url, [, read]] of Object.entries(fixed)) if (url !== '/takes.json') packedOf(url, read());
+  /** what each is, in short: a browser that has it asks only whether it is still that */
+  const marks = new Map<string, string>();
+  const markOf = (url: string, content: Buffer | string | Uint8Array): string => {
+    const was = marks.get(url) ?? `W/"${createHash('sha256').update(content).digest('base64url').slice(0, 22)}"`;
+    marks.set(url, was);
+    return was;
+  };
+  function sendFixed(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: string,
+    type: string,
+    content: Buffer | string | Uint8Array,
+  ): void {
+    const more = { etag: markOf(url, content), 'cache-control': 'no-cache', vary: 'accept-encoding' };
+    if (req.headers['if-none-match'] === more.etag) send(res, 304, type, '', more);
+    else if (lan && /\bgzip\b/.test(String(req.headers['accept-encoding'])))
+      send(res, 200, type, packedOf(url, content), { ...more, 'content-encoding': 'gzip' });
+    else send(res, 200, type, content, more);
+  }
 
   const send = (
     res: ServerResponse,
@@ -322,8 +353,7 @@ export async function show(given: string[]): Promise<void> {
     }
     if (req.method !== 'GET') throw new Refused(405, `${req.method} is not done here.`);
     const known = fixed[url];
-    if (known && lan && url !== '/takes.json' && /\bgzip\b/.test(String(req.headers['accept-encoding'])))
-      return send(res, 200, known[0], packedOf(url, known[1]()), { 'content-encoding': 'gzip' });
+    if (known && url !== '/takes.json') return sendFixed(req, res, url, known[0], known[1]());
     if (known) return send(res, 200, known[0], known[1]());
     // (a name from the address is only ever looked up among the names there are, never made into a path)
     const [, kind, first, second] = url.split('/');

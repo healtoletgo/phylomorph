@@ -4,7 +4,8 @@ import { plus, type V } from '../../../src/arising/turns.ts';
 import { elbowsOf } from '../elbow.ts';
 import { type Blendshapes, facer } from '../face.ts';
 import { type Figure, figureOfBody, figureOfFace, figureOfPoints } from '../figure.ts';
-import type { Links, Poses } from '../library.ts';
+import { type Entry, type Links, type Poses, poseOf } from '../library.ts';
+import type { PackAlone } from '../opening.ts';
 import type { Packed } from '../packs.ts';
 import type { Points } from '../points.ts';
 import type { Rules } from '../route.ts';
@@ -15,13 +16,14 @@ import { addressing, asked, type Shows, stopAt, takeName, tick } from './address
 import { clocking, type Timed } from './clocking.ts';
 import { copying } from './copying.ts';
 import { endsOn } from './ends.ts';
+import { checkPlaced } from './filter.ts';
 import { type Stage, stageOn } from './gl.ts';
-import { going, type Library } from './going.ts';
+import { beginsIn, going, type Library } from './going.ts';
 import { packsOn } from './keeping.ts';
 import { endLoading, type Listed, readTake } from './list.ts';
 import { listing } from './listing.ts';
 import { element, entitle, get, say, words } from './messages.ts';
-import { cameraPanel, type Live, unseen } from './panel.ts';
+import { cameraPanel, type Live, type Reading, unseen } from './panel.ts';
 import { player } from './player.ts';
 import { poseFrom, takeFrom } from './provenance.ts';
 import { sideBySide } from './sides.ts';
@@ -99,7 +101,7 @@ function spacePlays(): void {
   });
 }
 /** the body as the camera sees it, what is not seen at ease; and it is said what that is */
-function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now: number) {
+function followed(live: Live, seen: Sight, now: number) {
   const { points, relaxed } = live.relax(seen.points, now / 1000);
   const missing = unseen(relaxed);
   const kept = live.record ? ` Recording, ${live.record.frames()} frames.` : '';
@@ -110,7 +112,7 @@ function followed(live: Live, seen: Sight, faced: ReturnType<typeof facer>, now:
       : '';
   element('seen').textContent = said + kept;
   return {
-    pose: faced(live.retarget(points).pose, live.follow(seen.face, now)),
+    pose: live.faced(live.retarget(points).pose, live.follow(seen.face, now)),
     seen: grounded(seen.points, points),
   };
 }
@@ -135,11 +137,11 @@ const takeNow = (of: { take: Listed; seconds: number; going: boolean }): object 
   ...{ take: of.take.name, source: of.take.source, seconds: of.seconds, playing: of.going },
 });
 /** what the camera sees now, if it is anything new, on our body; and it is recorded if that is asked for */
-function lookedNow(body: Body, live: Live, faced: ReturnType<typeof facer>, now: number) {
+function lookedNow(body: Body, live: Live, now: number) {
   const seen = live.camera.look();
   if (!seen) return null;
   live.record?.add(seen.points, seen.face);
-  const made = followed(live, seen, faced, now);
+  const made = followed(live, seen, now);
   const sk = fk(body, made.pose);
   const figure = [...figureOfPoints(made.seen), ...(seen.face ? figureOfFace(body, sk, made.seen) : [])];
   return { sk, figure, points: seen.points, taken: seen.taken };
@@ -199,13 +201,73 @@ function sayPose(
   const pair = trip.between();
   if (pair && compared) entitle(`${named(pair.from)} → ${named(pair.to)}`, '');
 }
-async function library(body: Body): Promise<Library> {
-  const { poses, from } = (await (await get('poses.json')).json()) as Pick<Poses, 'poses' | 'from'>;
-  const rules = (await (await get('rules.json')).json()) as Rules;
-  const links = (await (await get('links.json')).json()) as Links;
-  const stood = stoodFrom(body, poses, await (await get('stood.bin')).arrayBuffer());
-  const packs = (await (await get('packs.json')).json()) as Packed[];
-  return { poses, from, rules, links, stood, variantsOf: variantsIn(poses), packs };
+type Opened = Library & Pick<PackAlone, 'offers'>;
+const json = async <T>(url: string): Promise<T> => (await (await get(url)).json()) as T;
+const bytes = async (url: string): Promise<ArrayBuffer> => (await get(url)).arrayBuffer();
+/** all there is, or the one pack that the address asks for: a thirtieth of it. What is asked for is asked for at once. */
+async function library(body: Promise<Body>, pack: string | undefined): Promise<Opened> {
+  if (pack) {
+    const file = `packs/${encodeURIComponent(pack)}`;
+    try {
+      const [on, told, stood] = await Promise.all([body, json<PackAlone>(`${file}.json`), bytes(`${file}.bin`)]);
+      const variantsOf = (pose: Entry): readonly Entry[] => [pose];
+      return { ...told, stood: stoodFrom(on, told.poses, stood), variantsOf, whole: false };
+    } catch (error) {
+      say(`The pack ${pack} could not be opened by itself, so the whole library is loaded: ${words(error)}`);
+    }
+  }
+  const [on, { poses, from }, rules, links, stood, packs] = await Promise.all([
+    body,
+    json<Pick<Poses, 'poses' | 'from'>>('poses.json'),
+    json<Rules>('rules.json'),
+    json<Links>('links.json'),
+    bytes('stood.bin'),
+    json<Packed[]>('packs.json'),
+  ]);
+  checkPlaced(poses);
+  const variantsOf = variantsIn(poses);
+  return {
+    poses,
+    from,
+    rules,
+    links,
+    stood: stoodFrom(on, poses, stood),
+    variantsOf,
+    packs,
+    offers: packs,
+    whole: true,
+  };
+}
+/** what takes and the webcam are read with, from all the poses: it is long to work out, so it is when the first of them is opened */
+function readingWith(body: Body, { whole, poses }: Opened): () => Promise<Reading> {
+  let made: Promise<Reading> | null = null;
+  const make = async (): Promise<Reading> => {
+    const [shapes, all] = await Promise.all([
+      json<Blendshapes>('blendshapes.json'),
+      whole ? poses : json<Poses>('poses.json').then((told) => told.poses),
+    ]);
+    const stands = poseOf(body, all[beginsIn(all)] as Entry); // (with its arms down)
+    return { elbows: elbowsOf(body, all), stands, faced: facer(body, shapes) };
+  };
+  return () => {
+    made ??= make().catch((error: unknown) => {
+      // (whoever asks again has it tried again)
+      made = null;
+      throw error;
+    });
+    return made;
+  };
+}
+/** open the page again with another pack, or with all there is */
+function reopen(name: string | null): void {
+  const to = new URLSearchParams(location.search);
+  to.delete('at');
+  if (name) to.set('pack', name);
+  else to.delete('pack');
+  element('list').replaceChildren();
+  element('list').setAttribute('aria-busy', 'true');
+  element('count').textContent = name ? `Loading ${name}…` : 'Loading all the poses…';
+  location.search = to.toString();
 }
 interface Takes {
   takes: Listed[];
@@ -221,10 +283,11 @@ async function takesNow(): Promise<Takes> {
   return all;
 }
 async function start(): Promise<void> {
-  const body = readBody(await (await get('body.bin')).arrayBuffer());
+  const wants = asked();
+  const reads = bytes('body.bin').then(readBody);
+  const [body, all] = await Promise.all([reads, library(reads, wants.pack)]);
   const stage = stageOn(element<HTMLCanvasElement>('stage'), body);
   const { stand, draw, now: stood } = standing(body, stage);
-  const faced = facer(body, (await (await get('blendshapes.json')).json()) as Blendshapes);
 
   // What the body is doing: going to a pose of the library, unless a take plays or the camera is open.
   let playing: Playing | null = null;
@@ -239,7 +302,6 @@ async function start(): Promise<void> {
   };
   // the poses: whether the body is in one of the library, or on its way to one; and how many takes were asked for
   let [posed, picked] = [true, 0];
-  const all = await library(body);
   const arrive = () => {
     [playing, posed] = [null, true];
     picked++;
@@ -251,9 +313,8 @@ async function start(): Promise<void> {
   };
   const known = () => posed && sayMove();
   const trip = going(body, all, arrive, known, () => sides.asked());
-  const stands = trip.now(); // (with its arms down, which is how it stands at ease)
-  const elbows = elbowsOf(body, all.poses);
-  pose(stands);
+  const reading = readingWith(body, all);
+  pose(trip.now());
   choosing((one) => {
     if (one === 'webcam') return cam.open();
     cam.stop();
@@ -295,7 +356,7 @@ async function start(): Promise<void> {
   };
   async function pick(t: Listed, seconds = 0, plays = true): Promise<void> {
     const mine = ++picked;
-    const take = await readTake(t);
+    const [take, { stands, elbows, faced }] = await Promise.all([readTake(t), reading()]);
     if (mine !== picked) return;
     cam.stop();
     playing = { take: t, play: player(body, take, stands, elbows, faced), seconds, going: plays };
@@ -304,13 +365,17 @@ async function start(): Promise<void> {
     takeFrom(take);
     list.show();
   }
-  const packs = packsOn(all.packs, trip.keepTo);
+  const packs = packsOn(all.offers, (name) => {
+    if (all.whole || name === all.packs[0]?.name) return trip.keepTo(name);
+    opened = false;
+    reopen(name);
+  });
   const ways = () => (sides.on() ? sides : trip);
   const showEnds = endsOn(body, stage, ways);
   const sayTime = clocking(() => (playing ? takeTimed(playing) : ways()));
 
   // the camera
-  const cam = cameraPanel(body, stands, elbows, {
+  const cam = cameraPanel(body, reading, {
     opened() {
       [playing, posed] = [null, false];
       picked++;
@@ -337,7 +402,7 @@ async function start(): Promise<void> {
   );
   let opened = false;
   /** the page as its address asks; a take can be asked for once it is known which there are */
-  async function open(wants: Partial<Shows>): Promise<void> {
+  async function open(): Promise<void> {
     if (wants.look) stage.look(wants.look);
     if (wants.pack) packs(wants.pack);
     const setOff = !wants.pose || (await trip.open(wants.pose, wants.from));
@@ -375,7 +440,7 @@ async function start(): Promise<void> {
         }
         figure = at.figure;
       } else if (cam.live()) {
-        const seen = lookedNow(body, cam.live() as Live, faced, now);
+        const seen = lookedNow(body, cam.live() as Live, now);
         if (seen) {
           [looking, saw, figure, worked] = [seen.taken, seen.points, seen.figure, true];
           spent.look += (seen.taken - spent.look) * 0.1;
@@ -398,15 +463,14 @@ async function start(): Promise<void> {
     if (worked) spent.pose += (performance.now() - begun - looking - spent.pose) * 0.1;
   }
   sayMove();
-  const ask = asked();
   requestAnimationFrame(frame);
-  if (!ask.take) await open(ask);
+  if (!wants.take) await open();
   await loadList().catch((error: unknown) => {
     say(`The takes could not be listed: ${words(error)}`);
     takes = [];
     list.show();
   });
-  if (ask.take) await open(ask);
+  if (wants.take) await open();
 }
 sheets();
 spacePlays();

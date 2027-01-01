@@ -1,14 +1,21 @@
 // The webcam's part of the page: the camera is open while it is shown, and what is seen can be recorded.
 import type { Body, Pose } from '../../../src/arising/body.ts';
 import type { Elbows } from '../elbow.ts';
-import type { Face } from '../face.ts';
+import type { Face, facer } from '../face.ts';
 import type { Point } from '../points.ts';
 import { relaxing } from '../relax.ts';
 import { retargeter } from '../retarget.ts';
 import { element, iconOf, say, words } from './messages.ts';
 import { type Camera, camera, recording } from './webcam.ts';
 
+/** what a recording is read with: where an elbow is by its hand, how the body stands at ease, for what is not seen, and its face */
+export interface Reading {
+  elbows: Elbows;
+  stands: Pose;
+  faced: ReturnType<typeof facer>;
+}
 export interface Live {
+  faced: Reading['faced'];
   camera: Camera;
   relax: ReturnType<typeof relaxing>;
   retarget: ReturnType<typeof retargeter>;
@@ -50,12 +57,9 @@ export function unseen(relaxed: readonly Point[]): string {
     }
   return out.join(', ');
 }
-/** @param stands how the body stands at ease, for what is not seen
- * @param elbows where an elbow is by its hand */
 export function cameraPanel(
   body: Body,
-  stands: Pose,
-  elbows: Elbows,
+  reading: () => Promise<Reading>,
   on: { opened: () => void; closed: () => void; recording: (now: boolean) => void; kept: () => Promise<void> },
 ) {
   const [recordButton, nameField] = [element<HTMLButtonElement>('record'), element<HTMLInputElement>('name')];
@@ -86,13 +90,16 @@ export function cameraPanel(
     const mine = ++asked;
     starting = mine;
     seeing(false, 'The camera is opening…');
-    camera()
-      .then((opened) => {
+    // (the camera last: one that is open is always shown)
+    reading()
+      .then(async (read) => [await camera(), read] as const)
+      .then(([opened, { elbows, stands, faced }]) => {
         // (something else was chosen while it started)
         if (mine !== asked) return opened.stop();
         on.opened();
         live = {
           camera: opened,
+          faced,
           relax: relaxing(body, stands, elbows),
           retarget: retargeter(body),
           follow: following(),

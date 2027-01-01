@@ -634,8 +634,12 @@ export function traveller(
   const seen = all.map(cost.seen);
   const known: Known = { all, seen, entries, links, cost };
   const gone = waysGone(known);
-  const { by } = searching(known, gone);
-  const ways = trying(known, gone);
+  // (what ways are chosen by needs the whole library, and a pack has its ways chosen)
+  let chooses: { by: ReturnType<typeof searching>['by']; ways: ReturnType<typeof trying> } | null = null;
+  const choosing = () => {
+    chooses ??= { ...searching(known, gone), ways: trying(known, gone) };
+    return chooses;
+  };
   /** the way by some of the library's poses, as it is shown */
   function shown(start: Pose, { by: way, as, each: gives }: Choice, seed?: number): Way {
     if (gives && gives.length !== way.length)
@@ -732,6 +736,7 @@ export function traveller(
   }
   /** How to go: the cheapest way, or where that has something wrong another that has much less. */
   function soundest(start: Pose, to: number): Choice {
+    const { by, ways } = choosing();
     // (nobody goes to a pose that they are in)
     const here = cost.seen(start);
     const isIn = gone.isIn(here);

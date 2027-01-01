@@ -33,13 +33,32 @@ function rimOf(edges: Map<number, number>): Set<number> {
 function skinUnder(body: Body): Int32Array {
   const { clothes, skin } = body;
   const taken = new Uint8Array(skin.pos.length / 3);
+  // (only what is in the cells beside it is near enough: to ask every point of every other takes most of half a second)
+  const cellOf = (x: number): number => Math.floor(x / LIES) + 512;
+  const keyOf = (x: number, y: number, z: number): number => (x * 1024 + y) * 1024 + z;
+  const cells = new Map<number, number[]>();
+  for (let j = 0; j < taken.length; j++) {
+    const key = keyOf(...(at(skin.pos, j).map(cellOf) as V));
+    const cell = cells.get(key);
+    if (cell) cell.push(j);
+    else cells.set(key, [j]);
+  }
+  const beside = (i: number): number[] => {
+    const [x, y, z] = at(clothes.pos, i).map(cellOf) as V;
+    const out: number[] = [];
+    for (let k = 0; k < 27; k++)
+      out.push(
+        ...(cells.get(keyOf(x + (k % 3) - 1, y + (Math.floor(k / 3) % 3) - 1, z + Math.floor(k / 9) - 1)) ?? []),
+      );
+    return out;
+  };
   return Int32Array.from({ length: clothes.pos.length / 3 }, (_, i) => {
     let [best, least] = [-1, LIES * LIES];
-    for (let j = 0; j < taken.length; j++) {
+    for (const j of beside(i)) {
       if (taken[j]) continue;
       let far = 0;
       for (let k = 0; k < 3; k++) far += ((clothes.pos[3 * i + k] as number) - (skin.pos[3 * j + k] as number)) ** 2;
-      if (far < least) [best, least] = [j, far];
+      if (far < least || (far === least && j < best)) [best, least] = [j, far];
     }
     if (best >= 0) taken[best] = 1;
     return best;

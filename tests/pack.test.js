@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { poseOf, traveller } from '../scripts/movement/library.ts';
 import { everyPose, wholeLinks, wholePacks, wholeRules } from '../scripts/movement/library-files.ts';
+import { bodyDrawn, packsAlone } from '../scripts/movement/opening.ts';
 import { checkedPack, packing } from '../scripts/movement/packs.ts';
 import { keeping } from '../scripts/movement/page/keeping.ts';
 import { body } from '../scripts/movement/rig.ts';
+import { stoodFrom } from '../scripts/movement/stood.ts';
+import { readBody } from '../src/arising/body.ts';
 
 const entries = everyPose();
 const [core] = wholePacks();
@@ -104,4 +107,27 @@ test('the list has every pose of a pack, one that is a variant or in between too
   } finally {
     globalThis.document = before;
   }
+});
+test('a pack opened by itself goes just as it does in the whole library', () => {
+  const [{ told, stood }] = packsAlone(body);
+  const alone = traveller(body, told.rules, told.poses, told.links, stoodFrom(body, told.poses, stood.buffer));
+  const whole = traveller(body, wholeRules(), entries, { ...wholeLinks(), went: entries.map(() => []) });
+  const [from, to] = ['Arms overhead, leaning back', 'Staff'];
+  const wayIn = (travel, poses) => {
+    const place = (name) => poses.findIndex((entry) => entry.name === name);
+    return travel.by(poseOf(body, entries[at(from)]), packing(core, poses).choose(place(from), place(to)));
+  };
+  const [one, other] = [wayIn(alone, told.poses), wayIn(whole, entries)];
+  assert.ok(one.by.length > 1 && one.seconds === other.seconds);
+  assert.deepEqual(one.by, other.by);
+  for (const share of [0, 0.3, 0.6, 1]) assert.deepEqual(one.at(share * one.seconds), other.at(share * one.seconds));
+});
+test('the body that the page draws is the body, without what the page has no use for', () => {
+  const file = new URL('../scripts/phylomorph-body/body.bin', import.meta.url).pathname;
+  const light = bodyDrawn(file);
+  const drawn = readBody(light.buffer.slice(light.byteOffset, light.byteOffset + light.length));
+  assert.ok(light.length < 1.5e6, `${light.length} bytes`);
+  for (const part of ['skin', 'clothes', 'triangles', 'clothTriangles', 'rest', 'tail', 'still', 'fits'])
+    assert.deepEqual(drawn[part], body[part], part);
+  assert.deepEqual(drawn.h.bones, body.h.bones);
 });

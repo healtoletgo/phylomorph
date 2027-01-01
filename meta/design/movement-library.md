@@ -175,6 +175,10 @@ such a page.
 In a small window the body has all of it but a bar: the slider, Library, back, play, random and More. Library and More open over the body from
 below, one at a time, and the body stands in what is left. Each control is there once, and `small.ts` moves it to its place.
 
+At an address with a pack the page is given that pack alone (`opening.ts`), under a megabyte, and All poses opens it again with the whole library. What
+takes and the webcam are read with is worked out when the first of them is opened. A browser keeps what it was given, and asks only whether it
+has changed.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by

@@ -31,15 +31,17 @@ export interface Library extends Pick<Poses, 'poses' | 'from'> {
   stood: readonly Pose[];
   variantsOf: (pose: Entry) => readonly Entry[];
   packs: readonly Packed[];
+  /** whether it is all there: else it is one pack alone, and its first pose is where the body begins */
+  whole: boolean;
 }
 
-function placeOf(poses: readonly Entry[], { pose, otherSide }: Posed): Placed | null {
+function placeOf({ poses, whole }: Pick<Library, 'poses' | 'whole'>, { pose, otherSide }: Posed): Placed | null {
   const entry = poses.findIndex(({ name }) => name === pose);
-  if (entry < 0) say(`The library has no pose called "${pose}", which the address asks for.`);
+  if (entry < 0) say(`The ${whole ? 'library' : 'pack'} has no pose called "${pose}", which the address asks for.`);
   return entry < 0 ? null : { entry, mirrored: otherSide };
 }
 /** it begins in the pose that most people hold standing */
-function beginsIn(poses: readonly Entry[]): number {
+export function beginsIn(poses: readonly Entry[]): number {
   const first = poses.findIndex((pose) => pose.description === 'standing, both hands down');
   if (first < 0)
     throw new Error('No pose of the library stands with both hands down, and the body begins in that one.');
@@ -51,7 +53,7 @@ const ownOf = (poses: readonly Entry[]): number[] =>
 const oneOf = (some: readonly number[]): number => some[Math.floor(Math.random() * some.length)] as number;
 export function going(
   body: Body,
-  { rules, poses, links, stood, variantsOf, packs }: Library,
+  { rules, poses, links, stood, variantsOf, packs, whole: isWhole }: Library,
   chosen: () => void,
   /** the way there is known, or could not be found */
   known: () => unknown,
@@ -59,7 +61,7 @@ export function going(
   compared: () => boolean,
 ) {
   const travel = traveller(body, rules, poses, links, stood);
-  const chooser = choosers(new Worker('worker.js', { type: 'module' }));
+  const chooser = choosers(() => new Worker('worker.js', { type: 'module' }), isWhole);
   const [choose, compare] = [chooser(), chooser()];
   const [pace, wander, back, other] = [
     element<HTMLSelectElement>('pace'),
@@ -67,7 +69,7 @@ export function going(
     element<HTMLButtonElement>('back'),
     element<HTMLButtonElement>('other'),
   ];
-  const first = beginsIn(poses);
+  const first = isWhole ? beginsIn(poses) : 0;
   const own = ownOf(poses);
   let now: Pose = poseOf(body, poses[first] as Entry);
   let at: Placed = { entry: first, mirrored: false };
@@ -165,7 +167,7 @@ export function going(
     midway: (): boolean => Boolean(start?.midway),
     /** stand in the one pose and go to the other, or without one before it just stand there */
     open(to: Posed, from?: Posed): Promise<boolean> {
-      const [last, begins] = [placeOf(poses, to), from && placeOf(poses, from)];
+      const [last, begins] = [to, from].map((one) => one && placeOf({ poses, whole: isWhole }, one));
       if (!last) return Promise.resolve(false);
       if (!pack.has(last) || (begins && !pack.has(begins))) return Promise.resolve(false);
       [at, before, start, trip] = [begins ?? last, null, null, null];
