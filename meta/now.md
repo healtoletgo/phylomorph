@@ -4,9 +4,9 @@
 
 ## First: the Painted look (Shawn, 31 December)
 
-Live, and the default: [`painted.md`](design/painted.md). The sky stays realistic (he settled it). The tour still begins Realistic. **He follows it at `/painted/`** (`design/painted.ts`): add pictures.
+Live, and the default: [`painted.md`](design/painted.md). The sky stays realistic (he settled it). The tour still begins Realistic. **He follows it at `/painted/`**: add pictures.
 
-**Under way (1 January):** his critique with a picture to aim for. Done: leaves in masses, water that mirrors, the shore, the meadow’s flowers. **Left:** rocks set in water (wet foot, strokes), bare banks, warmer light and cooler shade. Keep it cheap and share with Realistic: the dabs on crowns cost most (0.6 of 3 ms); try Realistic’s mirror from the painting’s one picture.
+**Under way:** his critique of 1 January. **Left:** bare banks; warmer light, cooler shade. Keep it cheap and shared: crowns’ dabs cost most (0.6 of 3 ms); try Realistic’s mirror from the painting’s one picture.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
@@ -52,10 +52,10 @@ None.
 
 ## Traps
 
-- `npm run quick` takes 9 of its 10 s, nearly all tests; over it when Kimodo runs. Next to mend.
+- `npm run quick` takes 9 of its 10 s; more when Kimodo runs.
 - A failed `npm run build` leaves the site without `host.js`: run `npm run arising`, then build, before a picture.
 - **Don't wake Codex** (Shawn, 2026-12-25). `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
-- No check opens an older demo (Shawn, 28 December); `land.html` can hang the graphics chip.
+- No check opens an older demo; `land.html` can hang the graphics chip.
 - A still view comes out the same twice: `shot` with motion reduced, then `scripts/reference.ts diff`, nothing else running.
 - A change to what all programs share (`light.wgsl`, group 0) makes Safari build every one anew.
 - If a `gpuEvent` report newer than 2026-12-28-081824 is in `/Library/Logs/DiagnosticReports` or its `Retired`, the graphics chip has hung. Tell Shawn.

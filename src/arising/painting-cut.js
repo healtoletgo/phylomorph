@@ -3,7 +3,6 @@
 // every bearing (meta/design/painting.md). The Eye only turns, so they are cut once, and again when the land or what grows on
 // it changes.
 import { PLANT } from './plant-looks.ts';
-import { sea } from './radial.js';
 
 /** bearings round */
 export const ROUND = 4096;
@@ -96,7 +95,7 @@ export async function cutLand(land, { plants, behind }, apart, stale) {
       while (r < end) {
         const next = Math.min(end, r * FURTHER);
         const ground = land.height(east * next, north * next);
-        const level = waterAt(land, east * next, north * next);
+        const level = land.water(east * next, north * next);
         const climb = (Math.max(ground, level) - land.eye) / next;
         const was = ends;
         ends = level > ground && climb >= highest;
@@ -105,7 +104,7 @@ export async function cutLand(land, { plants, behind }, apart, stale) {
           [low, high, lies] = [Math.min(low, climb), Math.max(high, climb), Math.max(lies, level - land.eye)];
           // (it begins at its bank, or where the lip of that lets it show)
           if (!was && looks > 0) {
-            const bank = before < waterAt(land, east * r, north * r) ? null : bankAt(land, [east, north], r, next);
+            const bank = before < land.water(east * r, north * r) ? null : bankAt(land, [east, north], r, next);
             const meets = bank ? (land.height(east * bank, north * bank) - land.eye) / bank : -Infinity;
             low = Math.min(low, Math.max(highest, meets, lipAt(land, [east, north], lip)));
           }
@@ -141,7 +140,7 @@ function lipAt(land, [east, north], r) {
   for (let i = -LOOKS; i <= LOOKS; i++) {
     const at = r * FURTHER ** (i / LOOKS);
     const ground = land.height(east * at, north * at);
-    if (ground >= waterAt(land, east * at, north * at)) most = Math.max(most, (ground - land.eye) / at);
+    if (ground >= land.water(east * at, north * at)) most = Math.max(most, (ground - land.eye) / at);
   }
   return most;
 }
@@ -151,7 +150,7 @@ const LOOKS = 12;
 /** How far off the bank is, between two looks outward: where the ground is as high as the water, found by halves.
  * @param {import('./ground.js').Ground} land @param {number[]} way @param {number} from @param {number} to */
 function bankAt(land, [east, north], from, to) {
-  const dry = (/** @type {number} */ r) => land.height(east * r, north * r) >= waterAt(land, east * r, north * r);
+  const dry = (/** @type {number} */ r) => land.height(east * r, north * r) >= land.water(east * r, north * r);
   const first = dry(from);
   let [a, b] = [from, to];
   for (let i = 0; i < 12; i++) {
@@ -218,9 +217,6 @@ function evened(water) {
     }
 }
 
-/** how high the water lies at a place, or the sea where there is none @param {import('./ground.js').Ground} land */
-const waterAt = (land, /** @type {number} */ east, /** @type {number} */ north) =>
-  Math.max(sea, land.water(east, north));
 /** What the land is where each direction meets it: which way it faces, broadly (east, up, north), and how far off it is
  * (its logarithm; 0: the sky). It says where a sheet's lit paper ends and its shaded paper begins.
  * @param {import('./ground.js').Ground} land @param {() => boolean} stale */
@@ -241,7 +237,7 @@ export async function facings(land, stale) {
     let before = { r: 0.4, up: -Math.PI / 2 };
     for (let r = 0.4; r < ENDS[SHEETS - 1] && row < FACE_HIGH; r *= 1.025) {
       // (one sees the water, and not its bed)
-      const surface = Math.max(land.height(east * r, north * r), waterAt(land, east * r, north * r));
+      const surface = land.surface(east * r, north * r);
       const up = Math.atan((surface - land.eye) / r);
       const top = Math.min(FACE_HIGH, Math.floor(rowAt(up)));
       const last = before;

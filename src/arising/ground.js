@@ -3,7 +3,7 @@ import { columns, du, r0, rings, sea } from './radial.js';
 import { NO_WATER } from './water-store.js';
 
 /** @typedef {{eye: number, height: (east: number, north: number) => number,
- *  water: (east: number, north: number) => number,
+ *  water: (east: number, north: number) => number, surface: (east: number, north: number) => number,
  *  hides: (east: number, north: number, reach: number, top: number) => boolean, isLevel: () => boolean}} Ground */
 
 // Landfall's horizon (src/landfall/scene.ts, horizonOf): the land's steepest rise from the Eye before each distance, in
@@ -85,5 +85,8 @@ export function ground(heights, eye, levels) {
       heights.every((high) => high === heights[0]) && sea < heights[0] && !levels?.some((high) => high > heights[0]);
     return flat;
   }
-  return { eye, height, water, hides, isLevel };
+  /** what one sees there: the water, or the ground where that is higher */
+  const surface = (/** @type {number} */ east, /** @type {number} */ north) =>
+    Math.max(height(east, north), water(east, north));
+  return { eye, height, water, surface, hides, isLevel };
 }

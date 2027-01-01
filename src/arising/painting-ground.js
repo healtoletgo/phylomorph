@@ -1,5 +1,5 @@
 // @ts-check
-// Where the ground hides the foot of what stands on it, as the Eye sees it: the curve of a hill before it, and the earth it is sunk in.
+// Where the ground or the water hides the foot of what stands there, as the Eye sees it: the curve of a hill before it, and what it is sunk in.
 // (The land's sheets hide only what is behind a whole sheet: painting-cut.js.)
 
 /** places across a rock at which it is asked how high the ground before it comes */
@@ -17,7 +17,7 @@ export function coveredTo(ground, [x, y, north], aside, ahead) {
   const [east, on] = [(x + (north * aside) / far) / far, (north - (x * aside) / far) / far];
   let most = -Infinity;
   const look = (/** @type {number} */ r) => {
-    most = Math.max(most, (ground.height(east * r, on * r) - ground.eye) / r);
+    most = Math.max(most, (ground.surface(east * r, on * r) - ground.eye) / r);
   };
   for (let r = 0.4; r < ahead; r *= FURTHER) look(r);
   look(ahead);

@@ -476,8 +476,8 @@ struct Crown { foot: vec3f, before: f32, leaf: vec4f, autumn: vec4f, height: f32
 // a trunk or a limb: its colour; each place along it: aside from the foot, up, half its width, and how far along it that is, metres; its bark's picture
 // (colour.w), and where in that it begins, as in Realistic
 struct Wood { foot: vec3f, before: f32, colour: vec4f, height: f32, chance: f32, begins: vec2f, line: array<vec4f, ${PLACES}> }
-// covers: how high the ground before it comes, at places from its left side to its right, metres over its foot
-struct Rock { foot: vec3f, before: f32, clothes: vec4f, tall: f32, chance: f32, wide: f32, c: f32, covers: array<vec4f, ${ACROSS / 4}> }
+// wet: 1 where it stands in water; covers: how high the ground or the water before it comes, at places from its left side to its right, metres over its foot
+struct Rock { foot: vec3f, before: f32, clothes: vec4f, tall: f32, chance: f32, wide: f32, wet: f32, covers: array<vec4f, ${ACROSS / 4}> }
 @group(1) @binding(0) var<storage, read> crowns: array<Crown>;
 @group(1) @binding(1) var<storage, read> facets: array<Facet>;
 @group(1) @binding(2) var<storage, read> woods: array<Wood>;
@@ -659,7 +659,12 @@ fn coveredTo(number: u32, aside: f32) -> f32 {
   let two = strokesAt(vec2f(1.5 * dot(spot, vec2f(0.50, -0.87)), 0.8 * dot(spot, vec2f(0.87, 0.50))) + 0.5, level);
   let hewn = 0.9 * (one.x + two.x);
   let tone = (1.0 + 0.42 * hewn) * mix(vec3f(0.95, 0.98, 1.08), vec3f(1.05, 1.01, 0.92), smoothstep(-0.25, 0.25, hewn));
-  let lit = weathered(colour * light * tone * brushed(c.on, far, vec2f(0.3 * hewn)), c.at);
+  // (in water its foot is dark and cool, and a broken line of light lies where they meet)
+  let reach = max(over, 0.0) / rock.tall + 0.10 * hewn;
+  let damp = rock.wet * smoothstep(0.26, 0.10, reach);
+  let line = rock.wet * smoothstep(0.045, 0.02, max(over, 0.0) / rock.tall) * smoothstep(-0.02, 0.06, strokesAt(vec2f(0.1, 3.0 * c.place.x / rock.wide) * 0.2 + rock.chance, 1.0).y);
+  let stone = mix(colour * light * tone, colour * light * tone * vec3f(0.42, 0.50, 0.62), damp);
+  let lit = weathered(mix(stone, 0.5 * direct_() + fill_(), 0.6 * line) * brushed(c.on, far, vec2f(0.3 * hewn)), c.at);
   if share <= 0.0 { discard; }   // (what is under the ground hides nothing)
   return vec4f(glowing(lit, its.glow).rgb * share, share);
 }

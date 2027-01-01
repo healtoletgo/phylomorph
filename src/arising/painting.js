@@ -253,6 +253,12 @@ function sheetsBefore(edges, [x, , north]) {
   while (k < SHEETS - 1 && edges[4 * (k * ROUND + c) + 1] < Math.hypot(x, north)) k++;
   return k;
 }
+const inWater = (/** @type {import('./ground.js').Ground} */ ground, /** @type {number[]} */ [east, , north]) =>
+  ground.water(east, north) > ground.height(east, north);
+/** A rock in the order of the program's Rock. @param {any} card @param {import('./ground.js').Ground} ground */
+const rockOf = ({ foot, before, clothes, tall, chance, half, covers }, ground) => [
+  ...[...foot, before, ...clothes, tall, chance, 2 * half, Number(inWater(ground, foot)), ...covers],
+];
 /** What lies close under a form, in the order of the program's Under: where its ground is, how that leans, and how wide the form is.
  * @param {any} card @param {import('./ground.js').Ground} ground */
 function underOf({ from, foot: [x, , north], before, half, wide }, ground) {
@@ -263,7 +269,8 @@ function underOf({ from, foot: [x, , north], before, half, wide }, ground) {
   // (nor does any that a hill is before)
   const far = Math.hypot(x, north);
   const hidden = coveredTo(ground, [x, at(0, 0), north], 0, 0.97 * far) > 0.01 * far;
-  const seen = hidden ? 0 : Math.min(1, Math.max(0, (up - 0.05) / 0.1));
+  // (and in water it has its own mirrored form under it)
+  const seen = hidden || inWater(ground, [x, 0, north]) ? 0 : Math.min(1, Math.max(0, (up - 0.05) / 0.1));
   const reach = { trees: wide, rocks: 0.8 * half, people: 0.6 * half }[from];
   return [x, at(0, 0), north, before, ...leans, reach, (from === 'trees' ? 0.35 : 0.5) * seen];
 }
@@ -584,13 +591,7 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       device.queue.writeTexture({ texture: seenCrowns, origin: [0, 0, at] }, picture, { bytesPerRow: 4 * SEEN[0] }, [
         ...SEEN,
       ]);
-    const stoneRows = listed(
-      those('rocks'),
-      ROCK_NUMBERS,
-      ({ foot, before, clothes, tall, chance, half, covers: line }) => [
-        ...[...foot, before, ...clothes, tall, chance, 2 * half, 0, ...line],
-      ],
-    );
+    const stoneRows = listed(those('rocks'), ROCK_NUMBERS, (card) => rockOf(card, ground));
     const strips = masses.flatMap((mass) => mass.wood.map((/** @type {any} */ row) => ({ mass, row })));
     const woods = listed(strips, WOOD_NUMBERS, ({ mass, row }) => row(mass.before));
     for (const { mass, at } of strips) mass.firstWood ??= at;

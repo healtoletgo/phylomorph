@@ -4,6 +4,11 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /painted/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'bank',
+    'By day: a closer look at the river, with one small rock standing out of it near the grassy bank, and the far trees and a boulder mirrored.',
+    '<b>1 January, 09:58. Rocks stand in the water.</b> Two boulders seemed to lie on the river. They are on its bed: the painting had asked only where the ground hides a rock, and never the water. Now one small rock stands out, as in Realistic, dark and cool at its foot.',
+  ],
+  [
     'meadow',
     'By day: the hill across the river has broken passages of rose, lavender and straw over its green, and there is lavender behind the birches.',
     '<b>1 January, 09:56. The flowers are back, as colour.</b> The hills have long broken passages of rose, lavender and straw, and near by there are a few single dabs. They lie where the scene’s own flowers grow. The land’s colours were already kept for the water of Realistic to mirror. The painting now reads that same picture, so nothing is worked out twice, and the two looks agree.',
