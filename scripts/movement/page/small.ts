@@ -9,6 +9,7 @@ const TAP = 8;
 /** where each is in a small window, in this order */
 const toggleOf = (id: string): HTMLElement => element(id).closest('label') ?? element(id);
 const PLACES: readonly (readonly [() => HTMLElement, string])[] = [
+  [() => toggleOf('loop'), 'steering'],
   [() => element('side'), 'scene'],
   [() => element('posed'), 'rest'],
   [() => toggleOf('sides'), 'rest'],
@@ -16,6 +17,7 @@ const PLACES: readonly (readonly [() => HTMLElement, string])[] = [
   [() => toggleOf('figure'), 'rest'],
   [() => toggleOf('mirror'), 'rest'],
   [() => toggleOf('closeups'), 'rest'],
+  [() => toggleOf('paper'), 'rest'],
   [() => element('copy'), 'rest'],
   [() => element('sources'), 'rest'],
   [() => element('timing'), 'rest'],

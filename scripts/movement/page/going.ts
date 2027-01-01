@@ -237,7 +237,8 @@ export function going(
       const name = named(posed(before));
       return {
         first: start.midway && !compared() ? `midway to ${name}` : name,
-        by: choosing ? null : (trip?.to.by.slice(0, -1) ?? []),
+        // (outside a pack each of several ways goes through poses of its own)
+        by: compared() && !pack.name() ? [] : choosing ? null : (trip?.to.by.slice(0, -1) ?? []),
       };
     },
     /** the two poses of that way */

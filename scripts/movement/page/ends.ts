@@ -7,9 +7,10 @@ export interface Ends {
   /** the poses that it goes through, or null while the way is still being chosen */
   by: readonly string[] | null;
 }
-/** @param compared whether several ways are, which go through poses of their own */
+/** @param compared whether several ways are: the title names both ends then */
 export function showEnds({ first, by }: Ends, compared: boolean): void {
-  element('first').hidden = first === null;
+  element('first').hidden = first === null || compared;
+  element('back').hidden = first === null;
   element('first-name').textContent = first ?? '';
   // (until something has moved there is nothing to play)
   element('bar').classList.toggle('waiting', first === null);
@@ -18,8 +19,8 @@ export function showEnds({ first, by }: Ends, compared: boolean): void {
       ? 'Pick another pose in the list, and the body goes to it.'
       : !by
         ? ', choosing the way…'
-        : by.length && !compared
-          ? `, by way of ${by.join(', then ')}`
+        : by.length
+          ? `${compared ? 'By' : ', by'} way of ${by.join(', then ')}`
           : '';
 }
 /** whether the body first finishes the move before: what the next one goes by is of no use until then */

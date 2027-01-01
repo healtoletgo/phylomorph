@@ -70,6 +70,14 @@ function mirroring(stage: Stage): void {
     element('picture').classList.toggle('mirrored', mirror.checked);
   };
 }
+/** all of it painted, as Arising's paper look has it */
+function papering(stage: Stage): void {
+  const paper = element<HTMLInputElement>('paper');
+  paper.onchange = () => {
+    stage.paper(paper.checked);
+    element('scene').classList.toggle('paper', paper.checked);
+  };
+}
 const KINDS = ['poses', 'takes', 'webcam'] as const;
 type Kind = (typeof KINDS)[number];
 function choosing(chosen: (kind: Kind) => void): void {
@@ -390,7 +398,7 @@ async function start(): Promise<void> {
     kept: loadList,
   });
 
-  mirroring(stage);
+  for (const one of [papering, mirroring]) one(stage);
   copying(body, () => {
     const live = Boolean(cam.live());
     const doing = live ? { webcam: element('seen').textContent } : playing ? takeNow(playing) : ways().doing();
