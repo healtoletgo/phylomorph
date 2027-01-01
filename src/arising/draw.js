@@ -80,14 +80,15 @@ export async function createDraw(canvas, code, uniforms, fail = (error) => repor
     const renderer = await setup(device, info, canvas, code, uniforms, landSpec, fail);
     renderer.stats.turns = turns;
     if (!landSpec) await renderer.ready;
-    return {
-      ...renderer,
+    const { destroy } = renderer;
+    // (added to, and not copied: a copy would read `bladeStats` once, now, before there is any grass)
+    return Object.assign(renderer, {
       ...{ device, turns },
       destroy() {
-        renderer.destroy();
+        destroy();
         device.destroy();
       },
-    };
+    });
   } catch (error) {
     device.destroy();
     throw error;

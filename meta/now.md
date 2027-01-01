@@ -10,7 +10,7 @@ Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`
 
 **Shawn: carry out [the plan](design/free.md), in charge, publish often, drive it to zero.** [Numbers and tools](history/2026-12-29-performance/README.md).
 
-Live on the 29th, not measured on a phone yet: moving water in kept pictures, smaller programs built side by side, a coarse picture of every direction first. **Two things wait for him:** a Galaxy report (**just the benchmark**, `?eye&benchmark`), which says whether the parts stay and whether to try branch `window`; and his look at the water on the iPhone with `?eye&apart`, after which `SLOW` goes. **Next, without him:** smaller programs still, and the longest first.
+Live on the 29th, not measured on a phone yet: moving water in kept pictures, smaller programs built side by side, a coarse picture of every direction first. **Two things wait for him:** a Galaxy report (**just the benchmark**, `?eye&benchmark`; broken from the 29th to the 31st, mended), which says whether the parts stay and whether to try branch `window`; and his look at the water on the iPhone with `?eye&apart`, after which `SLOW` goes. **Next, without him:** smaller programs still, and the longest first.
 
 ## And the other names the evaluator knows (Shawn, 27 December: start removing them)
 
