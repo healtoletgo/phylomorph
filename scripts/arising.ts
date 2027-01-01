@@ -57,7 +57,7 @@ await Promise.all([
   // the page; what only some scenes load is in files of its own
   build({
     ...joined,
-    entryPoints: ['src/arising/host.js'],
+    entryPoints: ['src/arising/host.js', 'src/arising/level-trial.js'],
     splitting: true,
     chunkNames: '[name]-[hash]',
   }),

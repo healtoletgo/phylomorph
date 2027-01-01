@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>One person on level ground</title>
+    <style>
+    body {
+      margin: 0;
+      background: #222;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    input {
+      position: fixed;
+      bottom: 16px;
+      left: 5vw;
+      width: 90vw;
+    }
+    pre {
+      position: fixed;
+      top: 0;
+      margin: 8px;
+      color: #fff;
+      background: #a00;
+      white-space: pre-wrap;
+    }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <input type="range" min="0" step="any" aria-label="Where in the move">
+    <pre id="said"></pre>
+    <script type="module" src="level-trial.js"></script>
+  </body>
+</html>

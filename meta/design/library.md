@@ -103,7 +103,14 @@ answer): **things are brought to the Eye.** A person's `where` and `facing`, and
 someone is to turn them; to come close is to bring them close. On level ground that looks the same as moving the Eye, but for one thing: the sun
 falls on them from another side as they turn. On a land it is refused as yet, as their moves are solved for the ground they stand on.
 
-A trial comes first: round, from above, and a hand close by.
+**Tried, 1 January** (`src/arising/level.js`, and `arising/level-trial.html`): one person from the Core pack on level ground, drawn by Arising's own
+renderer. Round them, from above and a face close by all work with the Eye where it is.
+
+- **It opens in 0.2 to 0.3 s**, from the page's start to the first picture done (0.19 to 0.28 s, seven times of eight; once 0.7 s). Headless Chrome on this Mac, files
+  from this Mac, a new browser each time. No phone and no slow line has been tried. It still fetches all 2.2 MB of Bellstone's things for the one person in them.
+- **Nothing stops the renderer from running with no river, meadow, rocks or trees.** `createMountains` is what can't: the trial does without it.
+- **Still Bellstone's:** the colours of the ground, the sea's level, the person's body, and their flesh, which is as in standing, so that clothes crease wrongly in some
+  poses. `eyeHeight` is a constant of the programs, so it is set once as a scene opens; it has to become a value.
 
 ## Order
 
