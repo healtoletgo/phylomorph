@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { type BuildOptions, build, type Plugin } from 'esbuild';
 import { compiledScene } from './arising-scene.ts';
+import { writePacks } from './movement/pack-files.ts';
 
 const out = 'docs/phylomorph/arising';
 mkdirSync(out, { recursive: true });
@@ -76,6 +77,7 @@ await Promise.all([
   }),
 ]);
 writeFileSync(`${out}/things.json`, scene.things);
+writePacks(out);
 // the moon's face, Landfall's (its moon.ts says where it is from), packed as the scene's own files are
 writeFileSync(`${out}/moon.bin`, gzipSync(readFileSync('src/arising/moon.bin')));
 for (const [name, bin] of Object.entries(scene.bins)) writeFileSync(`${out}/${name}.bin`, bin);

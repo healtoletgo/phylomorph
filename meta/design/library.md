@@ -109,6 +109,9 @@ renderer. Round them, from above and a face close by all work with the Eye where
 - **It opens in 0.2 to 0.3 s**, from the page's start to the first picture done (0.19 to 0.28 s, seven times of eight; once 0.7 s). Headless Chrome on this Mac, files
   from this Mac, a new browser each time. No phone and no slow line has been tried. It still fetches all 2.2 MB of Bellstone's things for the one person in them.
 - **Nothing stops the renderer from running with no river, meadow, rocks or trees.** `createMountains` is what can't: the trial does without it.
+- **Poses by name work** (`src/arising/packed.ts`): a scene names poses, and the smallest pack that has them is brought, 60 KB for Core, 125 KB for the largest, and the body's
+  measures beside it. Another pose is gone to from wherever the body is. A name that no pack has is refused with the three most like it. What is written for a page has no
+  recorded person's way in it (`scripts/movement/pack-files.ts`, and a test).
 - **Still Bellstone's:** the colours of the ground, the sea's level, the person's body, and their flesh, which is as in standing, so that clothes crease wrongly in some
   poses.
 - **The Eye's height is a value** and no longer a constant of the programs: the last number of the land's grid, which they read already. Raised while a
