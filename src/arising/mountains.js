@@ -523,8 +523,11 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       selected++;
       const own = selected;
       owners.act('light');
-      const solid = target.reach ? await target.reach(x, y, way) : distance;
-      if (solid === null || own !== selected) return null;
+      const met_ = target.reach ? await target.reach(x, y, way) : distance;
+      if (met_ === null || own !== selected) return null;
+      // (on paper the picture's depth is the order of the sheets)
+      const { paper } = made;
+      const solid = target.asPaper() ? (paper.reached(way, met_, distance) ?? distance) : met_;
       // (a leaf has no depth in the picture)
       const leaf = leafAlong(way);
       const shows = leaf < (solid || Infinity) ? leaf : solid;

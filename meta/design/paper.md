@@ -14,7 +14,7 @@ more. This one never draws that picture.
 
 `style` has four words now: `none`, `ink`, `outline`, `glow`. This adds a fifth. It is a leaf of the menu "Looks", can be said as a
 line, and can be in a score, as the others can. The comment on `look` in the library reads "ink" (washes of ink) and "paper" (sheets of
-cut paper), so that paper has one meaning. The panel Forms has a select, **Look**, beside Snow, with every look there is.
+cut paper), so that paper has one meaning. The menu has a select, **Look**, at its top (Shawn, 1 January), with every look there is.
 
 ## How it is made
 
@@ -52,6 +52,10 @@ is named in the messages, never left out silently.
   near land by how far off it is (`facings`, last number). Paper asks for whole shapes (`encode`, `plain`): no gaps in a crown.
 - **The air** is the scene's own (`visibility`).
 - **Rocks and people** have the outline that the scene's own have.
+- **The ground hides the foot of a rock** (`paper-ground.js`, Shawn, 1 January): the land's sheets hide only what is behind a whole sheet, and a hill is often
+  the front of one. So each rock has a line, at 32 places across it, under which the ground is before it. Tufts grow where they can be seen.
+- **A touch's ring of light** (`ringOver`): the picture's depth is only the order of the sheets, so each paper lights itself, by where it really is and as
+  round as its form is; `reached` says how far off a pressed form is.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.
 - **The wind** bends a tree's sheet from its foot.
 - **A sheet has one depth.** A form stands before it or behind it, and is never sliced by it.

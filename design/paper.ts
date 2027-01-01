@@ -4,6 +4,16 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'behind',
+    'By day: two long rocks lie behind the curve of the green hill that the person sits on, and a tuft of grass grows on the hill before them.',
+    '<b>1 January, 07:00. The hill is before the rock.</b> A rock was painted whole, with the part that is under the ground too, so it lay on top of the hill. Now each rock is cut off where the ground first comes before it, seen from where one sits. A tuft of grass whose place was hidden grows on the hill instead.',
+  ],
+  [
+    'touched',
+    'At night: a rock that was just touched is lit white from the place, and the light runs over the grass round it.',
+    '<b>07:05. What is touched answers.</b> The ring of light that runs out from a touch goes over paper too: round a tree, over a rock, and along the meadow.',
+  ],
+  [
     'directions',
     'Evening: olive trees whose strokes sweep up and round them, mountains brushed downhill, and a calm meadow with long low strokes.',
     '<b>1 January, 06:19. Each material has its own way of being brushed.</b> Until now every stroke went up to the right, on everything, like a filter over the whole picture. Now strokes go up the trees and a little round them, down the mountainsides as each really falls, and along the meadow as its rises go. On rocks they are short, broad and crossing. The trees’ strokes are fainter, over broad folds of light, and the greens are less yellow. Nothing in the scene has moved.',
@@ -256,7 +266,7 @@ export const paper = () =>
     main: `<article class="doc"><div class="head"><p class="lab">Work in progress · 1 January 2027</p>
 <h1>Cut paper</h1><p>The scene as sheets of coloured paper, each with a little shadow on what lies behind it, under the same real sky.</p></div>
 <h2 id="try">Try it</h2>
-<p><a href="../arising/?eye">Open Arising</a>, type <code>look { style = "paper" }</code> in the bar at the bottom, and press Say. The panel <b>Forms</b> has it too, under <b>Look</b>. It takes some seconds to cut the scene the first time. Then turn, and look up and down.</p>
+<p><a href="../arising/?eye">Open Arising</a>, type <code>look { style = "paper" }</code> in the bar at the bottom, and press Say. The menu has it too, at the top, under <b>Look</b>. It takes some seconds to cut the scene the first time. Then turn, and look up and down.</p>
 <h2 id="pictures">Pictures, the newest first</h2>
 ${pictures.join('\n')}
 <h2 id="stands">Where it stands</h2>
@@ -264,6 +274,8 @@ ${pictures.join('\n')}
 <ul><li>The near land in five sheets, one behind another, brushed in olive, sage and ochre, with water laid in them.</li>
 <li>Each tree’s crown as one paper with an outline that comes from its own rough shape. The scene’s own sun or moon lights it as a round form, in broad patches that the brush breaks up. Its trunks and largest limbs are papers too, and the wind sways them a little.</li>
 <li>Hills and mountains as broad washes under their own rugged ridges, lit by how the land really lies there. The farther they are, the paler and plainer.</li>
+<li>The ground hides the foot of a rock, by the curve of a hill before it and by the earth it is sunk in.</li>
+<li>The light that runs out from a touch.</li>
 <li>Rocks in a few planes, each a little warmer or cooler than the next, which run softly into one another.</li>
 <li>A soft shadow close under each rock, tree and person, besides the ones that the sun casts.</li>
 <li>Honey light and violet shade over all of it.</li>
@@ -273,7 +285,7 @@ ${pictures.join('\n')}
 <li>Hills that turn blue with distance. This is the scene’s own air, not something paper adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
 <li>The scene’s own sky: clouds, moon, stars and aurora. By day a thin pale wash lies over it, so that its blue goes with the rest.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 ms, the same as before its strokes had directions. Its first version took 2.9, and the scene as it is takes 6.3. Some 0.7 ms of the 1.6 is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.3. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 to 1.8 ms. Its first version took 2.9, and the scene as it is takes 6.3. Some 0.7 to 0.8 ms of it is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.3. It has not been measured on a phone.</p>
 <p>It is cheap because there is little in it: a pixel asks only which way its form faces there, and how the brush went. The mountains have no geometry of their own at all. The strokes are one small tile, painted once.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
