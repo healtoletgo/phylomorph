@@ -346,9 +346,12 @@ fn cornerIn(facet: Facet, id: u32) -> vec3f {
 
 /** Crowns, rocks and trunks: what stands on the land as flat pieces. */
 export const [WOOD_CORNERS, WOOD_NUMBERS, ROCK_NUMBERS] = [2 * PLACES, 12 + 4 * PLACES, 12 + ACROSS];
-/** a crown's sheet bends in the wind at so many places up it */
-const BENDS = 12;
-export const [CROWN_CORNERS, CROWN_NUMBERS, UNDER_NUMBERS] = [2 * (BENDS + 1), 20, 8];
+/** a crown's sheet has so many cells across and up it: the lens bends its sides, and one that is partly behind the Eye loses only
+ * the cells that are */
+const [CELLS, BENDS] = [8, 12];
+/** the corners of a column of cells, and one more at each end, which joins it to the next */
+const COLUMN = 2 * (BENDS + 1) + 2;
+export const [CROWN_CORNERS, CROWN_NUMBERS, UNDER_NUMBERS] = [CELLS * COLUMN, 20, 8];
 export const FORM_WGSL = (
   /** @type {any} */ materials,
   /** @type {readonly string[]} */ programs,
@@ -369,23 +372,25 @@ ${EDGES(5)}
 ${LYING}${PIECES}
 /** each crown as the Eye sees it: whether it is there, how it is turned, and how far to its side it is (crown-seen.ts) */
 @group(1) @binding(6) var seen: texture_2d_array<f32>;
+/** how far the wind takes a tree's tip, a share of its height */
+fn bentBy(push: f32, chance: f32) -> f32 { return 0.004 * push + 0.006 * sin(1.3 * clock() + 20.0 * chance) * min(abs(push), 6.0) / 6.0; }
 /** a corner of a tree's paper, from how far aside and how far up it is: the wind bends it from its foot */
 fn standing(on: vec2f, foot: vec3f, height: f32, chance: f32) -> vec3f {
   let away = normalize(foot.xz);
   let east = vec3f(away.y, 0.0, -away.x);
   let push = dot(windAt(foot, 2.0), east);
   let up = max(on.y / height, 0.0);
-  let sway = height * up * up * (0.004 * push + 0.006 * sin(1.3 * clock() + 20.0 * chance) * min(abs(push), 6.0) / 6.0);
-  return foot + east * (on.x + sway) + vec3f(0.0, on.y, 0.0);
+  return foot + east * (on.x + height * up * up * bentBy(push, chance)) + vec3f(0.0, on.y, 0.0);
 }
-// on: where one looks; place: where on the crown's own picture, and before: how many sheets are before it, and which picture is its own; met: how much of the light comes
+// on: where one looks, and how far off it is; bent: how far the wind takes its tip, metres; before: how many sheets are before it, and which crown it is; met: how much of the light comes
 // from the right, from over it and from the Eye's side, and the crown's chance; what it is painted with in the light, between and in the shade
-struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location(1) place: vec2f, @location(2) @interpolate(flat) met: vec4f,
+struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location(1) @interpolate(flat) bent: f32, @location(2) @interpolate(flat) met: vec4f,
   @location(3) @interpolate(flat) lit: vec3f, @location(4) @interpolate(flat) half: vec3f, @location(5) @interpolate(flat) dark: vec3f,
   @location(6) @interpolate(flat) before: vec2f }
 @vertex fn crown_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Leafy {
   let foot = crowns[number].foot;
-  let place = vec2f(f32(id & 1u), f32(id >> 1u) / ${BENDS}.0);
+  let step_ = u32(clamp(i32(id % ${COLUMN}u) - 1, 0, ${COLUMN - 3}));
+  let place = vec2f(f32(id / ${COLUMN}u + (step_ & 1u)) / ${CELLS}.0, f32(step_ >> 1u) / ${BENDS}.0);
   let box = crowns[number].box;
   let at = standing(mix(box.xy, box.zw, place), foot, crowns[number].height, crowns[number].chance);
   let far = length(foot);
@@ -397,13 +402,23 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   let away = normalize(foot.xz);
   let light = lightWay();
   let met = vec4f(dot(light.xz, vec2f(away.y, -away.x)), light.y, -dot(light.xz, away), chance);
-  return Leafy(clip, vec3f(lookedAt(at, foot), far), place, met,
+  return Leafy(clip, vec3f(lookedAt(at, foot), far), crowns[number].height * bentBy(dot(windAt(foot, 2.0).xz, vec2f(away.y, -away.x)), chance), met,
     litSheet(colour * vec3f(0.94, 1.02, 0.88), 1.85, foot), litSheet(colour, 0.85, foot), litSheet(colour * vec3f(0.94, 1.0, 1.0), 0.34, foot), vec2f(crowns[number].before, crowns[number].at));
 }
 /** A crown is the volume that its leaves fill. The light that falls on the face of that says what it is painted with. */
 @fragment fn crown_fs(e: Leafy) -> @location(0) vec4f {
-  let seen_ = textureSampleLevel(seen, tiled, e.place, u32(e.before.y), 0.0);
-  let up = e.place.y;
+  // where the line of sight meets the crown's sheet (between its corners the picture itself is no measure of that: the lens is not flat)
+  let number = u32(e.before.y);
+  let foot = crowns[number].foot;
+  let away = normalize(foot.xz);
+  let way = rayOf(e.clip.xy);
+  let at = way * length(foot.xz) / max(dot(way.xz, away), 1e-4);
+  let high = at.y - foot.y;
+  let over = max(high / crowns[number].height, 0.0);
+  let box = crowns[number].box;
+  let place = (vec2f(dot(at.xz, vec2f(away.y, -away.x)) - e.bent * over * over, high) - box.xy) / (box.zw - box.xy);
+  let seen_ = textureSampleLevel(seen, tiled, place, number, 0.0);
+  let up = place.y;
   // (its outline is a little ragged, as leaves are)
   let side = seen_.x - 0.5 - 0.02 * toothAt(e.on.xy).z;
   let share = clamp(side / max(length(vec2f(dpdx(side), dpdy(side))), 1e-5), 0.0, 1.0) * overLand(e.clip.xy, e.before.x);
@@ -419,7 +434,7 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   let light = dot(faces, e.met.xyz) + 0.12 * brush.x + 0.16 * brush.y - 0.25 * smoothstep(0.35, 0.0, up);
   let colour = mix(mix(e.dark, e.half, smoothstep(-0.60, 0.10, light)), e.lit, smoothstep(0.0, 0.85, light));
   let lit = colour * (1.0 + 0.06 * bristles) * brushed(e.on.xy, e.on.z, brush);
-  if share <= 0.0 { discard; }
+  if share <= 0.0 || any(place != saturate(place)) { discard; }
   return vec4f(lit * share, share);
 }
 
