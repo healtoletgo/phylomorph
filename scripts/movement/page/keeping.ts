@@ -4,6 +4,7 @@ import type { Choice, Entry, traveller, Way } from '../library.ts';
 import { type Packed, packing } from '../packs.ts';
 import { named } from '../take.ts';
 import { onward } from './clocking.ts';
+import { published } from './files.ts';
 import { element, say } from './messages.ts';
 
 type Traveller = ReturnType<typeof traveller>;
@@ -185,7 +186,7 @@ export function packsOn(
   const option = (value: string, textContent: string): HTMLOptionElement =>
     Object.assign(document.createElement('option'), { value, textContent });
   select.replaceChildren(
-    option('', 'All poses'),
+    ...(published() ? [] : [option('', 'All poses')]),
     ...packs.map(({ name, requires, poses }) =>
       option(name, `${[name, ...requires].join(' with ')}, ${poses.length} poses`),
     ),

@@ -28,7 +28,9 @@ export const element = <T extends HTMLElement>(id: string): T => {
 /** an answer of the server's, or an error that says what was asked and what it said */
 export async function get(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, init).catch((error: unknown) => {
-    throw new Error(`Could not reach ${url} (${words(error)}). Is "movement.ts show" still running?`);
+    throw new Error(
+      `Could not reach ${url} (${words(error)}). Is this computer online, or on your own machine, is "movement.ts show" still running?`,
+    );
   });
   if (!response.ok) throw new Error(`${url} answered ${response.status}: ${await response.text()}`);
   return response;

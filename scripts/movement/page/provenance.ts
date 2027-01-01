@@ -1,6 +1,7 @@
 // What the body on the stage was made from: the recordings, who made them, on what terms, and the pages they were fetched from.
 import { type Entry, type From, fromOf } from '../library.ts';
 import type { Source, Take } from '../take.ts';
+import { published } from './files.ts';
 import { element, entitle, say } from './messages.ts';
 
 const made = <K extends keyof HTMLElementTagNameMap>(
@@ -94,7 +95,7 @@ export function poseFrom(
           if (i) item.append(', ');
           if (!has(take)) {
             item.append(`${at} s`);
-            if (i === times.length - 1) item.append(' (not on this computer)');
+            if (i === times.length - 1 && !published()) item.append(' (not on this computer)');
             return;
           }
           const button = Object.assign(made('button', `${at} s`), { type: 'button', title: 'Play it from here' });

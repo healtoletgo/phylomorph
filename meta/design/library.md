@@ -136,6 +136,8 @@ renderer. Round them, from above and a face close by all work with the Eye where
    WebGPU only to https. The site (step 5) is the way for phones.
 5. **The site**: a page with the example above running, the reference made from the code's own comments, and the movement viewer. There it has
    poses, packs, moves, side by side and the styles; not the sources' takes, recordings or generating.
+   **The viewer is there, 1 January,** at `/movement/viewer/` (`design/viewer.ts`): the movement library's own page, which reads Arising's published packs (`page/files.ts`).
+   Side by side is off for a move with one way, and that is most of them, as ways that people were recorded going are not published.
 
 Each step is published by itself. `draw.js`, `mountains.js` and `layers.js` are Bardo's until the change of looks is on main.
 

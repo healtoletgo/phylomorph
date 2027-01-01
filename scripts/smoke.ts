@@ -160,6 +160,8 @@ const built = [
   ...readdirSync(DOCS, { withFileTypes: true })
     .filter((d) => d.isDirectory() && existsSync(join(DOCS, d.name, 'index.html')))
     .map((d) => `${d.name}/index.html`),
+  // (the one that is inside another)
+  'movement/viewer/index.html',
 ];
 /** the pages that git keeps: the older demos */
 const frozen = () => new Set(execFileSync('git', ['ls-files', '.'], { cwd: DOCS, encoding: 'utf8' }).split('\n'));

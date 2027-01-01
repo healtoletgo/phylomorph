@@ -1,5 +1,5 @@
 // The movement library's page: our body, the takes there are, and the webcam (meta/design/movement-library.md).
-import { type Body, fk, type Pose, readBody, type Skeleton } from '../../../src/arising/body.ts';
+import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
 import { plus, type V } from '../../../src/arising/turns.ts';
 import { elbowsOf } from '../elbow.ts';
 import { type Blendshapes, facer } from '../face.ts';
@@ -16,6 +16,7 @@ import { addressing, asked, type Shows, stopAt, takeName, tick } from './address
 import { clocking, moves, oneAtTheEnd, onward, pressed, type Timed } from './clocking.ts';
 import { copying } from './copying.ts';
 import { sayFinishing, showEnds } from './ends.ts';
+import { bodyFile, bytes, json, packFile, published } from './files.ts';
 import { checkPlaced } from './filter.ts';
 import { beginsIn, going, type Library } from './going.ts';
 import { type Around, packsOn } from './keeping.ts';
@@ -225,17 +226,16 @@ function sayPose(
   if (pair && compared) entitle(named(pair.to), '');
 }
 type Opened = Library & Pick<PackAlone, 'offers'>;
-const json = async <T>(url: string): Promise<T> => (await (await get(url)).json()) as T;
-const bytes = async (url: string): Promise<ArrayBuffer> => (await get(url)).arrayBuffer();
 /** all there is, or the one pack that the address asks for: a thirtieth of it. What is asked for is asked for at once. */
 async function library(body: Promise<Body>, pack: string | undefined): Promise<Opened> {
   if (pack) {
-    const file = `packs/${encodeURIComponent(pack)}`;
     try {
-      const [on, told, stood] = await Promise.all([body, json<PackAlone>(`${file}.json`), bytes(`${file}.bin`)]);
+      const [on, [told, stood]] = await Promise.all([body, packFile(pack)]);
       const variantsOf = (pose: Entry): readonly Entry[] => [pose];
       return { ...told, stood: stoodFrom(on, told.poses, stood), variantsOf, whole: false };
     } catch (error) {
+      // (the website has only packs)
+      if (published()) throw new Error(`The pack ${pack} could not be opened: ${words(error)}.`, { cause: error });
       say(`The pack ${pack} could not be opened by itself, so the whole library is loaded: ${words(error)}`);
     }
   }
@@ -299,15 +299,21 @@ interface Takes {
   generates: boolean;
 }
 async function takesNow(): Promise<Takes> {
+  if (published()) return { takes: [], broken: [], generates: false };
   const all = (await (await get('takes.json')).json()) as Takes;
   const { takes, broken } = all;
   for (const one of broken) say(`A take is left out. ${one}`);
   if (!takes.length) say('There are no takes yet. Run movement.ts fetch cmu, then movement.ts read cmu.', 'note');
   return all;
 }
+/** what an address can ask for where there are only packs */
+function onWebsite({ take, ...wants }: ReturnType<typeof asked>): ReturnType<typeof asked> {
+  if (take) say(`The address asks for the take ${take}. Recordings are not on the website.`);
+  return { ...wants, pack: wants.pack ?? 'Core' };
+}
 async function start(): Promise<void> {
-  const wants = asked();
-  const reads = bytes('body.bin').then(readBody);
+  const wants = published() ? onWebsite(asked()) : asked();
+  const reads = bodyFile();
   const [body, all] = await Promise.all([reads, library(reads, wants.pack)]);
   const stage = stageOn(element<HTMLCanvasElement>('stage'), body);
   const { stand, draw, now: stood } = standing(body, stage);

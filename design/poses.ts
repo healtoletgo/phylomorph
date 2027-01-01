@@ -84,7 +84,7 @@ export const poses = (): string =>
     art: '../img/shore/',
     landscape: 'low',
     nav: `<span class="label">Poses and packs</span><ul><li><a href="#core-poses">Core</a></li><li><a href="#every-pose">Every pose</a></li><li><a href="#one-pack">One pack</a></li><li><a href="#breakdown">The breakdown</a></li><li><a href="#to-decide">To decide</a></li></ul>
-<span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../movement/">Human movement</a></li><li><a href="../arising/?eye">Open Arising</a></li></ul>`,
+<span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../movement/viewer/">The movement viewer</a></li><li><a href="../movement/">Human movement</a></li><li><a href="../arising/?eye">Open Arising</a></li></ul>`,
     main: `<article class="doc wide"><div class="head"><p class="lab">Proposal · 31 December 2026</p>
 <h1>Poses and packs</h1><p>The body goes from pose to pose only by links, and each link is a move made for those two poses. Core, Seated stretches, and Sitting and breath are built. The other ${planned.length} packs are a proposal.</p></div>
 <h2 id="core-poses">Core</h2>

@@ -15,7 +15,7 @@ export const movement = () => {
     art: '../img/shore/',
     landscape: 'low',
     nav: `<span class="label">Human movement</span><ul>${contents}</ul>
-<span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../arising/?eye">Open Arising</a></li></ul>`,
+<span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="viewer/">The movement viewer</a></li><li><a href="../poses/">Poses and packs</a></li><li><a href="../arising/?eye">Open Arising</a></li></ul>`,
     main: `<article class="doc"><div class="head"><p class="lab">Research · 27 December 2026</p>
 <h1>Human movement</h1></div>${study}</article>`,
     style:
