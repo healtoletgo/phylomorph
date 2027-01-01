@@ -154,6 +154,7 @@ export async function openLevel(canvas, text, { fail, still = () => false }) {
     beside: async () => null,
   });
   // (all of it level, and no grass)
+  target.showBlades(false);
   const heights = new Float32Array(columns * (rings + 1)).fill(world.height.k[0]);
   const grid = packGrid(heights, eyeHeight);
   target.setGrid(grid);
@@ -184,7 +185,6 @@ export async function openLevel(canvas, text, { fail, still = () => false }) {
     if (closed || !canvas.width || !canvas.height) return;
     const values = observe(canvas.width, canvas.height);
     target.setHits(model.hits());
-    target.setBlades?.(model.bladeValues(), model.bladeLengths());
     target.setLight?.(model.lightValues());
     target.setStirs?.([], 0, []);
     target.draw(values);
