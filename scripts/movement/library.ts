@@ -311,6 +311,8 @@ export interface Way {
   /** the models that generated any of it */
   models: string[];
   at: (seconds: number) => Pose;
+  /** when it is in each of the poses it goes by, seconds */
+  ends: number[];
 }
 /** The library's poses, both sides of each, as the ways between them are found. */
 interface Known {
@@ -606,6 +608,8 @@ function unresting(share: number, from: boolean, to: boolean): number {
 export interface Choice {
   by: readonly number[];
   as?: Went;
+  /** in a pack (packs.ts), the way to each of them: nothing else is gone by there */
+  each?: readonly Went[];
 }
 /** Ways from where the body is to any pose, by way of others where that is better.
  * @param all each entry's pose, and its other side, if that is known (stood.ts) */
@@ -633,11 +637,13 @@ export function traveller(
   const { by } = searching(known, gone);
   const ways = trying(known, gone);
   /** the way by some of the library's poses, as it is shown */
-  function shown(start: Pose, { by: way, as }: Choice, seed?: number): Way {
+  function shown(start: Pose, { by: way, as, each: gives }: Choice, seed?: number): Way {
+    if (gives && gives.length !== way.length)
+      throw new Error(`A way by ${way.length} poses of a pack has ${gives.length} moves, and needs one to each.`);
     const legs: Route[] = [];
     let here = start;
     const isIn = gone.isIn(cost.seen(start));
-    const went = way.map((i, k) => as ?? gone.to(k > 0 ? [way[k - 1] as number] : isIn, i));
+    const went = way.map((i, k) => as ?? gives?.[k] ?? gone.to(k > 0 ? [way[k - 1] as number] : isIn, i));
     way.forEach((i, k) => {
       const goal = all[i] as Pose;
       const there = planted(here, beside(body, here, goal));
@@ -678,6 +684,7 @@ export function traveller(
     const clears = clear(going, seconds);
     return {
       seconds,
+      ends: legs.map((_, k) => legs.slice(0, k + 1).reduce((sum, one) => sum + one.seconds, 0)),
       models: [...new Set(went.flatMap((one) => (one && 'model' in one ? [one.model] : [])))],
       by: way.map((i) => named({ pose: (entries[i >> 1] as Entry).name, otherSide: i % 2 === 1 })),
       at(time) {

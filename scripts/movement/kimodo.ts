@@ -156,6 +156,8 @@ export function jointsAs({ read, at, scale }: ReturnType<typeof skeleton>, pose:
   off[1] = ours[1] * scale - theirs[1];
   return bones.map(([bone]) => plus(of(bone), off));
 }
+/** so many frames at each end are not looked at for the fastest */
+const EDGES = 3;
 /** What was made without the waits before and after it, as the model fills the time that it is given: from its fastest frame, to where it
  * is as good as still for a while, either way. */
 export function moves({ seed, joints, turns }: Made): Made {
@@ -164,12 +166,13 @@ export function moves({ seed, joints, turns }: Made): Made {
     const before = joints[Math.max(0, i - 1)] as V[];
     return between(now, before) * RATE;
   });
-  const most = Math.max(...fast);
+  // (the last frames may jump to the pose that was asked for: what is fastest is looked for between the ends, or no move would be left)
+  const most = Math.max(...fast.slice(EDGES, -EDGES));
   if (most < STILL) throw new Error('Kimodo made a body that never moves.');
   const slow = Math.max(STILL, 0.12 * most);
   const until = (way: 1 | -1): number => {
     const pose = (way > 0 ? joints.at(-1) : joints[0]) as V[];
-    let [i, waits] = [fast.indexOf(most), 0];
+    let [i, waits] = [fast.indexOf(most, EDGES), 0];
     while (i > 0 && i < fast.length - 1 && waits < WAITS) {
       i += way;
       waits = (fast[i] as number) < slow && between(joints[i] as V[], pose) < THERE ? waits + 1 : 0;

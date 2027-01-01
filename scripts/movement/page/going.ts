@@ -2,11 +2,13 @@
 import type { Body, Pose } from '../../../src/arising/body.ts';
 import { type Entry, type Links, type Poses, poseOf, traveller } from '../library.ts';
 import { IN_BETWEEN } from '../names.ts';
+import type { Packed } from '../packs.ts';
 import { breathAt, resting } from '../rest.ts';
 import type { Rules } from '../route.ts';
 import { type Between, named, type Posed } from '../take.ts';
 import { choosers } from './choosing.ts';
 import type { Ends } from './ends.ts';
+import { keeping, type Placed, type Trip, type Was } from './keeping.ts';
 import { element, say, words } from './messages.ts';
 import { variants } from './variants.ts';
 
@@ -21,23 +23,6 @@ export interface Way {
   at: (seconds: number) => Pose;
 }
 
-/** a pose, by its place in the library */
-interface Placed {
-  entry: number;
-  mirrored: boolean;
-}
-/** a way that the body goes, and how far it is on it */
-interface Trip {
-  to: ReturnType<ReturnType<typeof traveller>['by']>;
-  gone: number;
-}
-/** where the body is, or goes, where it came from, how it set off, and the way */
-interface Was {
-  at: Placed;
-  before: Placed | null;
-  start: { pose: Pose; midway: boolean } | null;
-  trip: Trip | null;
-}
 /** the poses, and what is known of the ways between them */
 export interface Library extends Pick<Poses, 'poses' | 'from'> {
   rules: Rules;
@@ -45,11 +30,28 @@ export interface Library extends Pick<Poses, 'poses' | 'from'> {
   /** the poses as they stand on the body (stood.ts) */
   stood: readonly Pose[];
   variantsOf: (pose: Entry) => readonly Entry[];
+  packs: readonly Packed[];
 }
 
+function placeOf(poses: readonly Entry[], { pose, otherSide }: Posed): Placed | null {
+  const entry = poses.findIndex(({ name }) => name === pose);
+  if (entry < 0) say(`The library has no pose called "${pose}", which the address asks for.`);
+  return entry < 0 ? null : { entry, mirrored: otherSide };
+}
+/** it begins in the pose that most people hold standing */
+function beginsIn(poses: readonly Entry[]): number {
+  const first = poses.findIndex((pose) => pose.description === 'standing, both hands down');
+  if (first < 0)
+    throw new Error('No pose of the library stands with both hands down, and the body begins in that one.');
+  return first;
+}
+/** those it goes on to by itself: poses, not their variants, nor those it would only pass through */
+const ownOf = (poses: readonly Entry[]): number[] =>
+  poses.flatMap((pose, i) => (pose.variantOf || IN_BETWEEN.has(pose.name) ? [] : [i]));
+const oneOf = (some: readonly number[]): number => some[Math.floor(Math.random() * some.length)] as number;
 export function going(
   body: Body,
-  { rules, poses, links, stood, variantsOf }: Library,
+  { rules, poses, links, stood, variantsOf, packs }: Library,
   chosen: () => void,
   /** the way there is known, or could not be found */
   known: () => unknown,
@@ -65,12 +67,8 @@ export function going(
     element<HTMLButtonElement>('back'),
     element<HTMLButtonElement>('other'),
   ];
-  // (it begins in the pose that most people hold standing)
-  const first = poses.findIndex((pose) => pose.description === 'standing, both hands down');
-  if (first < 0)
-    throw new Error('No pose of the library stands with both hands down, and the body begins in that one.');
-  /** those it goes on to by itself: poses, not their variants, nor those it would only pass through */
-  const own = poses.flatMap((pose, i) => (pose.variantOf || IN_BETWEEN.has(pose.name) ? [] : [i]));
+  const first = beginsIn(poses);
+  const own = ownOf(poses);
   let now: Pose = poseOf(body, poses[first] as Entry);
   let at: Placed = { entry: first, mirrored: false };
   /** the last way it went, which can be gone again, and how far it is on it; null until it goes anywhere */
@@ -79,9 +77,8 @@ export function going(
   let choosing = false;
   let asks = 0;
   let playing = true;
-  let still = 0;
   const rest = resting(body, 1);
-  let [clock, sways] = [0, 0];
+  let [clock, sways, still] = [0, 0, 0];
   /** the pose it was in, or on its way to, before this one */
   let before: Placed | null = null;
   /** how the body was as it set off, and whether that was in the middle of another way */
@@ -93,9 +90,19 @@ export function going(
     otherSide: mirrored,
   });
 
+  const pack = keeping(packs, poses, travel);
+  function goIn(entry: number): boolean {
+    const set = pack.go(entry, { at, before, start, trip }, now);
+    if (!set) return false;
+    ({ at, before, start, trip } = set);
+    chosen();
+    known();
+    return true;
+  }
   /** @returns whether it has set off: not if it was sent elsewhere before the way was chosen */
   async function go(entry: number, mirrored: boolean): Promise<boolean> {
     playing = true;
+    if (pack.name()) return goIn(entry);
     if (entry === at.entry && mirrored === at.mirrored) {
       // (it is there, or on its way)
       chosen();
@@ -158,13 +165,9 @@ export function going(
     midway: (): boolean => Boolean(start?.midway),
     /** stand in the one pose and go to the other, or without one before it just stand there */
     open(to: Posed, from?: Posed): Promise<boolean> {
-      const placeOf = (one: Posed): typeof at | null => {
-        const entry = poses.findIndex(({ name }) => name === one.pose);
-        if (entry < 0) say(`The library has no pose called "${one.pose}", which the address asks for.`);
-        return entry < 0 ? null : { entry, mirrored: one.otherSide };
-      };
-      const [last, begins] = [placeOf(to), from && placeOf(from)];
+      const [last, begins] = [placeOf(poses, to), from && placeOf(poses, from)];
       if (!last) return Promise.resolve(false);
+      if (!pack.has(last) || (begins && !pack.has(begins))) return Promise.resolve(false);
       [at, before, start, trip] = [begins ?? last, null, null, null];
       choosing = false;
       now = whole(at);
@@ -172,6 +175,22 @@ export function going(
       return go(last.entry, last.mirrored);
     },
     entry: (): Entry => poses[at.entry] as Entry,
+    /** the pack that it keeps to, and the poses there are in it; or null and all of them */
+    pack: pack.name,
+    poses: (): readonly Entry[] => pack.places()?.map((i) => poses[i] as Entry) ?? poses,
+    /** Keep to a pack, or with null to none. It stands in a pose of the pack at once: no link leads there from any other. */
+    keepTo(name: string | null): void {
+      const entry = pack.pick(name, at.entry);
+      asks++;
+      if (entry !== null) {
+        [at, before, start, trip, choosing] = [{ entry, mirrored: false }, null, null, null, false];
+        now = whole(at);
+      }
+      showVariants(poses[at.entry] as Entry);
+      chosen();
+    },
+    /** in a pack, the ways there are between the two poses, by who made them; null where the body keeps to none */
+    waysInPack: () => pack.ways(before, at, whole),
     go: (pose: Entry): void => void go(poses.indexOf(pose), false),
     /** the body after so many seconds more: it breathes all the while, and once it is there it comes to sway as it stands */
     after(seconds: number): Pose {
@@ -185,7 +204,7 @@ export function going(
       } else if (!choosing && !compared()) {
         still += seconds;
         if (wander.checked && playing && still > HOLDS)
-          void go(own[Math.floor(Math.random() * own.length)] as number, Math.random() < 0.5);
+          void go(oneOf(pack.places()?.filter((i) => i !== at.entry) ?? own), Math.random() < 0.5);
       }
       return rest(now, clock, breathAt(clock), sways);
     },
@@ -227,6 +246,7 @@ export function going(
     },
     /** where it goes and how far it has got, as a person would need to do it again */
     doing: () => ({
+      ...(pack.name() && { pack: pack.name() }),
       pose: poses[at.entry]?.name,
       variant: variantsOf(poses[at.entry] as Entry).indexOf(poses[at.entry] as Entry),
       otherSide: at.mirrored,

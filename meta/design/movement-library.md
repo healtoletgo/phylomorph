@@ -151,6 +151,21 @@ again counts in the time it takes and not as bobbing: Inverted tortoise → Chai
 **Every pose joined by Kimodo** (asked for 2026-12-31). `generate` also has every pose with a name of its own gone into and out of from the
 three nearest of the 24 that stand for the rest: 1,832 more moves, about 10 hours, the nearest first. It can be stopped and goes on.
 
+## Packs: a few poses, and the moves between them
+
+With all 352 poses, hardly two picked at random have a move that was made for them: what is shown is one between two others that are like
+them, or our own. 1,300 more moves into and out of poses that stand for the rest changed 59 of 235 random ways, and made as many worse as
+better (31 December). So a pack is small, and whole: a few poses and the links between them (`scripts/movement/packs/core.json`), each link
+going one way, by a move that was made for just that one. A pose that no link leads to is gone to by way of others, the quickest way, and a
+body passes through those without stopping. Nothing is borrowed and nothing is made up there: a link with no move is an error.
+
+Core has 12 poses, from standing to lying on the back, and 39 links. Each was filmed and looked at, and five that Kimodo made badly were
+taken out, as others lead there: rolling over from the back and onto it, and three out of or into Downward-facing dog. Its moves are 110 KB, and
+a way is chosen in 30 ms, not 600. `movement.ts generate Core` has Kimodo make what its links lack; `movement.ts link Core` finds who was
+recorded going them (19 links). Each of those is one person's own, so they stay on this machine, to be compared side by side.
+
+To come: packs that go on from others, so that a page loads only what it uses. Each pose will belong to one pack.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by

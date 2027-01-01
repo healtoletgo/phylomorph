@@ -5,10 +5,11 @@ import { elbowsOf } from '../elbow.ts';
 import { type Blendshapes, facer } from '../face.ts';
 import { type Figure, figureOfBody, figureOfFace, figureOfPoints } from '../figure.ts';
 import type { Links, Poses } from '../library.ts';
+import type { Packed } from '../packs.ts';
 import type { Points } from '../points.ts';
 import type { Rules } from '../route.ts';
 import { stoodFrom } from '../stood.ts';
-import { named, type Take } from '../take.ts';
+import { named } from '../take.ts';
 import { variantsIn } from '../variants.ts';
 import { addressing, asked, type Shows, stopAt, takeName, tick } from './address.ts';
 import { clocking, type Timed } from './clocking.ts';
@@ -16,7 +17,8 @@ import { copying } from './copying.ts';
 import { endsOn } from './ends.ts';
 import { type Stage, stageOn } from './gl.ts';
 import { going, type Library } from './going.ts';
-import { endLoading, type Listed } from './list.ts';
+import { packsOn } from './keeping.ts';
+import { endLoading, type Listed, readTake } from './list.ts';
 import { listing } from './listing.ts';
 import { element, entitle, get, say, words } from './messages.ts';
 import { cameraPanel, type Live, unseen } from './panel.ts';
@@ -168,7 +170,13 @@ function moveShown(trip: Trip, move: Timed): Partial<Shows> {
   const pair = trip.between();
   // (a move from the middle of another cannot be opened again just so: the link has it from the whole pose, and plays it)
   const stopped = !trip.midway() && !move.playing() && move.gone() < move.seconds();
-  return { pose: trip.posed(), ...(pair && { from: pair.from }), ...(stopped && { at: move.gone() }) };
+  const pack = trip.pack();
+  return {
+    ...(pack && { pack }),
+    pose: trip.posed(),
+    ...(pair && { from: pair.from }),
+    ...(stopped && { at: move.gone() }),
+  };
 }
 function takeOf(name: string, takes: readonly Listed[]): Listed {
   const one = takes.find((take) => takeName(take) === name);
@@ -206,7 +214,8 @@ async function library(body: Body): Promise<Library> {
   const rules = (await (await get('rules.json')).json()) as Rules;
   const links = (await (await get('links.json')).json()) as Links;
   const stood = stoodFrom(body, poses, await (await get('stood.bin')).arrayBuffer());
-  return { poses, from, rules, links, stood, variantsOf: variantsIn(poses) };
+  const packs = (await (await get('packs.json')).json()) as Packed[];
+  return { poses, from, rules, links, stood, variantsOf: variantsIn(poses), packs };
 }
 interface Takes {
   takes: Listed[];
@@ -267,15 +276,14 @@ async function start(): Promise<void> {
   let [takes, generates]: [Listed[] | null, boolean] = [null, false];
   const sides = sideBySide(
     body,
-    trip.between,
-    trip.waysOf,
+    trip,
     () => ({ takes: takes ?? [], generates }),
     () => sayMove(),
     () => loadList(),
   );
   const list = listing(
     body,
-    all.poses,
+    trip,
     all.variantsOf,
     () => takes,
     () => ({ pose: posed ? trip.entry() : null, take: playing?.take ?? null }),
@@ -297,8 +305,7 @@ async function start(): Promise<void> {
   };
   async function pick(t: Listed, seconds = 0, plays = true): Promise<void> {
     const mine = ++picked;
-    const url = `take/${encodeURIComponent(t.source)}/${encodeURIComponent(t.file)}`;
-    const take = (await (await get(url)).json()) as Take;
+    const take = await readTake(t);
     if (mine !== picked) return;
     cam.stop();
     playing = { take: t, play: player(body, take, stands, elbows, faced), seconds, going: plays };
@@ -307,6 +314,7 @@ async function start(): Promise<void> {
     takeFrom(take);
     list.show();
   }
+  const packs = packsOn(all.packs, trip.keepTo);
   const ways = () => (sides.on() ? sides : trip);
   const showEnds = endsOn(body, stage, ways);
   keysAndSources();
@@ -342,6 +350,7 @@ async function start(): Promise<void> {
   /** the page as its address asks; a take can be asked for once it is known which there are */
   async function open(wants: Partial<Shows>): Promise<void> {
     if (wants.look) stage.look(wants.look);
+    if (wants.pack) packs(wants.pack);
     const setOff = !wants.pose || (await trip.open(wants.pose, wants.from));
     if (wants.take) await openTake(wants.take, wants.at).catch((error: unknown) => say(words(error)));
     list.reveal();

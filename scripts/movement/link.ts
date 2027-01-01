@@ -8,7 +8,8 @@ import { moving } from './contacts.ts';
 import { takeFiles } from './index.ts';
 import { kept } from './kept.ts';
 import { coster, type Links, poseOf } from './library.ts';
-import { everyPose, wholeRules, write } from './library-files.ts';
+import { everyPose, packNamed, wholeRules, write } from './library-files.ts';
+import { linkPack } from './passages.ts';
 import { body } from './rig.ts';
 import { shaper } from './shape.ts';
 import { believable, checked, type Take } from './take.ts';
@@ -39,7 +40,9 @@ async function wentAll(entries: number): Promise<Links['went']> {
   process.stdout.write(`${every.length} times somebody went from pose to pose, ${by.size} different ways\n`);
   return out;
 }
-export async function linkAll(): Promise<void> {
+export async function linkAll(words: string[] = []): Promise<void> {
+  if (words.length > 1) throw new Error(`link takes one pack or nothing, and was given "${words.join(' ')}".`);
+  if (words[0]) return linkPack(packNamed(words[0]));
   const began = performance.now();
   const entries = everyPose();
   const links = await atOnce<Links['links'][number]>(import.meta.url, [...entries.keys()], { link: true });
