@@ -8,7 +8,7 @@ import { ACROSS } from './painting-ground.js';
 import { TILES, TOOTH } from './painting-tooth.js';
 import { PLACES } from './plant-looks.ts';
 
-/** what both share @param {typeof import('./shape.js').estuary.materials} materials */
+/** what both share @param {import('./layers.js').Scene['materials']} materials */
 const PAPER = (materials) => {
   const vec = (/** @type {number[]} */ c) => `vec3f(${c.map((x) => x.toFixed(4)).join(', ')})`;
   return /* wgsl */ `
@@ -307,15 +307,8 @@ fn depthAt(metres: f32) -> f32 { return metres / (metres + 50.0); }
       // (the sheet behind it faces its own way)
       colour = mix(paintedAt(way, turn, slope, b, f.next, soft, lit), colour, share);
       share = 1.0;
-    } else {
-      // the sky is the scene's own, under one thin pale wash by day, so that its blue goes with the rest
-      let much = 0.34 * smoothstep(0.05, 0.6, dot(lit.direct, vec3f(0.33)));
-      let pale = shown(0.55 * lit.direct + 1.1 * lit.fill) * mix(vec3f(1.0), brushed(vec2f(turn, slope), 3000.0, runningAt(vec2f(turn, slope), 1.0)), 0.5);
-      let all = share + much * (1.0 - share);
-      let both = colour * share + pale * much * (1.0 - share);
-      if f.k < 0 { return Laid(vec4f(both, all), 1.0); }
-      return Laid(vec4f(both, all), select(1.0, depthAt(offAt(turn, slope, f.k, b) / level), share > 0.5));
     }
+    // (else the sky is behind it: the scene's own, and nothing is laid over that)
   }
   let k = select(f.k, f.next, f.share < 0.5 && f.next >= 0);
   return Laid(vec4f(colour * share, share), select(1.0, depthAt(offAt(turn, slope, k, b) / level), share > 0.5));

@@ -60,7 +60,7 @@ is named in the messages, never left out silently.
 - **The wind** bends a tree's sheet from its foot.
 - **A form stands before a sheet or behind it,** and is never sliced by it: the line of the highest sheet before it hides it (`overLand`), and not the
   picture's depth.
-- **The sky, the clouds, the moon and the stars** are the scene's own, under a thin pale wash by day.
+- **The sky, the clouds, the moon and the stars** are the scene’s own, with nothing laid over them: a photographic sky over painted ground (Shawn, 1 January).
 
 The hour, the season, the snow line and the weather change the papers' colours as they change the scene's.
 

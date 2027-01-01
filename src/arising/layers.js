@@ -24,11 +24,13 @@ import { createWords } from './words.js';
 
 /**
  * What every layer is given of the scene, beside its context (light.js); each names what it uses. `things` is
- * things.json with its files; `river` the water's store and levels (water-store.js); `land` the grid as laid, for what is
+ * things.json with its files; `river` the water's store and levels (water-store.js); `materials` the
+ * ground's colours; `land` the grid as laid, for what is
  * laid by it; `state()` the scene as it is now, not where one looks; `clock()` seconds; `wind` the wind's own clock, which
  * a breathing adds to; `far` metres to the land or the sea along a way, 0 for the sky; `load` brings a file of the scene;
  * `layer` is another layer, to be asked for when it is used; `sendRings` sends a touch's rings out from a place (stirs.js).
  * @typedef {{things: any, river: {store: Float32Array<ArrayBuffer>, levels: Float32Array<ArrayBuffer>},
+ *   materials: {rock: number[], meadow: number[], snow: number[]},
  *   land: {layout: ArrayLike<number>, heights: Float32Array, eye: number},
  *   bodies: ReturnType<typeof import('./bodies.js').createBodies>, state: () => import('./mountains.js').State, clock: () => number,
  *   wind: {held: number | null, breath: number, gone: number, at: number}, still: () => boolean,

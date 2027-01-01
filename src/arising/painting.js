@@ -26,7 +26,7 @@ import {
 import { LAID as BODY, BUFFERS } from './people.js';
 import { pictures, shrinking } from './pictures.js';
 import { PLACES, PLANT, SEEN } from './plant-looks.ts';
-import { estuary } from './shape.js';
+import { sea } from './radial.js';
 import { ask } from './worker.js';
 
 /** sheets of their own at most: a tree and a rock less high than this, a metre out, are left to the land's */
@@ -78,8 +78,8 @@ const LAY = {
   form: { color: BLEND.over.color, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } },
 };
 
-/** @param {import('./light.js').LayerContext} context @param {any} bodies */
-async function pipelinesOf({ device, code, layout, formats, stats }, bodies, programs) {
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene @param {readonly string[]} programs */
+async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, materials }, programs) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const both = VERTEX | FRAGMENT;
   /** @type {(label: string, entries: Omit<GPUBindGroupLayoutEntry, 'binding'>[]) => GPUBindGroupLayout} */
@@ -113,9 +113,9 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   });
   const { NOISE } = await import('./noise.js');
   const [landed, formed, carded, rocked, bodied] = await Promise.all([
-    compileWGSL(device, 'Arising painting land', code + NOISE + LAND_WGSL(estuary.materials)),
-    compileWGSL(device, 'Arising painting', code + NOISE + FORM_WGSL(estuary.materials, programs)),
-    compileWGSL(device, 'Arising painting people', code + NOISE + CARD_WGSL(estuary.materials, programs)),
+    compileWGSL(device, 'Arising painting land', code + NOISE + LAND_WGSL(materials)),
+    compileWGSL(device, 'Arising painting', code + NOISE + FORM_WGSL(materials, programs)),
+    compileWGSL(device, 'Arising painting people', code + NOISE + CARD_WGSL(materials, programs)),
     compileWGSL(
       device,
       'Arising painting rocks',
@@ -324,11 +324,24 @@ function tuftsBy({ from, foot: [x, , north], half, chance }, ground) {
   });
   return [{ from: 'tufts', foot, wood }];
 }
+/** What a scene gives for its layers of plants and rocks where it has neither: none stand, and the painting asks as ever
+ * (level.js). @type {{[name: string]: any}} */
+export const NONE = {
+  plants: {
+    table: () => NONE,
+    standing: () => ({ plants: new Float32Array(), behind: new Uint8Array() }),
+    asked: () => ({ plants: [], looks: [] }),
+    matters: () => [],
+    grow() {},
+  },
+  rocks: { forms: () => NONE, programs: () => [], shapes: () => [] },
+};
 const linear = (/** @type {number[]} */ colour) => [...colour.map((x) => x ** 2.2), 1];
 
 /** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the sheets, what cuts them and what lays them are one layer
-export function createPainting(context, { things, bodies, state, layer, fail }) {
+export function createPainting(context, scene) {
+  const { things, bodies, state, layer, fail } = scene;
   const { device, stats } = context;
   const gpu = allocator(device, stats);
   const { UNIFORM, STORAGE, COPY_DST } = GPUBufferUsage;
@@ -478,7 +491,7 @@ export function createPainting(context, { things, bodies, state, layer, fail }) 
     const matters = things.people.flatMap((/** @type {any} */ { skin, clothes }) => [skin, clothes]);
     const known = withMore(layer('rocks').programs(), matters);
     if (!drawn || known.some((one, i) => one !== painters[i])) {
-      const next = await pipelinesOf(context, bodies, known);
+      const next = await pipelinesOf(context, scene, known);
       [drawn, painters] = [next, known];
     }
     shrink ??= await shrinking(device);
@@ -710,7 +723,7 @@ export function createPainting(context, { things, bodies, state, layer, fail }) 
     /** @param {GPUCommandEncoder} encoder */
     cut(encoder) {
       const { snowLine, snow } = state();
-      const eye = /** @type {any} */ (land).eye - estuary.sea;
+      const eye = /** @type {any} */ (land).eye - sea;
       const [r, g, b] = things.water.river.colour;
       device.queue.writeBuffer(paper, 0, Float32Array.of(snowLine, Number(snow), eye, 0, r, g, b, 0));
       laid.persons.forEach(({ uniform }, i) => {

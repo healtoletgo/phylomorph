@@ -340,6 +340,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     /** @type {import('./layers.js').Scene} */
     const scene = {
       ...{ things, river, bodies, state, clock, wind: windClock, still, sounds, breathSound, volume, fail },
+      materials: estuary.materials,
       land: { layout: terrainLayout(), heights: landHeights, eye: stats.eye },
       far: (way) => Math.abs(terrain.hit(Float32Array.from(way))[0]),
       // (as wide to its height as the page's own, so that it shows what a person will see)
