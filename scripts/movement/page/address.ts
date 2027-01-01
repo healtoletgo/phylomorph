@@ -2,10 +2,11 @@
 import { named, type Posed, posedOf } from '../take.ts';
 import type { Timed } from './clocking.ts';
 import type { Listed } from './list.ts';
+import type { Looked } from './looking.ts';
 import { element, say } from './messages.ts';
 
 /** the boxes that an address can tick, by their ids, as Copy lists them */
-const BOXES = ['figure', 'mirror', 'closeups', 'sides', 'loop', 'wander'] as const;
+const BOXES = ['figure', 'mirror', 'closeups', 'paper', 'sides', 'loop', 'wander'] as const;
 const KNOWN = ['pack', 'pose', 'from', 'take', 'at', 'pace', 'on', 'look'];
 /** how often it is written, ms: a browser stops a page that writes it all the time */
 const EVERY = 600;
@@ -20,8 +21,8 @@ export interface Shows {
   take?: string;
   /** seconds from the beginning, where it is stopped */
   at?: number;
-  /** degrees, degrees and metres */
-  look: [yaw: number, pitch: number, far: number];
+  /** degrees, degrees, and metres where a hand has set them */
+  look: Looked;
 }
 export const takeName = ({ source, file }: Listed): string => `${source}/${file.replace(/\.json$/, '')}`;
 
@@ -56,13 +57,20 @@ export function asked(): Partial<Shows> {
   const look = all.get('look');
   if (look) {
     const parts = look.split(',').map((part) => (part.trim() ? Number(part) : Number.NaN));
-    const [, up, off] = parts as Shows['look'];
-    if (parts.length === 3 && parts.every(Number.isFinite) && up >= -6 && up <= 80 && off >= 0.45 && off <= 12)
-      out.look = parts as Shows['look'];
+    const [, up, off = 1] = parts as unknown as Looked;
+    if (
+      (parts.length === 2 || parts.length === 3) &&
+      parts.every(Number.isFinite) &&
+      up >= -6 &&
+      up <= 80 &&
+      off >= 0.45 &&
+      off <= 12
+    )
+      out.look = parts as unknown as Looked;
     else
       wrong(
         'look',
-        'It is degrees round the body, degrees up from -6 to 80, and metres off from 0.45 to 12, such as 26,10,3.4.',
+        'It is degrees round the body, degrees up from -6 to 80, and if you like metres off from 0.45 to 12, such as 26,10 or 26,10,3.4.',
       );
   }
   return out;
@@ -89,7 +97,10 @@ export function tick(): void {
       continue;
     }
     const box = element<HTMLInputElement>(name);
-    if (box.disabled) say(`The address turns on ${name}, but it needs a move: add &from= and &pose=.`);
+    if (box.disabled)
+      say(
+        `The address turns on ${name}, but that is not to be had here. ${box.closest('label')?.dataset['tip'] ?? ''}.`,
+      );
     else if (!box.checked) box.click();
   }
 }

@@ -67,6 +67,20 @@ function underWay({ at, before, start, trip }: Was): { is: UnderWay; gone: numbe
   if (gone >= to.seconds) return null;
   return { is: { choice, start: start.pose, from: before, to: at }, gone, ends: to.at(to.seconds) };
 }
+/** poses that are all to be seen, and what stays the same as long as they do */
+export interface Around {
+  key: object;
+  poses: () => Pose[];
+}
+/** so many looks at a way from its beginning to its end */
+const SEEN = 12;
+export const seenOn = (way: Pick<Way, 'seconds' | 'at'>, from = 0): Pose[] =>
+  Array.from({ length: SEEN + 1 }, (_, i) => way.at(from + ((way.seconds - from) * i) / SEEN));
+export function aroundTrip(trip: Trip | null, at: object, now: Pose): Around {
+  if (!trip) return { key: at, poses: () => [now] };
+  // (what is left of the way before is to be seen too)
+  return { key: trip.to, poses: () => (trip.lead ? seenOn(trip.lead.way, trip.lead.gone) : seenOn(trip.to)) };
+}
 /** the body so many seconds further on its way */
 export function further(trip: Trip, seconds: number): Pose {
   const { to, lead } = trip;
@@ -148,6 +162,9 @@ export function keeping(packs: readonly Packed[], entries: readonly Entry[], tra
       const lead = { way, gone: likest(now, way, gone), until, before: is };
       return set(is.to, ends, { to: travel.by(ends, choice), choice, gone: 0, lead });
     },
+    /** how many there are of them */
+    several: (from: Placed | null, to: Placed): boolean =>
+      !pack || (!!from && pack.compared(from.entry, to.entry).length > 1),
     /** the ways there are between two of its poses, by who made them; null without a pack */
     ways(from: Placed | null, to: Placed, whole: (one: Placed) => Pose): Made[] | null {
       if (!pack || !from) return pack && [];
