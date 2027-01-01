@@ -359,6 +359,14 @@ video,
   display: flex;
   gap: 6px;
 }
+/* (the website has poses alone, and the way back to its pages) */
+#home {
+  flex: none;
+  color: var(--muted);
+}
+.published #kinds {
+  display: none;
+}
 #kinds button {
   flex: auto;
   padding: 4px 6px;
@@ -976,4 +984,9 @@ main:not([data-kind="pose"]) #passes {
   color: inherit;
   font-size: inherit;
   white-space: normal;
+}
+@container (min-height: 401px) {
+  :is(.published .small, .published.small) #side #packs {
+    margin: 0;
+  }
 }

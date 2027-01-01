@@ -9,6 +9,7 @@ import { movement } from './movement.ts';
 import { painted, paintedPictures, paperMoved } from './painted.ts';
 import { poses, posesFiles } from './poses.ts';
 import { REPORT_IMAGES, report } from './report.ts';
+import { viewerFiles } from './viewer.ts';
 import { vision } from './vision.ts';
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -20,6 +21,8 @@ fs.writeFileSync(at('../docs/phylomorph/vision/index.html'), vision());
 fs.mkdirSync(at('../docs/phylomorph/movement'), { recursive: true });
 for (const f of ['chair.png', 'turn.png']) fs.copyFileSync(at(`movement/${f}`), at(`../docs/phylomorph/movement/${f}`));
 fs.writeFileSync(at('../docs/phylomorph/movement/index.html'), movement());
+fs.mkdirSync(at('../docs/phylomorph/movement/viewer'), { recursive: true });
+for (const [f, content] of viewerFiles()) fs.writeFileSync(at(`../docs/phylomorph/movement/viewer/${f}`), content);
 fs.mkdirSync(at('../docs/phylomorph/painted'), { recursive: true });
 for (const f of paintedPictures) fs.copyFileSync(at(`painted/${f}`), at(`../docs/phylomorph/painted/${f}`));
 fs.writeFileSync(at('../docs/phylomorph/painted/index.html'), painted());
