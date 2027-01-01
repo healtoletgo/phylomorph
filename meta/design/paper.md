@@ -36,10 +36,11 @@ is named in the messages, never left out silently.
   outline widens there, with a few broad swellings fixed to the crown (`crown_fs`).
 - **Rocks** are cut once into a few planes (`paper-pieces.js`). Each corner has the mean light of the
   planes that meet there, and a plane goes from that to its own in its middle, so no line shows between two.
-- **Hills and mountains** have no pieces: the land's own program washes them (`rangeAt`), by how the land lies there (`facings`), under their
+- **Hills and mountains** have no pieces: the land's own program washes them (`rangeAt`), by how the land lies there (`facings`, closer up than for near land), under their
   own ridges (`ridged` only takes the spikes off).
-- **One brush** (`brushed`) goes over every colour: strokes, small and broad, each a little lighter or darker, warmer or cooler. The same
-  strokes break the edges between light and shade. They must go a whole number of times round, or a seam shows.
+- **One brush** (`brushed`) goes over every colour: few, broad, opaque dabs of one tone, all up to the right (`painted` in `paper-tooth.js`). Soft,
+  even strokes looked like felt (Shawn). The same dabs move the edge between light and shade, which is firm. On crowns and rocks they lie
+  on the form itself, with the lines of the bristles (`bristlesAt`). They must go a whole number of times round, or a seam shows.
 - **Distance**: the farther, the paler, plainer and nearer to one violet (`rangeAt`), with less grain (`plainer`).
 - **Ground**: a soft dark lies close under each form (`under_fs`), and a few tufts stand by near rocks (`tuftsBy`). Those few blades are
   asked for; no others are.

@@ -4,7 +4,7 @@
 
 ## First: the scene in cut paper (Shawn, 31 December)
 
-Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`design/paper.ts`): add pictures. 1.55 ms on the Mac against 6.5. The scene's `visibility` is 60 km, for every look. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
+Live prototype: [`paper.md`](design/paper.md). **He follows it at `/paper/`** (`design/paper.ts`): add pictures. 1.55 ms on the Mac against 6.5; `strokes` unmeasured. The scene's `visibility` is 60 km, for every look. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 

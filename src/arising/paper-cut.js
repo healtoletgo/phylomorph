@@ -192,7 +192,7 @@ export async function facings(land, stale) {
       const last = before;
       before = { r, up };
       if (top <= row) continue;
-      const by = Math.max(1.2, 0.04 * r);
+      const by = Math.max(1.2, (r > ENDS[HILLS - 1] ? 0.026 : 0.04) * r);
       const rise = (/** @type {number} */ e, /** @type {number} */ n) =>
         (land.height(east * r + e, north * r + n) - land.height(east * r - e, north * r - n)) / (2 * by);
       const [x, z] = [-rise(by, 0), -rise(0, by)];
@@ -208,6 +208,8 @@ export async function facings(land, stale) {
   return rounded(map);
 }
 
+/** how far off a place is a mountain's, as its distance is kept (its logarithm) */
+const FAR = Math.log(ENDS[HILLS - 1]);
 /** Its facings, each the mean of those round it. @param {Float32Array<ArrayBuffer>} map */
 function rounded(map) {
   const out = map.slice();
@@ -216,8 +218,10 @@ function rounded(map) {
       const at = 4 * (y * FACE_ROUND + c);
       if (map[at + 3] === 0) continue;
       const sum = [0, 0, 0];
-      for (let j = Math.max(0, y - 2); j <= Math.min(FACE_HIGH - 1, y + 2); j++)
-        for (let o = -2; o <= 2; o++) {
+      // (a mountain keeps its own faces: it is far, and a little of it is much)
+      const wide = map[at + 3] > FAR ? 1 : 2;
+      for (let j = Math.max(0, y - wide); j <= Math.min(FACE_HIGH - 1, y + wide); j++)
+        for (let o = -wide; o <= wide; o++) {
           const next = 4 * (j * FACE_ROUND + ((c + o + FACE_ROUND) % FACE_ROUND));
           // (not of another mountain, behind or before it)
           if (Math.abs(map[next + 3] - map[at + 3]) > 0.4) continue;

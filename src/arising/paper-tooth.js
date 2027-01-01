@@ -4,7 +4,7 @@
 
 /** pixels to a side, and tiles to a whole round of looking about */
 export const [TOOTH, TILES] = [512, 15];
-const STROKES = 15000;
+const [STROKES, DABS] = [15000, 1300];
 
 /** chances from 0 to 1, the same every time @param {number} seed */
 export function chances(seed) {
@@ -60,32 +60,29 @@ function stroked(/** @type {Float32Array} */ to) {
   }
 }
 
-/** Paint, put on with a soft brush: each stroke a little lighter or darker than what it covers, and all of them down to the left.
- * @param {Float32Array} to */
+/** Paint, put on thick with a flat brush: few broad dabs, each of one tone with its bristles just showing, over what was there. All of them
+ * go up to the right. @param {Float32Array} to */
 function painted(to) {
   const next = chances(8103);
-  for (let n = 0; n < 5200; n++) {
-    const [x0, y0, turn] = [next() * TOOTH, next() * TOOTH, -0.62 + 0.7 * (next() - 0.5)];
-    const [long, wide, tone] = [16 + 34 * next(), 1.6 + 2.6 * next(), next() - 0.5];
-    const [dx, dy, bend] = [Math.cos(turn), Math.sin(turn), 0.006 * (next() - 0.5)];
-    const reach = Math.ceil(wide * 1.5);
-    for (let s = 0; s < long; s++) {
+  for (let n = 0; n < DABS; n++) {
+    const [x0, y0, turn] = [next() * TOOTH, next() * TOOTH, 0.62 + 0.6 * (next() - 0.5)];
+    const [long, wide, tone] = [34 + 76 * next(), 4 + 7 * next(), next() - 0.5];
+    const [dx, dy, bend] = [Math.cos(turn), Math.sin(turn), 0.004 * (next() - 0.5)];
+    const bristles = Float32Array.from({ length: 2 * Math.ceil(2 * wide) + 1 }, () => 0.14 * (next() - 0.5));
+    const middle = (bristles.length - 1) / 2;
+    for (let s = 0; s < long; s += 0.5) {
       const aside = bend * s * s;
       const [x, y] = [x0 + dx * s - dy * aside, y0 + dy * s + dx * aside];
-      const much = 0.3 * Math.min(1, (long - s) / (0.5 * long), (s + 1) / 4);
-      for (let i = -reach; i <= reach; i++) {
-        const [px, py] = [Math.floor(x - dy * i), Math.floor(y + dx * i)];
+      // (it is narrower where it begins, and runs out where it ends)
+      const half = wide * Math.min(1, 0.4 + s / 14, (long - s) / 22);
+      for (let i = -middle; i <= middle; i++) {
+        const much = 0.6 * Math.min(1, Math.max(0, half - Math.abs(i / 2)));
+        if (much === 0) continue;
+        const [px, py] = [Math.floor(x - (dy * i) / 2), Math.floor(y + (dx * i) / 2)];
         const at = ((py + TOOTH) % TOOTH) * TOOTH + ((px + TOOTH) % TOOTH);
-        to[at] += much * Math.exp(-((i / wide) ** 2)) * (tone - to[at]);
+        to[at] += much * (tone + bristles[i + middle] - to[at]);
       }
     }
-  }
-  // (a stroke that goes aslant misses a pixel here and there: each is evened with the four beside it)
-  const was = to.slice();
-  for (let at = 0; at < to.length; at++) {
-    const [x, y] = [at % TOOTH, at - (at % TOOTH)];
-    const beside = was[y + ((x + 1) % TOOTH)] + was[y + ((x + TOOTH - 1) % TOOTH)];
-    to[at] = (2 * was[at] + beside + was[(at + TOOTH) % to.length] + was[(at + to.length - TOOTH) % to.length]) / 6;
   }
 }
 

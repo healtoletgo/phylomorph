@@ -4,6 +4,22 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'strokes',
+    'Evening: olive trees with broad diagonal folds of light, rocks in clear planes, and mountains with cream slopes and violet shaded faces.',
+    '<b>22:25. Broader strokes, with a direction.</b> The last version was a little blurry: trees like felt, mountains like cloud. So the brush now lays fewer, broader dabs, each of one tone, with its bristles just showing. On a tree they go up and round the crown. Mountains have lit slopes and shaded faces again. Rocks have distinct planes, and those in shade have tones of their own. Nothing was added to the scene.',
+  ],
+  ['strokes-day', 'The same view by day, in fresh greens, with cream and lilac mountains.', '<b>22:23. By day.</b>'],
+  [
+    'strokes-side',
+    'Birches, cedars and flat-topped trees along the river, each in broad strokes of two or three greens.',
+    '<b>22:25. Turned to the birches, the cedars and the river.</b>',
+  ],
+  [
+    'strokes-night',
+    'The same land by moonlight in blue and grey, with glowing lines on the rocks.',
+    '<b>22:25. At night.</b>',
+  ],
+  [
     'painterly',
     'Evening: olive trees lit from the left in broad strokes, rocks whose planes run softly into each other, and rugged mountains in cream and violet washes.',
     '<b>21:52. Light, by the brush.</b> The same forms in the same places, painted another way. The light on a crown now comes from its own round shape, with a few broad swellings, where the last version had a curved patch drawn on. The mountains have their rugged ridges back, and are broad washes with no pieces in them. A rock’s planes run softly into one another. One brush goes over all of it.',
@@ -231,13 +247,13 @@ ${pictures.join('\n')}
 <li>Rocks in a few planes, each a little warmer or cooler than the next, which run softly into one another.</li>
 <li>A soft shadow close under each rock, tree and person, besides the ones that the sun casts.</li>
 <li>Honey light and violet shade over all of it.</li>
-<li>One brush over all of it: strokes a little lighter or darker, warmer or cooler, fainter far off.</li>
+<li>One brush over all of it: few, broad dabs that go up to the right, each of one tone, fainter far off.</li>
 <li>The person, who still moves and breathes, shaded in a few values.</li>
 <li>Shadows on the ground. Paper asks the scene’s own map of where its light reaches, which is made again only when the light or what stands there changes. Mountains take none.</li>
 <li>Hills that turn blue with distance. This is the scene’s own air, not something paper adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
 <li>The scene’s own sky: clouds, moon, stars and aurora. By day a thin pale wash lies over it, so that its blue goes with the rest.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.55 ms, where the version before took 1.5. This morning it took 2.9, and the scene as it is takes 6.5. Some 0.8 ms of the 1.55 is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.25. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture took 1.55 ms in the version of 21:52. The newest, with its broader strokes, is still to be measured: something else was using the graphics chip. This morning it took 2.9, and the scene as it is takes 6.5. Some 0.8 ms of the 1.55 is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.25. It has not been measured on a phone.</p>
 <p>It is cheap because there is little in it: a pixel asks only which way its form faces there, and how the brush went. The mountains have no geometry of their own at all. The strokes are one small tile, painted once.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
@@ -248,7 +264,7 @@ ${pictures.join('\n')}
 <li><b>Rocks and the person go through full detail.</b> Each rock is drawn once from its detailed shape, and its pieces are cut from that picture. The person is drawn and traced again for every picture.</li>
 <li><b>The tufts of grass are paper’s own.</b> Nothing in the scene says that they are there. They ought to be asked of the scene’s own grass.</li>
 <li><b>Some of the distance is paint.</b> The scene’s own air pales the mountains, and paper pales them further and takes their colours nearer to one violet. The wash over the sky is paint too.</li>
-<li><b>A crown’s swellings are chance.</b> Its outline is asked of the tree, and its light of the scene, but it is taken to be round, and where it swells is the tree’s own chance and not its real boughs.</li>
+<li><b>A crown’s swellings are chance.</b> Its outline is asked of the tree, and its light of the scene, but it is taken to be round. Where it swells, and where each dab of paint lies, is the tree’s own chance and not its real boughs.</li>
 <li><b>Mountain light is made bolder than it is.</b> How the land lies is asked of the scene, and then taken to lean more than it does. By day its light is turned to honey, more than the sun’s own colour is.</li>
 <li><b>The land’s distances and tints are fixed numbers</b> that suit this one scene.</li></ul>
 <p>Three parts already work as they should. <b>Each tree is asked for its own rough shape:</b> its form is told that nothing smaller than about a fifteenth of its height is worth making, and paper takes the outline of what comes back. This was a guess until now. The land is asked only how high it is at certain points. The sky is drawn only where no paper hides it.</p>

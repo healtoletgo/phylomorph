@@ -56,12 +56,17 @@ fn toothAt(on: vec2f) -> vec4f { return textureSampleLevel(tooth, tiled, on * TI
 fn brushed(on: vec2f, far: f32) -> vec3f {
   let fine = toothAt(on);
   let broad = broadAt(on);
-  let much = 1.0 + plainer(far) * (0.03 * (fine.x - 0.5) + 0.30 * (fine.y - 0.5)) + mix(0.55, 1.0, plainer(far)) * (0.46 * (broad.y - 0.5) + 0.16 * (broad.z - 0.5));
+  let much = 1.0 + plainer(far) * (0.03 * (fine.x - 0.5) + 0.10 * (fine.y - 0.5)) + mix(0.55, 1.0, plainer(far)) * (0.20 * (broad.y - 0.5) + 0.14 * (broad.z - 0.5));
   return much * mix(vec3f(0.94, 0.99, 1.08), vec3f(1.06, 1.01, 0.90), smoothstep(0.2, 0.8, broad.w + 0.5 * (broad.y - 0.5)));
 }
 /** the same paper, its marks two and a half times as large (six tiles to a whole round: it must meet itself) */
 fn broadAt(on: vec2f) -> vec4f {
   return textureSampleLevel(tooth, tiled, 0.4 * TILED * on + 0.37, max(log2(0.4 * pixelSize() * TILED * ${TOOTH}.0), 0.0));
+}
+/** The lines that a brush's bristles leave, which go up to the right as its dabs do: -0.5 to 0.5. on: a place, in tiles */
+fn bristlesAt(on: vec2f) -> f32 {
+  let p = vec2f(0.15 * (on.x + 0.7 * on.y), 1.7 * (on.y - 0.7 * on.x));
+  return textureSampleLevel(tooth, tiled, p, 0.0).y - 0.5;
 }
 /** a place in the directions one looks in, near another so that it never goes round past it */
 fn lookedAt(at: vec3f, by: vec3f) -> vec2f {
@@ -101,12 +106,12 @@ fn facingAt(turn: f32, slope: f32, k: i32, b: Bearing) -> vec4f {
   let p = vec2f(fract(turn / TURN) * FACE_SIZE.x, (up - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW)) * FACE_SIZE.y) - 0.5;
   // (where this sheet begins and ends at this bearing)
   let lies = vec2f(select(0.0, edgeAt(b, max(k - 1, 0)).y, k > 0), edgeAt(b, k).y);
-  let own = log(lies * vec2f(0.92, 1.08) + 1.0);
+  let own = log(lies * select(vec2f(0.92, 1.08), vec2f(0.75, 1.3), k >= NEAR) + 1.0);
   var sum = vec4f(0.0);
   var most = 0.0;
-  // (just over the edge of what is before it, none here is its own yet: a little higher, some is. Failing that, the nearest)
-  for (var higher = 0; higher < 8 && most < 1e-3; higher++) {
-    let a = floor(p) + vec2f(0.0, f32(higher));
+  // (just over the edge of what is before it, none here is its own yet: a little higher or lower, some is)
+  for (var n = 0; n < 24 && most < 1e-3; n++) {
+    let a = floor(p) + vec2f(0.0, f32(select(-(n + 1) / 2, n / 2, (n & 1) == 0)));
     let f = p - floor(p);
     for (var i = 0; i < 4; i++) {
       let o = vec2i(i & 1, i >> 1u);
@@ -163,30 +168,34 @@ fn rangeAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, lit: Whole, la
   let on = vec2f(turn, slope);
   let broad = broadAt(on + 0.1 * f32(k));
   let high = paper.snow.z + slope * land.w;
-  var colour = mix(ROCK * vec3f(0.78, 0.66, 0.80), SNOW * vec3f(0.80, 0.70, 0.78), 0.72);
-  var plain = 0.24;
+  // (snow and bare rock are two tones of one paper up there: it is the light that draws the mountains)
+  let white = SNOW * mix(vec3f(1.0, 0.97, 0.98), vec3f(1.26, 1.10, 0.76), smoothstep(0.05, 0.6, dot(lit.direct, vec3f(0.33))));
+  var colour = mix(ROCK * vec3f(0.84, 0.70, 0.78), white * vec3f(0.88, 0.80, 0.86), 0.82);
+  var plain = 0.15;
   if k == NEAR {
     let woods = smoothstep(0.30, 0.55, edgeAt(b, k).z - 0.4 * (broad.w - 0.5) - max(high - 500.0, 0.0) / 1200.0);
     colour = mix(colour, mix(WOODS, SNOW * 0.7, 0.3 * snowy), 0.5 * woods);
   }
   if paper.snow.y > 0.5 {
-    let line = paper.snow.x - 350.0 + 1300.0 * smoothstep(0.80, 0.50, land.y) + 700.0 * (broad.z - 0.5) + 1600.0 * (broad.y - 0.5);
+    let line = paper.snow.x - 350.0 + 1300.0 * smoothstep(0.80, 0.50, land.y) + 700.0 * (broad.z - 0.5) + 500.0 * (broad.y - 0.5);
     let snow = smoothstep(-450.0, 450.0, high - line);
-    colour = mix(colour, SNOW * mix(vec3f(1.0, 0.97, 0.98), vec3f(1.34, 1.18, 0.58), smoothstep(0.05, 0.6, dot(lit.direct, vec3f(0.33)))), snow);
+    colour = mix(colour, white, snow);
     plain = mix(plain, 0.06, snow);
   }
   // (as much light as level land has is the middle of it: what leans to the light is over that, and what leans away under)
+  // (a whole number of tiles to a round each way, so that they meet)
+  let streaks = textureSampleLevel(tooth, tiled, vec2f(turn * 3.0 / TURN, 8.0 * slope - turn * 33.0 / TURN), 0.5).y - 0.5;
   let bolder = normalize(vec3f(2.0 * land.x, land.y, 2.0 * land.z));
   let leans = dot(bolder, lit.light) - 0.62 * max(lit.light.y, 0.0);
-  let share = smoothstep(-0.20, 0.85, 0.36 + 1.3 * leans + 0.45 * (broad.z - 0.5) + 0.75 * (broad.y - 0.5));
+  let share = smoothstep(0.14, 0.58, 0.37 + 1.6 * leans + 0.12 * (broad.z - 0.5) + 0.30 * (broad.y - 0.5) + 0.07 * streaks);
   // (their shade is a violet paper: as red as it is green, however blue the sky's light is)
   // (the shade has its own light and dark: more of the sky's light where it leans to the side that the sun is on)
-  let round = 1.0 + 0.34 * clamp(dot(bolder.xz, normalize(lit.light.xz + vec2f(1e-4, 0.0))), -1.0, 1.0);
+  let round = 1.0 + 0.24 * (broad.y - 0.5) + 0.10 * streaks + 0.42 * clamp(dot(bolder.xz, normalize(lit.light.xz + vec2f(1e-4, 0.0))), -1.0, 1.0);
   let shade = mix(max(lit.fill, vec3f(0.98, 0.84, 0.98) * lit.fill.b), lit.fill, share) * round;
   // (a near hill is a deeper violet than what is behind it)
   let behind = f32(k - NEAR) / ${SHEETS - 1 - HILLS}.0;
-  let honey = mix(lit.direct, dot(lit.direct, vec3f(0.30, 0.59, 0.11)) * vec3f(1.42, 1.06, 0.56), 0.75 * smoothstep(0.05, 0.6, dot(lit.direct, vec3f(0.33))));
-  let light = colour * (1.15 * honey * litShare(share) + shade * vec3f(1.10, 0.94, 0.96) * (1.0 - 0.42 * share)) * mix(vec3f(0.50, 0.50, 0.62), vec3f(1.0), smoothstep(0.0, 0.9, behind));
+  let honey = mix(lit.direct, dot(lit.direct, vec3f(0.30, 0.59, 0.11)) * vec3f(1.38, 1.03, 0.72), 0.75 * smoothstep(0.05, 0.6, dot(lit.direct, vec3f(0.33))));
+  let light = colour * (1.15 * honey * litShare(share) + shade * vec3f(0.97, 0.84, 0.90) * (1.0 - 0.42 * share)) * mix(vec3f(0.50, 0.50, 0.62), vec3f(1.0), smoothstep(0.0, 0.9, behind));
   // (the farther, the plainer: all of it comes nearer to one pale violet)
   let pale = (0.30 * lit.direct + shade) * vec3f(0.60, 0.56, 0.66) * mix(0.80, 1.0, behind);
   let far = ENDS[k];
@@ -341,22 +350,23 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
 /** A crown is round, from side to side and from its foot to its tip, with a few broad swellings of its own. The light that falls on that
  * says what it is painted with. */
 @fragment fn crown_fs(e: Leafy) -> @location(0) vec4f {
-  let broad = broadAt(e.on.xy);
   let a = clamp(e.across.x / max(e.across.y, 1e-3), -1.0, 1.0);
   let up = e.across.z;
   // (its outline is a little ragged, as leaves are)
-  let side = e.across.y * (1.0 - 0.045 * toothAt(e.on.xy).y) - abs(e.across.x);
+  let side = e.across.y * (1.0 - 0.03 * toothAt(e.on.xy).z) - abs(e.across.x);
   let share = clamp(side / max(length(vec2f(dpdx(side), dpdy(side))), 1e-5), 0.0, 1.0);
-  // (the swellings are places on the crown itself, and go up it aslant)
+  // (its swellings and the dabs of paint are places on the crown itself, and go round it as it turns away)
   let round = asin(a);
   let place = vec2f(0.15 * round + 0.20 * up, 0.55 * up - 0.06 * round) + fract(e.met.w * vec2f(13.0, 37.0));
   let swells = textureSampleLevel(tooth, tiled, place, 2.0).zw - 0.5;
-  let faces_ = normalize(vec3f(a, -e.across.w, sqrt(1.0 - a * a)) + 2.4 * vec3f(swells, 0.0));
-  let met = dot(faces_, e.met.xyz) + 0.60 * (broad.y - 0.5) + 0.20 * (toothAt(e.on.xy).y - 0.5);
+  let laid = vec2f(0.095 * round, 0.36 * up) + fract(e.met.w * vec2f(29.0, 53.0));
+  let dab = textureSample(tooth, tiled, laid).y - 0.5;
+  let bristles = bristlesAt(3.0 * laid) * plainer(e.on.z);
+  let faces_ = normalize(vec3f(a, -e.across.w, sqrt(1.0 - a * a)) + 2.0 * vec3f(swells, 0.0));
   // (under a crown hardly any light comes)
-  let light = met - 0.25 * smoothstep(0.35, 0.0, up);
-  let colour = mix(mix(e.dark, e.half, smoothstep(-0.55, 0.15, light)), e.lit, smoothstep(0.0, 0.70, light));
-  return vec4f(colour * brushed(e.on.xy, e.on.z) * share, share);
+  let light = dot(faces_, e.met.xyz) + 0.66 * dab + 0.12 * bristles - 0.25 * smoothstep(0.35, 0.0, up);
+  let colour = mix(mix(e.dark, e.half, smoothstep(-0.48, 0.0, light)), e.lit, smoothstep(0.08, 0.62, light));
+  return vec4f(colour * (1.0 + 0.13 * bristles) * brushed(e.on.xy, e.on.z) * share, share);
 }
 
 // what lies close under a form, where the sky's light hardly comes: how its ground leans (east, north), half its width, how dark
@@ -395,7 +405,7 @@ struct Stone { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location
 /** each of a rock's planes has its own light, and is of a little warmer or cooler a stone than the next */
 fn stoneLight(faces_: vec4f) -> vec3f {
   let own = mix(vec3f(0.92, 0.96, 1.10), vec3f(1.08, 1.01, 0.88), faces_.w);
-  return own * (direct_() * 0.95 * litShare(metBy(faces_.xyz, lightWay())) + fill_() * vec3f(1.40, 1.18, 1.08));
+  return own * (direct_() * 0.95 * litShare(metBy(faces_.xyz, lightWay())) + fill_() * vec3f(1.40, 1.18, 1.08) * (1.0 + 0.45 * faces_.y));
 }
 @fragment fn rock_fs(c: Stone) -> @location(0) vec4f {
   let rock = rocks[c.number];
@@ -403,13 +413,17 @@ fn stoneLight(faces_: vec4f) -> vec3f {
   let px = pixelSize() * far;
   // what it is of, asked of its own matter at this spot (painted.ts)
   let its = solidAt(rock.clothes.w, rock.clothes.rgb, rock.tall, vec3f(c.place, 0.0), 0.6, rock.chance, px);
-  let colour = snowedOn(its.tint * toneOf(far) * vec3f(1.02, 0.90, 0.92), 0.6, rock.chance) * mix(0.72, 1.0, smoothstep(0.0, 0.6, c.place.y / rock.tall));
+  let colour = snowedOn(its.tint * toneOf(far) * vec3f(0.96, 0.90, 0.96), 0.6, rock.chance) * mix(0.72, 1.0, smoothstep(0.0, 0.6, c.place.y / rock.tall));
   let share = select(1.0, clamp(c.side.x / px, 0.0, 1.0), c.lies < 0.0);
   // A plane is its own colour in the middle, and goes by the brush's strokes into what the planes beside it make with it at its corners
   let strokes = broadAt(c.on);
-  let in_ = 1.0 - c.side.y - c.side.z + (0.5 * (strokes.y - 0.5) + 0.3 * (strokes.z - 0.5)) * min(4.0 * (c.side.y + c.side.z) * (1.0 - c.side.y - c.side.z), 1.0);
-  let light = mix(mix(c.first, c.last, c.side.z / max(c.side.y + c.side.z, 1e-3)), c.mine, smoothstep(0.0, 0.5, in_));
-  let lit = weathered(colour * light * brushed(c.on, far), c.at);
+  let in_ = 1.0 - c.side.y - c.side.z + (0.35 * (strokes.y - 0.5) + 0.2 * (strokes.z - 0.5)) * min(4.0 * (c.side.y + c.side.z) * (1.0 - c.side.y - c.side.z), 1.0);
+  let light = mix(mix(c.first, c.last, c.side.z / max(c.side.y + c.side.z, 1e-3)), c.mine, smoothstep(0.0, 0.22, in_));
+  // (and is hewn: dabs on the stone itself, each a tone of its own)
+  let laid = c.place * (0.24 / rock.wide) + fract(rock.chance * vec2f(17.0, 43.0));
+  let hewn = textureSample(tooth, tiled, laid).y - 0.5 + 0.35 * bristlesAt(2.0 * laid);
+  let tone = (1.0 + 0.50 * hewn) * mix(vec3f(0.95, 0.98, 1.08), vec3f(1.05, 1.01, 0.92), smoothstep(-0.25, 0.25, hewn));
+  let lit = weathered(colour * light * tone * brushed(c.on, far), c.at);
   return vec4f(glowing(lit, its.glow).rgb * share, share);
 }
 
