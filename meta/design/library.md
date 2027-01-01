@@ -121,7 +121,10 @@ renderer. Round them, from above and a face close by all work with the Eye where
 ## Order
 
 1. **One person on level ground**, given `Turns` by a slider: the interface where it is hardest, with the trial above.
-2. **Packs and `ways`**, for a person in any scene.
+2. **Packs and `ways`**, for a person in any scene. It is done when the moves that are baked for a scene's people are gone, and packs are the only source
+   of a pose (out: `moves.ts`, `follows.js`, `motion.bin`, and the refusal in `eval.ts` of a pose outside the round). Two things are missing for that. Bellstone's yoga goes
+   through the tree, the warrior and the triangle, which no pack that is built has. And packs are for level ground, where Bellstone's goes from 36 cm under the
+   person's feet to 8 cm over them within 1.2 m, and the baked moves are laid on it (`grounded.ts`). Until then there are two sources, behind one function (`goes` in `bodies.js`).
 3. **The Arising demo** on the library, with nothing of its own.
 4. **The movement viewer** on it. Its own renderer is deleted (`gl.ts`, `floor.ts`, `looking.ts` and the painted copy).
 5. **The site**: a page with the example above running, the reference made from the code's own comments, and the movement viewer. There it has
