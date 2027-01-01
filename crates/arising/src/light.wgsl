@@ -42,9 +42,13 @@ fn nightNow() -> f32 { return 1.0 - smoothstep(-0.06, 0.1, sunWay().y); }
 /** the way of the moon's north pole, by which its face turns; and how much of it is in the earth's shadow, 0 to 1 */
 fn moonPole() -> vec3f { return view[12].xyz; }
 fn moonEclipse() -> f32 { return view[12].w; }
-/** a colour at a place as the eye has it by night (light.rs byNight), seen through the air between. Of 0 it is the air's own
- * light, and of 1 that and the share the air lets by: a stage that works those out for each vertex calls byNight itself */
-fn weathered(colour: vec3f, at: vec3f) -> vec3f { return air_evaluate(byNight(colour), at); }
+/** the air between the eye and a place: the share of a light that arrives through it, and the light it adds. It is dear, so a
+ * stage that needs it more than once for a place asks once */
+struct Haze { arrives: vec3f, adds: vec3f }
+fn hazeAt(at: vec3f) -> Haze { let air = air_evaluate(vec3f(0.0), at); return Haze(air.first, air.second); }
+fn hazed(haze: Haze, colour: vec3f) -> vec3f { return colour * haze.arrives + haze.adds; }
+/** a colour at a place as the eye has it by night (light.rs byNight), seen through the air between */
+fn weathered(colour: vec3f, at: vec3f) -> vec3f { return hazed(hazeAt(at), byNight(colour)); }
 /** the last step of a fragment: the eye's exposure and the screen's curve */
 fn shown(colour: vec3f) -> vec3f { return display(expose_evaluate(colour)); }
 /** the wind's velocity (m/s), as far as a footprint (m) resolves its gusts */

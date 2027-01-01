@@ -379,7 +379,9 @@ impl Mountains {
             variants: Vec::new(),
             sea,
             blade_view: [[0.; 4]; VIEW_ROWS],
-            lights: light::plans(&a, &rows, sea).map(|v| a.compile(v)).into(),
+            lights: light::plans(&a, &rows, sea)
+                .map(|(one, second)| a.compile_with(one, second))
+                .into(),
             image: a.compile(landscape(&a, sea, &meadow, ALL)),
             meadow,
             rays: a.compile(lens_ray(&a)),

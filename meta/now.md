@@ -1,6 +1,6 @@
 # Now
 
-**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2026-12-31, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It commits on `mudra-show`; the lead checks and merges, and Mudra asks Shawn its own questions. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: the scene in cut paper (Shawn, 31 December)
 
@@ -29,7 +29,6 @@ The person: stop there unless asked. **Paused:** the standing loop.
 
 ## Waiting for Shawn
 
-- Packs (`/poses/`): which comes next? Mudra suggests On the knees.
 - Paper: paint the clouds too?
 - Not judged yet: the glowing stone, and glowing rocks' light by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).

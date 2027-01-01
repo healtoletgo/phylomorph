@@ -23,9 +23,10 @@ pub(crate) const NAMES: [&str; 8] = [
 ];
 
 /// Places are metres from the Eye (east, up, north), read as the attribute. The point holds, for `fill_`, the way a
-/// surface faces; for `air_` and `expose_`, a colour; for `wind_`, the footprint in x; for `ray_`, the
+/// surface faces; for `expose_`, a colour; for `wind_`, the footprint in x; for `ray_`, the
 /// pixel; for `sky_`, a direction.
-pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 8] {
+/// `air_` gives two: the share of a light that arrives through the air from a place, and the light the air adds.
+pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [(V, Option<V>); 8] {
     let c = |x| a.f(x);
     let place = a.attribute();
     let point = a.point();
@@ -37,28 +38,21 @@ pub(crate) fn plans(a: &Arena, rows: &Rows, sea: f32) -> [V; 8] {
     let eye = a.x(a.input3(rows.eye, "eye height above the sea"));
     let height = a.sub(a.add(eye, a.y(place)), c(sea));
     let distance = a.sqrt(a.dot(place, place));
-    let air = aerial(
-        a,
-        point,
-        horizon,
-        a.x(weather),
-        distance,
-        height,
-        arriving.night,
-    );
+    let arrives = arriving_share(a, a.x(weather), distance, height, arriving.night);
+    let added = a.minus(horizon, day::product(a, horizon, arrives));
     let exposed = Daylight::new(a, a.v([0., 1., 0.])).expose(a, point);
     let w = wind::frame(a, rows.wind);
     let blown = wind::wind(a, &w, place, a.x(point));
     let clear = Daylight::new(a, point).air;
     [
-        direct,
-        fill,
-        air,
-        exposed,
-        lens_project(a),
-        blown,
-        lens_ray(a),
-        clear,
+        (direct, None),
+        (fill, None),
+        (arrives, Some(added)),
+        (exposed, None),
+        (lens_project(a), None),
+        (blown, None),
+        (lens_ray(a), None),
+        (clear, None),
     ]
 }
 
@@ -69,21 +63,25 @@ const CLEAR: [f32; 3] = [0.43, 1., 2.44];
 const MIST: f32 = 4.5;
 
 /// What is seen of `far` through the air: the part of its light that arrives, and the horizon's light the air adds in
-/// place of the rest, each colour by its own share. So a far shade turns blue first, and far snow a little warm. `k` is
+/// place of the rest, each colour by its own share.
+pub(crate) fn aerial(a: &Arena, far: V, horizon: V, k: F, distance: F, height: F, night: F) -> V {
+    let t = arriving_share(a, k, distance, height, night);
+    a.plus(horizon, day::product(a, a.minus(far, horizon), t))
+}
+/// The share of each colour that arrives. A far shade turns blue first, and far snow a little warm. `k` is
 /// the clear air's extinction of green (1/m), `height` the far place's above the sea (m). By night (`night`, 0 to 1) the eye
 /// sees little colour in what the air takes, as it sees little in the land (`byNight`): far snow under the moon stays pale.
-pub(crate) fn aerial(a: &Arena, far: V, horizon: V, k: F, distance: F, height: F, night: F) -> V {
+fn arriving_share(a: &Arena, k: F, distance: F, height: F, night: F) -> V {
     let c = |x| a.f(x);
     let mist = a.div(c(MIST), a.add(c(1.), a.mul(c(0.003), a.abs(height))));
     let depth = a.mul(k, distance);
     let left = |clear: f32| a.exp(a.mul(c(-1.), a.mul(depth, a.add(c(clear), mist))));
     let green = left(CLEAR[1]);
-    let t = a.mix(
+    a.mix(
         a.vec(left(CLEAR[0]), green, left(CLEAR[2])),
         a.vec(green, green, green),
         a.mul(c(0.75), night),
-    );
-    a.plus(horizon, day::product(a, a.minus(far, horizon), t))
+    )
 }
 
 /// How many rows of the scene's inputs the light takes (`Lamp::rows`).

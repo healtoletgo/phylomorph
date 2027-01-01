@@ -89,13 +89,8 @@ pub(crate) fn eval(op: Op, arg: impl Fn(usize) -> Value) -> Value {
                 [0.; 3]
             }
         }))),
-        Op::Hash => {
-            let mut n = (f(0) as i32 as u32).wrapping_mul(0x9e3779b1)
-                ^ (f(1) as i32 as u32).wrapping_mul(0x85ebca77);
-            n = (n ^ (n >> 16)).wrapping_mul(0x7feb352d);
-            n = (n ^ (n >> 15)).wrapping_mul(0x846ca68b);
-            Value::F(((n ^ (n >> 16)) >> 8) as f32 / 16777216.)
-        }
+        Op::Hash => Value::F(crate::noise::hash(f(0), f(1))),
+        Op::Noise => Value::F(crate::noise::lattice(f(0), f(1))),
         Op::Sqrt => Value::F(f(0).max(0.).sqrt()),
         Op::Less => Value::B(f(0) < f(1)),
         Op::Select | Op::When(..) => match arg(0) {

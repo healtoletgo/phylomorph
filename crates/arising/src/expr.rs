@@ -66,6 +66,8 @@ pub(crate) enum Op {
     Pow,
     Floor,
     Hash,
+    /// Smooth noise on a lattice, 0 to 1 (noise.rs).
+    Noise,
     /// A function written by hand: its WGSL name, how many vectors it takes, and the same on the CPU.
     Lookup(&'static str, usize, Read),
     Less,
@@ -303,6 +305,7 @@ impl Arena {
         atan2(y:F,x:F) -> F = Op::Atan2;
         floor(a:F) -> F = Op::Floor;
         hash(x:F,y:F) -> F = Op::Hash;
+        noise(x:F,y:F) -> F = Op::Noise;
         sqrt(a: F) -> F = Op::Sqrt;
         less(a: F, b: F) -> B = Op::Less;
         select(test: B, yes: F, no: F) -> F = Op::Select;
@@ -351,14 +354,27 @@ impl Arena {
     /// Lower a V to a plan: one vec3f.
     #[track_caller]
     pub fn compile(&self, root: V) -> Plan {
+        self.compile_with(root, None)
+    }
+
+    /// The same, with a second result beside the first, for two that share most of their work: its WGSL gives both at once
+    /// (`first` and `second`). On the CPU a plan still gives only the first.
+    #[track_caller]
+    pub(crate) fn compile_with(&self, root: V, second: Option<V>) -> Plan {
         self.check(root.1);
         let root = root.0;
+        let second = second.map(|v| {
+            self.check(v.1);
+            v.0
+        });
         let nodes = self.nodes.borrow();
         let scopes = self.scopes.borrow();
-        let root_node = &nodes[root];
-        assert!(!root_node.sample || root_node.scope.is_none(), "{ESCAPED}");
+        for id in [Some(root), second].into_iter().flatten() {
+            assert!(!nodes[id].sample || nodes[id].scope.is_none(), "{ESCAPED}");
+        }
         let mut reachable = vec![false; nodes.len()];
         let mut pending = vec![root];
+        pending.extend(second);
         while let Some(id) = pending.pop() {
             if !reachable[id] {
                 reachable[id] = true;
@@ -390,6 +406,7 @@ impl Arena {
         let mut plan = Plan {
             arena: self.id,
             root: indices[root],
+            second: second.map(|id| indices[id]),
             eliminated: nodes.len() - program.len(),
             changed: vec![false; program.len()],
             values: program.iter().map(|node| node.op.initial_value()).collect(),
@@ -421,8 +438,9 @@ impl Arena {
 pub struct Plan {
     pub(crate) arena: usize,
     pub(crate) nodes: Vec<Node>,
-    /// the plan's result: one V
+    /// the plan's result: one V, and with some a second (`compile_with`)
     pub(crate) root: Id,
+    pub(crate) second: Option<Id>,
     pub(crate) original_ids: Vec<Id>,
     pub(crate) values: Vec<Value>,
     pub(crate) slots: Vec<Option<usize>>,
@@ -542,7 +560,9 @@ impl Plan {
                 }
             }
         }
-        boundaries[self.root] |= !self.nodes[self.root].sample;
+        for id in [Some(self.root), self.second].into_iter().flatten() {
+            boundaries[id] |= !self.nodes[id].sample;
+        }
         let mut next_slot = 0;
         self.slots = boundaries
             .iter()
@@ -589,6 +609,7 @@ impl Plan {
             }
         }
         self.root = same[self.root];
+        self.second = self.second.map(|id| same[id]);
     }
 
     /// The graph is lazy: a pixel's node belongs to the innermost scope that holds everything that reads it, so that what
@@ -603,7 +624,7 @@ impl Plan {
             if !node.sample {
                 continue;
             }
-            if id == self.root {
+            if id == self.root || Some(id) == self.second {
                 home[id] = None;
             } else if !read[id] {
                 self.nodes[id].idle = true; // (shared: nothing it reads is read for its sake)

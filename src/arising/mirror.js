@@ -212,7 +212,7 @@ fn landMirrored(p: vec2f, level: f32, r: vec3f, spread: f32) -> vec4f {
   // All of it is seen through the air once, from as far as it is on the mean: the air works out the sky at the horizon, dear
   // even to carry. (The eye's night comes with the water's own colour.)
   let far = mix(tree, s, ground / stand.a);
-  return vec4f(air_evaluate(stand.rgb / stand.a, north(vec3f(way.x * far, level + tanE * far, way.y * far))), stand.a);
+  return vec4f(hazed(hazeAt(north(vec3f(way.x * far, level + tanE * far, way.y * far))), stand.rgb / stand.a), stand.a);
 }`;
 
 /**

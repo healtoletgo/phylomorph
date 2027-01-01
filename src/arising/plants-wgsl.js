@@ -348,12 +348,12 @@ fn lightAt(at: vec3f, plant: Plant, leaf: bool, on: vec3f, shoot: f32) -> Light 
     let meadow = lightOn(vec3f(0.0, 1.0, 0.0), land, 0.0, place) * max(sunward.y, 0.0);
     sky += meadow * vec3f(0.17, 0.18, 0.07) * exp(-max(at.y - foot.y, 0.0) / (0.6 * plant.height));
   }
-  // both as they are after the air between (weathered is a multiple of the colour and a sum)
+  // both as they are after the air between
   // (a leaf hides nothing behind it, so the mist before it is mixed in here: mist.js)
   let mist = mistBefore(place);
-  let dry = weathered(vec3f(0.0), place);
-  let clear = (weathered(vec3f(1.0), place) - dry) * (1.0 - mist.a);
-  let air = mix(dry, mist.rgb, mist.a);
+  let haze = hazeAt(place);
+  let clear = haze.arrives * (1.0 - mist.a);
+  let air = mix(haze.adds, mist.rgb, mist.a);
   return Light(sun * clear, sky * clear, air, round_);
 }
 fn pieceOf(place: u32) -> u32 {
@@ -421,8 +421,14 @@ fn pieceOf(place: u32) -> u32 {
   var sideB: vec3f;
   var wide = halves;
   var o: Lit;
-  // (asked for once, by a leaf in its middle and by wood at its beginning: each call is written out in full by the compiler)
-  var one = lightAt(select(a, mid, leaf), plant, leaf, piece.on.xyz, shoot);
+  // a leaf's light is that in its middle, and wood has one at each end (written once, in a loop: the compiler writes each
+  // call out in full, and this is the longest)
+  var one: Light;
+  var two: Light;
+  for (var end = 0; end < select(2, 1, leaf); end++) {
+    let its = lightAt(select(select(a, mid, leaf), b, end == 1), plant, leaf, piece.on.xyz, shoot);
+    if end == 0 { one = its; } else { two = its; }
+  }
   if leaf {
     // one under two pixels wide is drawn two wide, and thinner by as much
     let k = max(1.0, px / halves.x);
@@ -447,7 +453,6 @@ fn pieceOf(place: u32) -> u32 {
     o.light = vec4u(paintIn(tint * one.sun), paintIn(tint * one.sky), paintIn(through * one.sun), paintIn(one.air + glow));
     o.rest = pack2x16float(vec2f(0.0, px));
   } else {
-    let two = lightAt(b, plant, false, piece.on.xyz, shoot);
     sideA = normalize(cross(piece.on.xyz, normalize(-a)) + vec3f(1e-6, 0.0, 0.0));
     sideB = normalize(cross(unpacked(shoot), normalize(-b)) + vec3f(1e-6, 0.0, 0.0));
     o.look = vec4u(which + 128u * number, of_, paintIn(0.5 * (one.air + two.air)),

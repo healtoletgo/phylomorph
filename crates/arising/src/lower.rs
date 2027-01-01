@@ -76,6 +76,21 @@ impl Plan {
 }}\n",
             ));
         }
+        if needs(|op| matches!(op, Op::Noise)) {
+            // noise.rs, `lattice`: the corners of a cell at once, itself, the next east, the next north and both
+            code.push_str(&format!(
+                "fn {prefix}lattice_noise(x:f32,y:f32)->f32 {{
+ let i=floor(vec2f(x,y)); let t=smoothstep(vec2f(0.0),vec2f(1.0),vec2f(x,y)-i);
+ let a=vec2u(vec2i(vec2f(i.x,i.x+1.0)))*0x9e3779b1u; let b=vec2u(vec2i(vec2f(i.y,i.y+1.0)))*0x85ebca77u;
+ var h=a.xyxy ^ b.xxyy;
+ h=(h^(h>>vec4u(16u)))*0x7feb352du;
+ h=(h^(h>>vec4u(15u)))*0x846ca68bu;
+ let c=vec4f((h^(h>>vec4u(16u)))>>vec4u(8u))/16777216.0;
+ let row=c.xz+(c.yw-c.xz)*t.x;
+ return row.x+(row.y-row.x)*t.y;
+}}\n",
+            ));
+        }
         if needs(|op| matches!(op, Op::Div)) {
             writeln!(
                 code,
@@ -110,18 +125,28 @@ impl Plan {
             )
             .unwrap();
         }
-        if needs(|op| matches!(op, Op::Attribute)) {
-            writeln!(
-                code,
-                "fn {prefix}evaluate(sample_point:vec3f, sample_data:vec3f)->vec3f {{"
-            )
-            .unwrap();
+        let gives = if self.second.is_some() {
+            writeln!(code, "struct {prefix}Two {{ first: vec3f, second: vec3f }}").unwrap();
+            format!("{prefix}Two")
         } else {
-            writeln!(code, "fn {prefix}evaluate(sample_point: vec3f) -> vec3f {{").unwrap();
-        }
+            "vec3f".to_owned()
+        };
+        let data = if needs(|op| matches!(op, Op::Attribute)) {
+            ", sample_data: vec3f"
+        } else {
+            ""
+        };
+        writeln!(
+            code,
+            "fn {prefix}evaluate(sample_point: vec3f{data}) -> {gives} {{"
+        )
+        .unwrap();
         let mut opened = vec![false; self.scopes.len()];
         self.emit_scope(&mut code, None, prefix, &mut opened);
-        let output = self.symbol(self.root);
+        let mut output = self.symbol(self.root);
+        if let Some(second) = self.second {
+            output = format!("{gives}({output}, {})", self.symbol(second));
+        }
         writeln!(code, "  return {output};\n}}").unwrap();
         code
     }
@@ -176,6 +201,7 @@ impl Plan {
                     Op::Atan2 => format!("atan2({},{})", arg(0), arg(1)),
                     Op::Floor => format!("floor({})", arg(0)),
                     Op::Hash => format!("{prefix}lattice_hash({},{})", arg(0), arg(1)),
+                    Op::Noise => format!("{prefix}lattice_noise({},{})", arg(0), arg(1)),
                     Op::Lookup(name, count, _) => {
                         let args: Vec<String> = (0..count).map(arg).collect();
                         format!("{name}({})", args.join(", "))

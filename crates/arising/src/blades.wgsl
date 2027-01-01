@@ -89,9 +89,8 @@ fn meadowLit(out: ptr<function, Shown>, first: bool, t: f32, n: vec3f, root: vec
     if !first { return; }
     let ground = smoothstep(0.0, 0.15, dot(normal, sun));
     let air = air_evaluate(vec3f(0.0), root);
-    let clear = air_evaluate(vec3f(1.0), root) - air;
-    (*out).light = vec4u(packLight(clear * fill_evaluate(n)), packLight(clear * direct_evaluate(vec3f(0.0)) * ground),
-        packLight(air), (*out).light.w);
+    (*out).light = vec4u(packLight(air.first * fill_evaluate(n)), packLight(air.first * direct_evaluate(vec3f(0.0)) * ground),
+        packLight(air.second), (*out).light.w);
 }
 @fragment fn blade_fs(in: Shown) -> @location(0) vec4f {
     let t = in.how.x;
