@@ -6,12 +6,12 @@ const PICTURES: [file: string, alt: string, caption: string][] = [
   [
     'behind',
     'By day: two long rocks lie behind the curve of the green hill that the person sits on, and a tuft of grass grows on the hill before them.',
-    '<b>1 January, 07:00. The hill is before the rock.</b> A rock was painted whole, with the part that is under the ground too, so it lay on top of the hill. Now each rock is cut off where the ground first comes before it, seen from where one sits. A tuft of grass whose place was hidden grows on the hill instead.',
+    '<b>1 January, 06:50. The hill is before the rock.</b> A rock was painted whole, with the part that is under the ground too, so it lay on top of the hill. Now each rock is cut off where the ground first comes before it, seen from where one sits. A tuft of grass whose place was hidden grows on the hill instead.',
   ],
   [
     'touched',
     'At night: a rock that was just touched is lit white from the place, and the light runs over the grass round it.',
-    '<b>07:05. What is touched answers.</b> The ring of light that runs out from a touch goes over paper too: round a tree, over a rock, and along the meadow.',
+    '<b>06:52. What is touched answers.</b> The ring of light that runs out from a touch goes over paper too: round a tree, over a rock, and along the meadow.',
   ],
   [
     'directions',
