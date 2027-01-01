@@ -21,6 +21,8 @@ const [SETTLES, SETS_OFF] = [1.5, 0.3];
 /** a way from one pose to another */
 export interface Way {
   seconds: number;
+  /** when it is in each of the poses it goes by, seconds, if it goes by any */
+  ends?: readonly number[];
   at: (seconds: number) => Pose;
 }
 
@@ -62,7 +64,7 @@ function endsOf(
   if (!from) return { first: null, by: [], passes: [] };
   const by = trip?.to.by.slice(0, -1) ?? [];
   return {
-    passes: compared ? [] : passesOf(trip?.to),
+    passes: compared ? null : passesOf(trip?.to),
     first: midway && !compared ? `midway to ${from}` : from,
     // (outside a pack each of several ways goes through poses of its own)
     by: compared && !packed ? [] : choosing ? null : by,

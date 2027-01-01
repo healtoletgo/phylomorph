@@ -17,7 +17,6 @@ import { clocking, moves, oneAtTheEnd, onward, pressed, type Timed } from './clo
 import { copying } from './copying.ts';
 import { sayFinishing, showEnds } from './ends.ts';
 import { checkPlaced } from './filter.ts';
-import { type Stage, stageOn } from './gl.ts';
 import { beginsIn, going, type Library } from './going.ts';
 import { type Around, packsOn } from './keeping.ts';
 import { endLoading, type Listed, readTake } from './list.ts';
@@ -28,6 +27,7 @@ import { player } from './player.ts';
 import { poseFrom, takeFrom } from './provenance.ts';
 import { sideBySide } from './sides.ts';
 import { sheets } from './small.ts';
+import { type Stage, stageOn } from './stage.ts';
 import type { Sight } from './webcam.ts';
 
 addEventListener('error', (e) => say(`The page failed: ${e.message}. Load it again.`));
@@ -83,12 +83,11 @@ function mirroring(stage: Stage): void {
     element('picture').classList.toggle('mirrored', mirror.checked);
   };
 }
-/** all of it painted, as Arising's painted look has it */
+/** all of it painted, or as it is: Arising's two looks */
 function painting(stage: Stage): void {
   const painted = element<HTMLInputElement>('painted');
   painted.onchange = () => {
     stage.painted(painted.checked);
-    element('scene').classList.toggle('painted', painted.checked);
   };
 }
 const KINDS = ['poses', 'takes', 'webcam'] as const;
@@ -222,7 +221,8 @@ function sayPose(
     },
   );
   const pair = trip.between();
-  if (pair && compared) entitle(`${named(pair.from)} → ${named(pair.to)}`, '');
+  // (which side it is, is on a button where there is one way)
+  if (pair && compared) entitle(named(pair.to), '');
 }
 type Opened = Library & Pick<PackAlone, 'offers'>;
 const json = async <T>(url: string): Promise<T> => (await (await get(url)).json()) as T;
@@ -374,7 +374,7 @@ async function start(): Promise<void> {
   };
   const sayMove = (): void => {
     sayPose(trip, all.from, sides.asked(), takes ?? [], played);
-    showEnds(trip.ends(), sides.asked());
+    showEnds(trip.ends());
   };
   async function pick(t: Listed, seconds = 0, plays = true): Promise<void> {
     const mine = ++picked;

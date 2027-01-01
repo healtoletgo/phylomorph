@@ -35,8 +35,6 @@ const thresholds = Float64Array.from({ length: bins }, (_, i) => {
 /** @param {Float32Array} heights @param {number} eyeHeight metres the Eye is over the ground it stands on */
 export function packGrid(heights, eyeHeight) {
   if (heights.length !== heightCount) throw new Error('Unexpected terrain grid dimensions');
-  if (!(Number.isFinite(eyeHeight) && eyeHeight > 0))
-    throw new RangeError(`The Eye is ${eyeHeight} m over the ground. Give eyeHeight in metres, over 0.`);
   const packed = new Float32Array(gridBytes() / Float32Array.BYTES_PER_ELEMENT);
   packed.set(heights);
   for (let i = 0; i <= rings; i++) packed[radiusStart + i] = r0 * Math.expm1(i * du);
@@ -54,6 +52,15 @@ export function packGrid(heights, eyeHeight) {
     }
   }
 
+  return seenFrom(packed, eyeHeight);
+}
+
+/** What of a packed grid hangs on how high the Eye is, worked out again in place for another height: 1 ms on a Mac for level ground.
+ * @param {Float32Array} packed @param {number} eyeHeight metres over the ground it stands on
+ * @param {boolean} [isLevel] whether the ground is, so that every bearing sees the same */
+export function seenFrom(packed, eyeHeight, isLevel = false) {
+  if (!(Number.isFinite(eyeHeight) && eyeHeight > 0))
+    throw new RangeError(`The Eye is ${eyeHeight} m over the ground. Give eyeHeight in metres, over 0.`);
   // Both interpolants stay below the largest of the four corner heights.
   // Use the nearer radius for a positive rise and the farther one for a drop.
   packed[eyeAt] = packed[0] + Math.fround(eyeHeight);
@@ -63,7 +70,7 @@ export function packGrid(heights, eyeHeight) {
     const radius = packed[radiusStart + i + Number(rise < 0)];
     return radius === 0 ? 3.4e38 : rise / radius;
   }
-  for (let j = 0; j < columns; j++) {
+  for (let j = 0; j < (isLevel ? 1 : columns); j++) {
     const next = (j + 1) % columns;
     let bin = 0;
     const offset = horizonStart + j * bins;
@@ -88,6 +95,11 @@ export function packGrid(heights, eyeHeight) {
     // the below-eye case, where the slope approaches zero farther out.
     const tail = low - eye;
     packed[sectorStart + j] = Math.max(sector, tail / packed[radiusStart + rings], tail / 60000);
+  }
+  for (let j = 1; isLevel && j < columns; j++) {
+    packed.copyWithin(horizonStart + j * bins, horizonStart, horizonStart + bins);
+    packed.copyWithin(blockStart + j * blocks, blockStart, blockStart + blocks);
+    packed[sectorStart + j] = packed[sectorStart];
   }
   return packed;
 }

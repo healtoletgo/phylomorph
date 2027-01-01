@@ -30,11 +30,6 @@ const [canvas, slider, chosen, play] = [
   one('#pose', HTMLSelectElement),
   one('#play', HTMLButtonElement),
 ];
-const fitted = () => {
-  canvas.width = canvas.clientWidth * devicePixelRatio;
-  canvas.height = canvas.clientHeight * devicePixelRatio;
-};
-fitted();
 let [from, to] = [query.get('from') ?? 'Standing at ease', query.get('pose') ?? 'Lotus'];
 const text = `world {
   eyeHeight = ${number('eye', 1.7)}m
@@ -47,18 +42,16 @@ const [scene, pack] = await Promise.all([
     .then((answer) => answer.json())
     .then((listed) => openPack([from, to], listed, (name) => unpacked(`packs/${name}`))),
 ]);
-Object.assign(scene.view, { tilt: number('tilt', -19), fov: number('fov', 40) });
+scene.change({
+  view: { tilt: number('tilt', -19), fov: number('fov', 40), look: query.get('look') ?? 'painted' },
+});
 const [someone] = scene.people;
 let way = pack.way(from, to);
 /** when play was pressed, by the page's clock, less how far along it was; null: it stands @type {number | null} */
 let began = null;
 function show() {
-  const { p, q } = way.at(Number(slider.value));
-  scene.bodies.give(0, {
-    ...{ p, q, facing: someone.facing },
-    where: { x: someone.x, z: someone.z, up: number('up', 0) },
-  });
-  scene.draw();
+  const where = { x: someone.x, z: someone.z, up: number('up', 0) };
+  scene.change({ people: [{ pose: way.at(Number(slider.value)), facing: someone.facing, where }] });
 }
 function step(/** @type {number} */ now) {
   if (began === null) return;
@@ -101,16 +94,9 @@ play.onclick = () => {
   began = null;
   play.textContent = 'Play';
 };
-window.addEventListener('resize', () => {
-  fitted();
-  show();
-});
 show();
 // (raised after it has opened: the same picture as of one that opened there)
-if (query.has('then')) {
-  scene.stand(number('then', 1.7));
-  show();
-}
+if (query.has('then')) scene.change({ eyeHeight: number('then', 1.7) });
 await scene.target.idle();
 const { began: first, kernel, renderer, person } = scene.times;
 const ms = {

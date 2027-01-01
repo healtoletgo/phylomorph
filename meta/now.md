@@ -1,6 +1,6 @@
 # Now
 
-**Written by** Claude, 2027-01-01, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. It is moving the movement page onto `level.js` (`mudra-show`); the lead checks and merges, and Mudra asks Shawn its own questions. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
+**Written by** Claude, 2027-01-01, on `main`. **Mudra** (Claude) is at work: `scripts/movement/`, `tests/movement.test.js`, recordings in `refs/mocap/`: leave them. Its page is drawn by `level.js`; it commits on `mudra-show`, the lead checks and merges, and Mudra asks Shawn its own questions. NVIDIA's Kimodo files are never committed. All of it: `refs/mocap/HANDOFF-mudra.md`, on this Mac only.
 
 ## First: the Painted look (Shawn, 31 December)
 

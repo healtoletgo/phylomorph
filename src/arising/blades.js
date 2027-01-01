@@ -690,7 +690,8 @@ export async function createBlades(device, code, grid, shadow, cover, stirs, for
     listed = listCells(view, [view[18], view[19]], terrain);
     const listEnd = performance.now();
     stats.listMs = listEnd - listStart;
-    if (listed.cells.byteLength > instanceBytes) {
+    // (there may be none where one looks first, and a buffer is needed all the same)
+    if (!instances || listed.cells.byteLength > instanceBytes) {
       if (instances) gpu.free(instances);
       instanceBytes = Math.max(listed.cells.byteLength, 1024) * 2;
       instances = gpu.buffer({

@@ -33,6 +33,14 @@ const POLICY = [
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join('; ');
+/** Phylomorph's library as npm run arising builds it, and what its files are */
+const LIBRARY = fileURLToPath(new URL('../../docs/phylomorph/arising', import.meta.url));
+const TYPES: Record<string, string> = {
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+  '.wasm': 'application/wasm',
+  '.form': 'text/plain; charset=utf-8',
+};
 const here = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
 /** the models the page asks for: the source each is fetched with, and its file */
 const MODELS: Record<string, [source: string, file: string]> = {
@@ -217,6 +225,8 @@ export async function pageScripts(): Promise<Record<'main' | 'worker' | 'mainMap
     entryPoints: { main: here('page/main.ts'), worker: here('page/worker.ts') },
     outdir: '/',
     ...{ bundle: true, format: 'esm', target: 'es2023', write: false, sourcemap: 'linked', minify: true },
+    // (the library is brought by its address, as another website would: stage.ts)
+    external: ['/arising/*'],
     alias: { 'mediapipe-vision': '@mediapipe/tasks-vision' },
   });
   const made = (name: string): Uint8Array => {
@@ -271,6 +281,15 @@ export async function show(given: string[]): Promise<void> {
     '/stood.bin': ['application/octet-stream', once(bytesOf(stoodOf(body, wholeLibrary().poses)))],
     '/takes.json': ['application/json', () => JSON.stringify({ ...seenTakes(), generates: !lan && hasKimodo() })],
   };
+  // (the library that draws the page)
+  const built = fs.existsSync(LIBRARY) ? fs.readdirSync(LIBRARY, { recursive: true, withFileTypes: true }) : [];
+  for (const file of built.filter((one) => one.isFile())) {
+    const at = path.join(file.parentPath, file.name);
+    const type = TYPES[path.extname(file.name)] ?? 'application/octet-stream';
+    fixed[`/arising/${path.relative(LIBRARY, at)}`] = [type, once(fs.readFileSync(at))];
+  }
+  if (!Object.hasOwn(fixed, '/arising/level.js'))
+    throw new Error(`Phylomorph's library, which draws the page, is not in ${LIBRARY}. Run npm run arising first.`);
   for (const { name, told, stood } of packsAlone(body)) {
     // (as `answer` reads an address, with a space for its %20)
     const file = `/packs/${name}`;
