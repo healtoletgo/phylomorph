@@ -4,6 +4,26 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'painted',
+    'Evening: olive trees, boulders and mountains made of a few flat pieces of painted paper, with the paper’s rough grain showing.',
+    '<b>20:50. Painted paper, in flat pieces.</b> Shawn found the last version too smooth, like computer graphics, and gave a picture to aim for. Every tree, rock and mountain is now a few flat pieces with straight sides, each one colour. All of it is on rough, brushed paper.',
+  ],
+  [
+    'painted-day',
+    'The same view by day, with fresh greens, white snow and pale violet shade on the mountains.',
+    '<b>20:50. By day.</b>',
+  ],
+  [
+    'painted-side',
+    'Cedars whose pieces wind up round them, birches on a hill, and the river.',
+    '<b>20:50. Turned to the birches and cedars.</b>',
+  ],
+  [
+    'painted-night',
+    'The same pieces by moonlight, with glowing lines on the rocks and an aurora above.',
+    '<b>20:50. At night.</b>',
+  ],
+  [
     'cast',
     'Pines, rocks and a seated person on a meadow, each laying a soft plain shadow on the grass to its left.',
     '<b>18:55. Shadows on the ground.</b> Trees, rocks and the person lay shadows on the land, away from the real sun. They are whole shapes, with no gaps between leaves.',
@@ -173,23 +193,25 @@ export const paper = () =>
 ${pictures.join('\n')}
 <h2 id="stands">Where it stands</h2>
 <h3>Works now</h3>
-<ul><li>The land in 11 sheets, one behind another, with rock, snow, woods and water as papers laid in them.</li>
-<li>Each tree as flat papers: one for its crown, and one for each trunk with its largest limbs. The wind sways them a little.</li>
-<li>Rocks and the person, cut from their own outlines in the scene. The person still moves and breathes.</li>
-<li>Light and shade from the scene’s own sun and moon. Each hill, crown, trunk, rock, mountain and person goes smoothly from light to dark, by which way it really faces. The contrast is stronger than the scene’s own.</li>
+<ul><li>The near land in five sheets, one behind another, brushed in olive, sage and ochre, with water laid in them.</li>
+<li>Crowns, rocks, hills and mountains as flat pieces with straight sides. Each is one colour, by which way it really faces the scene’s own sun or moon. Where two meet, one lies over the other.</li>
+<li>Each tree’s outline comes from its own rough shape. Its trunks and largest limbs are three flat strips each. The wind sways them a little.</li>
+<li>One rough, brushed paper under everything but the sky.</li>
+<li>The person, who still moves and breathes, shaded in a few values.</li>
 <li>Shadows on the ground. Paper asks the scene’s own map of where its light reaches, which is made again only when the light or what stands there changes. Mountains take none.</li>
 <li>Hills that turn blue with distance. This is the scene’s own air, not something paper adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
-<li>Very faint shadows on forms and near land, and never on the sky.</li>
 <li>The scene’s own sky, unchanged: clouds, moon, stars and aurora.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 2.1 ms, of which about 0.4 is the shadows on the ground. This morning it took 2.9, and the scene as it is takes 6.4. Some 0.7 ms of the 2.1 is there even when nothing is drawn. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 ms, where the smooth version took 2.1. This morning it took 2.9, and the scene as it is takes 6.4. Some 0.85 ms of the 1.6 is there even when nothing is drawn. All the trees, rocks and the person together are about 0.1. It has not been measured on a phone.</p>
+<p>It is cheap because a piece is worked out once for each of its corners, not at every pixel. The paper’s texture is one small tile, painted once.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
 <ul><li><b>Everything is built first.</b> Opening made 854,042 pieces of plants, twigs and leaves among them. Paper then asks 92 trees for their rough shapes again, which takes about a third of a second in the background. The grass, the bark and every other program of the detailed scene are made too, and they stay in memory.</li>
 <li><b>Which trees to ask is read from the detailed scene’s table,</b> so that has to be built before paper can ask anything.</li>
 <li><b>What to leave out is a rule written by hand.</b> Paper keeps the plants that have a trunk and drops the rest. Asked “what of you shows at this size?”, a reed should answer “nothing” by itself.</li>
 <li><b>Layers are known by name.</b> A list in the drawing code says which of them paper replaces. A new kind of form would have to be added to it.</li>
-<li><b>Rocks and the person go through full detail.</b> Each is drawn from its detailed shape and then traced, the person again for every picture.</li>
+<li><b>Rocks and the person go through full detail.</b> Each rock is drawn once from its detailed shape, and its pieces are cut from that picture. The person is drawn and traced again for every picture.</li>
+<li><b>A mountain’s pieces follow its ridge by a rule.</b> Under each straight side of the ridge hangs a piece turned the way that side leans. Its lower pieces face as the land does there, but where they are divided is chance.</li>
 <li><b>The land’s distances and tints are fixed numbers</b> that suit this one scene.</li></ul>
 <p>Three parts already work as they should. <b>Each tree is asked for its own rough shape:</b> its form is told that nothing smaller than about a fifteenth of its height is worth making, and paper takes the outline of what comes back. This was a guess until now. The land is asked only how high it is at certain points. The sky is drawn only where no paper hides it.</p>
 <p><b>What would make it right:</b> a look says how fine it needs things, and each form answers at that size with its outline, its colour and where it stands. Trees do this now, when paper asks them. The page does not yet ask that way when it opens. If it did, opening in paper need never make a leaf. That part is a proposal, and it is not built.</p>

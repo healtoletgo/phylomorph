@@ -26,20 +26,24 @@ is named in the messages, never left out silently.
   bearing. Near sheets are dark and far ones pale, with other papers laid in: white where the snow lies, blue where there is water,
   and a darker paper on the sides turned from the light.
 - **A tree** is asked for its rough shape: its own program is run with a coarse `finest`, and gives a crown's volume (its reach at 20
-  heights and 24 ways round), its trunks and their largest limbs (`plant-rough.ts`). The crown is one paper of one colour; each
-  trunk with its limbs is another, those behind darker. Grass, flowers, reeds, ferns and shrubs are left out, and not worked out
+  heights and 24 ways round), its trunks and their largest limbs (`plant-rough.ts`). Its crown is cut into pieces that wind up round
+  it; each trunk with its limbs is another paper, those behind darker. Grass, flowers, reeds, ferns and shrubs are left out, and not worked out
   for any picture.
-- **Light and shade** (Shawn, 31 December): each paper goes smoothly from light to dark, by how its form is turned to the scene's
-  sun or moon, with more contrast than there really is (`metBy`, `SHADED`, `SUNNY`). Two flat papers to a form, tried first, were
-  too binary. Which way each faces is its own: the land's slopes (`facings`), the crown's volume (`facesOf`), the rock's and the
-  person's shape. Shadows along papers' edges are barely there (`SHADE` 0.035).
+- **Pieces** (Shawn, 31 December: smooth shading looked like computer graphics; he gave a painted picture to aim for). A crown, a rock and
+  a mountain are each cut once into a few flat pieces with straight sides (`paper-pieces.js`), and drawn as triangles: one colour a
+  piece, worked out at its corners and never at a pixel. Which way each faces is its own: the crown's volume (`facesOf`), the rock's
+  picture, the land's slopes (`facings`) and the lean of the ridge over it. A triangle runs from a piece's middle to one side, so a
+  pixel knows how far that side is: for its soft edge, and the shade of the piece that lies over it.
+- **The lens bends long lines**, so a mountain's sides are split short, and two pieces always end a shared side in one place. Else
+  gaps show between them.
+- **The paper itself** is one tile of brush strokes and grain (`paper-tooth.js`), fixed to the directions one looks in. Strokes of olive,
+  sage and ochre on the land come from it too.
 - **Shadows on the ground** (Shawn, 31 December) are the scene's own map of them (`shadow.js`, `groundPast`), asked for each place on the
   near land by how far off it is (`facings`, last number). Paper asks for whole shapes (`encode`, `plain`): no gaps in a crown.
 - **The air** is the scene's own (`visibility`), and paper adds none.
 - **Rocks and people** have the outline that the scene's own have.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.
 - **The wind** bends a tree's sheet from its foot.
-- **Shadow** falls from each sheet on what lies close behind it, tight, faint, and away from the light. It never falls on the sky.
 - **A sheet has one depth.** A form stands before it or behind it, and is never sliced by it.
 - **The sky, the clouds, the moon and the stars** are the scene's own, unchanged.
 

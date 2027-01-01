@@ -6,28 +6,29 @@ import { LAID as BLEND, FORMAT } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { message } from './messages.js';
 import { programAt, withMore } from './painted.ts';
-import { cutLand, ENDS, FACE_HIGH, FACE_ROUND, facings, isTree, ROUND, SHEETS } from './paper-cut.js';
+import { cutLand, ENDS, FACE_HIGH, FACE_ROUND, facings, HILLS, isTree, ROUND, SHEETS } from './paper-cut.js';
+import { crownPieces, FACET, rangePieces, rockPieces } from './paper-pieces.js';
+import { TOOTH } from './paper-tooth.js';
 import {
   CARD_NUMBERS,
   CARD_WGSL,
-  CROWN_CORNERS,
   CROWN_NUMBERS,
+  FORM_WGSL,
   LAND_WGSL,
+  RANGE_WGSL,
+  ROCK_NUMBERS,
   STEPS,
-  TREE_WGSL,
   WOOD_CORNERS,
   WOOD_NUMBERS,
 } from './paper-wgsl.js';
 import { LAID as BODY, BUFFERS } from './people.js';
 import { pictures, shrinking } from './pictures.js';
-import { FACES, FACES_UP, HEIGHTS, PLANT, WAYS } from './plant-looks.ts';
+import { HEIGHTS, PLANT, WAYS } from './plant-looks.ts';
 import { estuary } from './shape.js';
 import { ask } from './worker.js';
 
 /** sheets of their own at most: a tree and a rock less high than this, a metre out, are left to the land's */
 const [TREES, ROCKS, HIGH, HUGE] = [100, 60, 0.035, 0.02];
-/** the farthest of the land's sheets that a form's shadow falls on */
-const NEAR_LAND = 4;
 const [SIDE, PERSON] = [128, 512];
 const CLEAR = [0, 0, 0, 0];
 
@@ -65,60 +66,50 @@ fn marked(c: Laid, foot: vec2f) -> vec4f {
   return vec4f(select(0.0, 1.0, c.facing.w > 0.0), 0.5 + 0.5 * on, 1.0);
 }`;
 
-/** How a sheet, its shadow and the land are laid. While it is paper the picture's alpha says where a form lies: 0 on the land
- * and the sky. A shadow multiplies what is there; where it gives its own strength as its alpha and there is no form, the rest
- * is added back, and nothing is changed. @type {Record<string, GPUBlendState>} */
+/** How the land and a form are laid. While it is paper the picture's alpha says where a form lies: 0 on the land and the sky.
+ * @type {Record<string, GPUBlendState>} */
 const LAY = {
   land: { color: BLEND.over.color, alpha: { srcFactor: 'zero', dstFactor: 'zero' } },
   form: { color: BLEND.over.color, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } },
-  shadow: {
-    color: { srcFactor: 'dst', dstFactor: 'src-alpha-saturated' },
-    alpha: { srcFactor: 'zero', dstFactor: 'one' },
-  },
 };
 
 /** @param {import('./light.js').LayerContext} context @param {any} bodies */
 async function pipelinesOf({ device, code, layout, formats, stats }, bodies, programs) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const both = VERTEX | FRAGMENT;
-  const unfiltered = /** @type {const} */ ({ sampleType: 'unfilterable-float' });
-  const land = device.createBindGroupLayout({
-    label: 'Arising paper land',
-    entries: [
-      { binding: 0, visibility: FRAGMENT, texture: unfiltered },
-      { binding: 1, visibility: FRAGMENT, texture: unfiltered },
-      { binding: 2, visibility: FRAGMENT, buffer: {} },
-      { binding: 3, visibility: FRAGMENT, texture: unfiltered },
-    ],
-  });
-  const card = device.createBindGroupLayout({
-    label: 'Arising paper',
-    entries: [
-      { binding: 0, visibility: both, buffer: { type: 'read-only-storage' } },
-      { binding: 1, visibility: FRAGMENT, texture: unfiltered },
-      { binding: 2, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
-      { binding: 3, visibility: FRAGMENT, sampler: {} },
-    ],
-  });
-  const tree = device.createBindGroupLayout({
-    label: 'Arising paper trees',
-    entries: [
-      { binding: 0, visibility: both, buffer: { type: 'read-only-storage' } },
-      { binding: 1, visibility: FRAGMENT, texture: unfiltered },
-      { binding: 2, visibility: both, buffer: { type: 'read-only-storage' } },
-      { binding: 3, visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
-      { binding: 4, visibility: FRAGMENT, sampler: {} },
-    ],
-  });
+  /** @type {(label: string, entries: Omit<GPUBindGroupLayoutEntry, 'binding'>[]) => GPUBindGroupLayout} */
+  const layoutOf = (label, entries) =>
+    device.createBindGroupLayout({
+      label,
+      // (and the paper itself: paper-tooth.js)
+      entries: [
+        ...entries.map((entry, binding) => ({ ...entry, binding })),
+        { binding: 8, visibility: FRAGMENT, texture: {} },
+        { binding: 9, visibility: FRAGMENT, sampler: {} },
+      ],
+    });
+  const map = { visibility: FRAGMENT, texture: { sampleType: /** @type {const} */ ('unfilterable-float') } };
+  const list = { visibility: both, buffer: { type: /** @type {const} */ ('read-only-storage') } };
+  const numbers = { visibility: both, buffer: {} };
+  const land = layoutOf('Arising paper land', [map, map, numbers, map]);
+  const range = layoutOf('Arising paper mountains', [list, map, numbers]);
+  const form = layoutOf('Arising paper', [list, list, list, list]);
+  const card = layoutOf('Arising paper people', [
+    list,
+    map,
+    { visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
+    { visibility: FRAGMENT, sampler: {} },
+  ]);
   const one = device.createBindGroupLayout({
     label: 'Arising paper cut',
     entries: [{ binding: 0, visibility: both, buffer: {} }],
   });
   const { NOISE } = await import('./noise.js');
-  const [landed, treed, carded, rocked, bodied] = await Promise.all([
+  const [landed, ranged, formed, carded, rocked, bodied] = await Promise.all([
     compileWGSL(device, 'Arising paper land', code + NOISE + LAND_WGSL(estuary.materials)),
-    compileWGSL(device, 'Arising paper trees', code + NOISE + TREE_WGSL(estuary.materials)),
-    compileWGSL(device, 'Arising paper', code + NOISE + CARD_WGSL(estuary.materials, programs)),
+    compileWGSL(device, 'Arising paper mountains', code + NOISE + RANGE_WGSL(estuary.materials)),
+    compileWGSL(device, 'Arising paper', code + NOISE + FORM_WGSL(estuary.materials, programs)),
+    compileWGSL(device, 'Arising paper people', code + NOISE + CARD_WGSL(estuary.materials, programs)),
     compileWGSL(
       device,
       'Arising paper rocks',
@@ -140,7 +131,6 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
       ),
     ),
   ]);
-  const over = { depthWriteEnabled: false, depthCompare: /** @type {const} */ ('less') };
   const always = { depthWriteEnabled: true, depthCompare: /** @type {const} */ ('always') };
   const nearest = { depthWriteEnabled: true, depthCompare: /** @type {const} */ ('less') };
   // (a crown lies on its own trunk, at one depth with it)
@@ -160,7 +150,6 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
     stats.pipelineBuilds++;
     made.set(name + format, pipeline);
   };
-  const shaded = { blend: LAY.shadow };
   const strip = { primitive: { topology: 'triangle-strip' } };
   const corners = {
     buffers: [
@@ -171,12 +160,11 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
     ...formats.flatMap((format) => [
       make('mask', format, [layout, land], landed, ['whole', 'mask_fs'], { writeMask: 0 }, always),
       make('land', format, [layout, land], landed, ['whole', 'land_fs'], { blend: LAY.land }, always),
-      ...['crown', 'wood'].flatMap((name) => [
-        make(name, format, [layout, tree], treed, [`${name}_vs`, `${name}_fs`], { blend: LAY.form }, onto, strip),
-        make(`${name}Shade`, format, [layout, tree], treed, [`${name}Shade_vs`, 'shade_fs'], shaded, over, strip),
-      ]),
+      make('range', format, [layout, range], ranged, ['range_vs', 'range_fs'], { blend: LAY.land }, always),
+      make('crown', format, [layout, form], formed, ['crown_vs', 'piece_fs'], { blend: LAY.form }, onto),
+      make('stone', format, [layout, form], formed, ['rock_vs', 'rock_fs'], { blend: LAY.form }, onto),
+      make('wood', format, [layout, form], formed, ['wood_vs', 'wood_fs'], { blend: LAY.form }, onto, strip),
       make('card', format, [layout, card], carded, ['card_vs', 'card_fs'], { blend: LAY.form }, nearest, strip),
-      make('cardShade', format, [layout, card], carded, ['card_vs', 'shadow_fs'], { blend: LAY.shadow }, over, strip),
     ]),
     make('rock', 'rgba8unorm', [one], rocked, ['cut_vs', 'cut_fs'], {}, nearest, corners),
     make('person', 'rgba8unorm', [one, bodies.layout], bodied, ['cut_vs', 'cut_fs'], {}, nearest, { buffers: BUFFERS }),
@@ -186,11 +174,11 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
     if (!found) throw new Error(`Paper: nothing draws "${name}" in ${format}. The formats are ${formats.join(', ')}.`);
     return found;
   };
-  return { get, land, tree, card, one };
+  return { get, land, range, form, card, one };
 }
 
-/** The sheets' edges, and two rows more: how high the near land stands at each bearing, on which shadows fall, and how high
- * all of it does. */
+/** The sheets' edges, and two rows more: how high the near land stands at each bearing, behind which are the mountains,
+ * and how high all of it does. */
 function withGround(/** @type {Float32Array} */ edges) {
   const all = new Float32Array(edges.length + 8 * ROUND).fill(-1e9, edges.length);
   all.set(edges);
@@ -198,7 +186,7 @@ function withGround(/** @type {Float32Array} */ edges) {
     for (let c = 0; c < ROUND; c++) {
       const [near, any] = [edges.length + 4 * c, edges.length + 4 * (ROUND + c)];
       const top = edges[4 * (k * ROUND + c)];
-      if (k <= NEAR_LAND) all[near] = Math.max(all[near], top);
+      if (k < HILLS) all[near] = Math.max(all[near], top);
       all[any] = Math.max(all[any], top);
     }
   return all;
@@ -235,19 +223,10 @@ function filled(side) {
         out[i] = Math.max(out[i], side[a] + ((side[b] - side[a]) * (i - a)) / (b - a));
   return out.map((x, i) => side[i] + 0.25 * (x - side[i]));
 }
-/** A number from -1 to 1 as a half float's bits. */
-function halfOf(/** @type {number} */ x) {
-  const size = Math.abs(x);
-  const sign = x < 0 ? 0x8000 : 0;
-  if (size < 2 ** -14) return sign;
-  const power = Math.floor(Math.log2(size));
-  return sign + (power + 15) * 1024 + Math.min(1023, Math.round((size / 2 ** power - 1) * 1024));
-}
-/** Which way a crown faces, over all the Eye sees of it, from its lowest up and from its left: its volume's own slopes (east, up,
- * north), each a half float (a byte would step from one to the next). @param {import('./plant-rough.ts').Rough['crown']} crown @param {number[]} right to the right of who looks
- * (x, z) */
+/** Which way a crown faces at a place the Eye sees: its volume's own slopes (east, up, north).
+ * @param {import('./plant-rough.ts').Rough['crown']} crown @param {number[]} right to the right of who looks (x, z)
+ * @returns {(across: number, upward: number) => number[]} across: from -1 at its left; upward: from 0 at its lowest */
 function facesOf({ low, high, reach }, [rx, rz]) {
-  const out = new Uint16Array(4 * FACES * FACES_UP);
   const deep = (high - low) / HEIGHTS;
   /** its reach at a height and a way round, both between those it is known at */
   const at = (/** @type {number} */ h, /** @type {number} */ w) => {
@@ -258,21 +237,35 @@ function facesOf({ low, high, reach }, [rx, rz]) {
   };
   // (x and z go round from east by south: the Eye is a quarter turn on from its right)
   const toRight = Math.atan2(rz, rx);
-  for (let j = 0; j < FACES_UP; j++)
-    for (let i = 0; i < FACES; i++) {
-      const w = toRight + Math.acos((2 * (i + 0.5)) / FACES - 1);
-      const h = ((j + 0.5) / FACES_UP) * HEIGHTS - 0.5;
-      const r = Math.max(at(h, w), 0.1);
-      const round = (at(h, w + 0.3) - at(h, w - 0.3)) / (0.6 * r);
-      const up = (at(h + 1.5, w) - at(h - 1.5, w)) / (3 * deep);
-      const [c, s] = [Math.cos(w), Math.sin(w)];
-      // (over its top it is round, whatever its reach there)
-      const lid = Math.max(0, (j + 0.5) / FACES_UP - 0.75) * 3;
-      const n = [c + round * s, lid - up, -(s - round * c)];
-      const long = Math.hypot(...n);
-      out.set([...n.map((x) => halfOf(x / long)), 0], 4 * (j * FACES + i));
-    }
-  return out;
+  return (across, upward) => {
+    const w = toRight + Math.acos(Math.max(-1, Math.min(1, across)));
+    const h = upward * HEIGHTS - 0.5;
+    const r = Math.max(at(h, w), 0.1);
+    const round = (at(h, w + 0.3) - at(h, w - 0.3)) / (0.6 * r);
+    const up = (at(h + 1.5, w) - at(h - 1.5, w)) / (3 * deep);
+    const [c, s] = [Math.cos(w), Math.sin(w)];
+    // (over its top it is round, whatever its reach there)
+    const lid = Math.max(0, upward - 0.75) * 3;
+    const n = [c + round * s, lid - up, -(s - round * c)];
+    const long = Math.hypot(...n);
+    return n.map((x) => x / long);
+  };
+}
+/** How far a crown comes to the left and to the right at a share of its depth: one curve past all its heights, closed at both ends.
+ * @param {number[][]} own at each height @returns {(up: number) => number[]} */
+function sidesOf(own) {
+  const at = (/** @type {number} */ i) => own[Math.min(own.length - 1, Math.max(0, i))];
+  return (up) => {
+    const i = Math.floor(up * own.length);
+    const t = up * own.length - i;
+    const shares = [0.5 * (1 - t) ** 2, 0.75 - (t - 0.5) ** 2, 0.5 * t * t];
+    const two = [0, 1].map((side) => shares.reduce((sum, share, n) => sum + share * at(i - 1 + n)[side], 0));
+    const [under, over] = [up / 0.2, (1 - up) / 0.14].map((end) =>
+      Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, end)) ** 2)),
+    );
+    const middle = (two[0] + two[1]) / 2;
+    return two.map((side) => middle + under * over * (side - middle));
+  };
 }
 /** A tree as its papers are cut, in the order of the program's Crown and Wood. @param {Float32Array} row its own of the plants'
  * table (plant-pieces.ts, layPlants) @param {import('./plant-rough.ts').Rough} rough @param {any[]} matters */
@@ -318,12 +311,15 @@ function treeOf(row, { crown, wood, matters: first }, matters) {
     );
   };
   const foot = [x, y, -z];
+  const sides = sidesOf(left.map((l, h) => [-l * grown, rest[h] * grown]));
   return {
-    faces: facesOf(crown, [right, south]),
+    pieces: crownPieces(
+      { low: crown.low * grown, high: crown.high * grown, sides, faces: facesOf(crown, [right, south]) },
+      chance,
+    ),
     crown: (/** @type {number} */ depth) => [
       ...[...foot, depth, ...leaf, 0, ...(leaves.turns ? autumn : leaf), 0],
-      ...[height * grown, chance, crown.low * grown, crown.high * grown],
-      ...left.flatMap((l, h) => [-l * grown, rest[h] * grown]),
+      ...[height * grown, chance, sides(0.4)[1] - sides(0.4)[0], 0],
     ],
     wood: trunks.flatMap((trunk) =>
       wood
@@ -374,6 +370,46 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
   /** the plants' own table is made anew when others stand @type {Map<any, number>} */
   const tables = new Map();
   const paper = gpu.buffer({ label: 'Arising paper', size: 32, usage: UNIFORM | COPY_DST });
+  // the paper itself, made when it is first asked for
+  /** @type {GPUTexture | null} */
+  let tile = null;
+  const tiled = device.createSampler({
+    ...{ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' },
+    ...{ addressModeU: 'repeat', addressModeV: 'repeat' },
+  });
+  async function paperItself() {
+    /** @type {Uint8Array<ArrayBuffer>[]} */
+    const copies = await ask('paper-painted', 'Painting the paper itself', null);
+    const usage = TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
+    const made = gpu.texture({
+      ...{ label: 'Arising paper itself', format: 'rgba8unorm', size: [TOOTH, TOOTH] },
+      ...{ mipLevelCount: copies.length, usage },
+    });
+    for (const [mipLevel, data] of copies.entries()) {
+      const side = TOOTH >> mipLevel;
+      device.queue.writeTexture({ texture: made, mipLevel }, data, { bytesPerRow: 4 * side }, [side, side]);
+    }
+    return made;
+  }
+  /** What is in each pixel of these pictures. @param {GPUTexture} texture @param {number} count */
+  async function readBack(texture, count) {
+    const each = 4 * SIDE * SIDE;
+    const buffer = gpu.buffer({
+      ...{ label: 'Arising paper rocks', size: each * count },
+      usage: GPUBufferUsage.MAP_READ | COPY_DST,
+    });
+    const encoder = device.createCommandEncoder({ label: 'Arising paper rocks' });
+    encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: 4 * SIDE, rowsPerImage: SIDE }, [
+      SIDE,
+      SIDE,
+      count,
+    ]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    const all = new Uint8Array(buffer.getMappedRange()).slice();
+    gpu.free(buffer);
+    return Array.from({ length: count }, (_, i) => all.subarray(i * each, (i + 1) * each));
+  }
   const smoothly = device.createSampler({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' });
   /** what the outlines hang on: the land, what stands on it and how far that has grown */
   const cutFrom = () => {
@@ -467,6 +503,8 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const lines = await cutLand(ground, standing, new Set(trees), stale);
     const faces = lines && (await facings(ground, stale));
     if (!lines || !faces) return;
+    tile ??= await paperItself();
+    if (stale()) return;
     const kinds = plants.matters();
     const places = trees.map((i) => standing.plants.subarray(i * PLANT, (i + 1) * PLANT));
     const shapes = await roughs(plants.asked(), places);
@@ -479,21 +517,28 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
       .filter(({ angle }) => angle > HUGE)
       .sort((a, b) => b.angle - a.angle)
       .slice(0, ROCKS);
-    const stones = pictures(gpu, 'Arising paper rocks', SIDE, Math.max(1, rocks.length));
+    const stones = gpu.texture({
+      ...{ label: 'Arising paper rocks', format: 'rgba8unorm', size: [SIDE, SIDE, Math.max(1, rocks.length)] },
+      usage: RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
     const encoder = device.createCommandEncoder({ label: 'Arising paper rocks' });
     const depth = deep(SIDE);
-    const held = rocks.map(({ r, box, lay }, k) => {
+    const held = rocks.map(({ box, lay }, k) => {
       const [w, e, low, high, s, n] = box;
       const card = { foot: [(w + e) / 2, low, (s + n) / 2], half: Math.hypot(e - w, n - s) / 2, tall: high - low };
-      const clothes = painted(r);
-      cards.push({ ...card, layer: k, chance: formChance(r.number), clothes, from: 'rocks' });
       const uniform = uniformOf(card);
       cutOne(encoder, stones, k, depth, drawn.get('rock'), uniform.group, lay);
-      return uniform.buffer;
+      return { card, uniform };
     });
-    shrink(encoder, stones);
     device.queue.submit([encoder.finish()]);
-    for (const one of [...held, depth]) gpu.free(one);
+    const seen = await readBack(stones, Math.max(1, rocks.length));
+    for (const one of [...held.map(({ uniform }) => uniform.buffer), depth, stones]) gpu.free(one);
+    if (stale()) return;
+    for (const [k, { card }] of held.entries()) {
+      const chance = formChance(rocks[k].r.number);
+      const pieces = rockPieces({ ...card, chance }, seen[k], SIDE);
+      cards.push({ ...card, chance, pieces, clothes: painted(rocks[k].r), from: 'rocks' });
+    }
     const people = pictures(gpu, 'Arising paper people', PERSON, Math.max(1, things.people.length));
     const persons = things.people.map((/** @type {any} */ person, /** @type {number} */ i) => {
       const card = personAt(i);
@@ -519,67 +564,74 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
       device.queue.writeBuffer(buffer, 0, Float32Array.from(of.flatMap(numbers)));
       return buffer;
     };
-    const isOne = (/** @type {any} */ card) => card.from === 'trees';
-    const crowns = listed(cards.filter(isOne), CROWN_NUMBERS, (card) => card.crown(card.depth));
-    const crownFaces = gpu.texture({
-      ...{ label: 'Arising paper crowns', format: 'rgba16float', usage: TEXTURE_BINDING | GPUTextureUsage.COPY_DST },
-      size: [FACES, FACES_UP, Math.max(1, places.length)],
-    });
-    for (const { at, faces: own } of cards.filter(isOne))
-      device.queue.writeTexture({ texture: crownFaces, origin: [0, 0, at] }, own, { bytesPerRow: 8 * FACES }, [
-        FACES,
-        FACES_UP,
-      ]);
+    const those = (/** @type {string} */ kind) => cards.filter((card) => card.from === kind);
+    const crowns = listed(those('trees'), CROWN_NUMBERS, (card) => card.crown(card.depth));
+    const stoneRows = listed(those('rocks'), ROCK_NUMBERS, ({ foot, depth: at, clothes, tall, chance, half }) => [
+      ...[...foot, at, ...clothes, tall, chance, 2 * half, 0],
+    ]);
     // (each tree's trunks and limbs, one tree after another)
-    const strips = cards.filter(isOne).flatMap((card) => card.wood.map((/** @type {any} */ row) => ({ card, row })));
+    const strips = those('trees').flatMap((card) => card.wood.map((/** @type {any} */ row) => ({ card, row })));
     const woods = listed(strips, WOOD_NUMBERS, ({ card, row }) => row(card.depth));
     for (const { card, at } of strips) card.firstWood ??= at;
-    const rows = listed(
-      cards.filter((card) => !isOne(card)),
-      CARD_NUMBERS,
-      numbersOf,
-    );
+    const rows = listed(those('people'), CARD_NUMBERS, numbersOf);
+    /** the triangles of these, one form after another, and where each one's are @param {number[][]} lists */
+    const triangles = (lists) => {
+      const all = new Float32Array(
+        Math.max(
+          FACET,
+          lists.reduce((sum, { length }) => sum + length, 0),
+        ),
+      );
+      let first = 0;
+      const places_ = lists.map((list) => {
+        all.set(list, first);
+        first += list.length;
+        return { first: (3 * (first - list.length)) / FACET, count: (3 * list.length) / FACET };
+      });
+      const buffer = gpu.buffer({ label: 'Arising paper pieces', size: all.byteLength, usage: STORAGE | COPY_DST });
+      device.queue.writeBuffer(buffer, 0, all);
+      return { buffer, places: places_ };
+    };
+    const formed = cards.filter((card) => card.pieces);
+    const facets = triangles(formed.map((card) => card.pieces));
+    for (const [n, card] of formed.entries()) card.drawn = facets.places[n];
+    const range = triangles(rangePieces(lines.edges, lines.ridges, faces));
     const sheets = [
       table('Arising paper edges', 'rgba32float', 4, withGround(lines.edges), [ROUND, SHEETS + 2]),
       table('Arising paper water', 'rg32float', 2, lines.water),
       table('Arising paper facings', 'rgba32float', 4, faces, [FACE_ROUND, FACE_HIGH]),
     ];
+    const itself = [
+      { binding: 8, resource: tile.createView() },
+      { binding: 9, resource: tiled },
+    ];
     const bound = (/** @type {GPUBindGroupLayout} */ layout, /** @type {any[]} */ resources) =>
-      device.createBindGroup({ layout, entries: resources.map((resource, binding) => ({ binding, resource })) });
+      device.createBindGroup({
+        layout,
+        entries: [...resources.map((resource, binding) => ({ binding, resource })), ...itself],
+      });
     const high = sheets[0].createView();
-    const cutFromOf = (/** @type {GPUTexture} */ texture) =>
-      bound(drawn.card, [{ buffer: rows }, high, texture.createView({ dimension: '2d-array' }), smoothly]);
+    const ofForms = bound(
+      drawn.form,
+      [crowns, facets.buffer, woods, stoneRows].map((buffer) => ({ buffer })),
+    );
     const groups = {
-      trees: bound(drawn.tree, [
-        ...[{ buffer: crowns }, high, { buffer: woods }],
-        ...[crownFaces.createView({ dimension: '2d-array' }), smoothly],
-      ]),
-      rocks: cutFromOf(stones),
-      people: cutFromOf(people),
+      trees: ofForms,
+      rocks: ofForms,
+      people: bound(drawn.card, [{ buffer: rows }, high, people.createView({ dimension: '2d-array' }), smoothly]),
     };
+    const held_ = [crowns, woods, rows, stoneRows, facets.buffer, range.buffer, ...sheets, people];
     const old = laid;
     laid = {
-      ...{
-        from,
-        cards,
-        rows,
-        crowns,
-        woods,
-        groups,
-        people,
-        persons,
-        depth: deep(PERSON),
-        sheets: [...sheets, crownFaces],
-        stones,
-      },
+      ...{ from, cards, rows, groups, people, persons, depth: deep(PERSON), held: held_ },
+      range: { group: bound(drawn.range, [{ buffer: range.buffer }, high, { buffer: paper }]), places: range.places },
       land: bound(drawn.land, [high, sheets[1].createView(), { buffer: paper }, sheets[2].createView()]),
     };
     bundles.clear();
     if (old) device.queue.onSubmittedWorkDone().finally(() => freed(old));
   }
   function freed(/** @type {any} */ old) {
-    for (const one of [old.rows, old.crowns, old.woods, old.people, old.depth, old.stones, ...old.sheets])
-      gpu.free(one);
+    for (const one of [...old.held, old.depth]) gpu.free(one);
     for (const { uniform } of old.persons) gpu.free(uniform.buffer);
   }
   /** Cuts again whatever has changed since. */
@@ -598,7 +650,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
         if (cutting === from) cutting = '';
       });
   }
-  /** What draws every sheet that stands by itself, the farthest first, each after its shadow: worked out once, and kept
+  /** What draws every sheet that stands by itself, the farthest first, worked out once, and kept
    * while the same ones show. @type {Map<string, GPURenderBundle>} */
   const bundles = new Map();
   /** the picture's values that they read @type {GPUBindGroup | null} */
@@ -613,19 +665,16 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const label = 'Arising paper sheets';
     const pass = device.createRenderBundleEncoder({ label, colorFormats: [format], depthStencilFormat: FORMAT });
     pass.setBindGroup(0, context.group);
-    const lay = (/** @type {string} */ name, /** @type {number} */ corners, /** @type {number} */ count, first = 0) => {
-      for (const step of [`${name}Shade`, name]) {
-        pass.setPipeline(drawn.get(step, format));
-        pass.draw(corners, count, 0, first);
-      }
-    };
-    for (const { from, i, at, wood, firstWood } of laid.cards) {
+    for (const { from, i, at, wood, firstWood, drawn: own } of laid.cards) {
       if (from === 'people' && seen[i]) continue;
       pass.setBindGroup(1, laid.groups[from]);
-      if (from === 'trees') {
-        if (wood.length > 0) lay('wood', WOOD_CORNERS, wood.length, firstWood);
-        lay('crown', CROWN_CORNERS, 1, at);
-      } else lay('card', 2 * (STEPS + 1), 1, at);
+      if (from === 'trees' && wood.length > 0) {
+        pass.setPipeline(drawn.get('wood', format));
+        pass.draw(WOOD_CORNERS, wood.length, 0, firstWood);
+      }
+      pass.setPipeline(drawn.get({ trees: 'crown', rocks: 'stone', people: 'card' }[from], format));
+      if (from === 'people') pass.draw(2 * (STEPS + 1), 1, 0, at);
+      else pass.draw(own.count, 1, own.first, at);
     }
     const made = pass.finish({ label });
     bundles.set(key, made);
@@ -662,8 +711,17 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     },
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format @param {'mask' | 'land'} step */
     ground(pass, format, step) {
-      pass.setPipeline(drawn.get(step, format));
       pass.setBindGroup(0, context.group);
+      if (step === 'land') {
+        // (the mountains first, the farthest of them first of all)
+        pass.setPipeline(drawn.get('range', format));
+        pass.setBindGroup(1, laid.range.group);
+        for (let k = SHEETS - 1; k >= HILLS; k--) {
+          const { first, count } = laid.range.places[k - HILLS];
+          if (count > 0) pass.draw(count, 1, first, k);
+        }
+      }
+      pass.setPipeline(drawn.get(step, format));
       pass.setBindGroup(1, laid.land);
       pass.draw(3);
     },
@@ -678,6 +736,7 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     destroy() {
       gone = true;
       if (laid) freed(laid);
+      if (tile) gpu.free(tile);
       gpu.free(paper);
     },
   };

@@ -27,6 +27,9 @@ export const [FACE_ROUND, FACE_HIGH, FACE_LOW, FACE_TOP] = [512, 144, -1.4, 0.75
 /** an angle over the horizon as its rows go: closest together at the horizon, where the land is seen most aslant */
 export const NARROWS = 0.35;
 const rowOf = (/** @type {number} */ up) => up / (Math.abs(up) + NARROWS);
+/** the row of the picture of facings that an angle over the horizon is in */
+export const rowAt = (/** @type {number} */ up) =>
+  ((rowOf(up) - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW))) * FACE_HIGH;
 /** the angle that a row is at */
 function upOf(/** @type {number} */ row) {
   const at = rowOf(FACE_LOW) + (row / FACE_HIGH) * (rowOf(FACE_TOP) - rowOf(FACE_LOW));
@@ -57,9 +60,9 @@ const wander = (/** @type {number} */ k, /** @type {number} */ turn) =>
  * @param {{plants: Float32Array, behind: Uint8Array}} standing what grows there @param {Set<number>} apart those that are
  *   sheets of their own, by their numbers
  * @param {() => boolean} stale whether what it cuts has changed meanwhile
- * @returns {Promise<{edges: Float32Array<ArrayBuffer>, water: Float32Array<ArrayBuffer>} | null>} for each sheet and bearing: how high its
+ * @returns {Promise<{edges: Float32Array<ArrayBuffer>, water: Float32Array<ArrayBuffer>, ridges: number[][]} | null>} for each sheet and bearing: how high its
  *   edge is (metres up a metre out), how far off it ends, how much of it is woods, and how much is rock; and from where to
- *   where water shows on it; null: it went stale
+ *   where water shows on it; and the corners of each sheet's ridge, if it is hills; null: it went stale
  */
 export async function cutLand(land, { plants, behind }, apart, stale) {
   const edges = new Float32Array(4 * ROUND * SHEETS);
@@ -108,15 +111,52 @@ export async function cutLand(land, { plants, behind }, apart, stale) {
   tapered(water);
   for (const [at, more] of goesOn.entries()) if (water[at] !== DRY) water[at] += more;
   await broadened(edges, 3, BROAD, breathe);
+  const ridges = await straightened(edges, breathe);
   await planted(edges, { plants, behind }, apart, breathe);
-  return stale() ? null : { edges, water };
+  return stale() ? null : { edges, water, ridges };
+}
+
+/** the first sheet that is hills and mountains */
+export const HILLS = 5;
+/** how far off its own line (a slope) a straight cut of one may be */
+const OFF = 0.01;
+/** bearings to each side that its line is evened over first */
+const SPIKE = 7;
+/** Hills and mountains are cut with straight scissors: from one point that matters in their line to the next.
+ * @param {Float32Array} edges @param {() => Promise<void>} breathe @returns {Promise<number[][]>} those points, each sheet's */
+async function straightened(edges, breathe) {
+  const ridges = Array.from({ length: SHEETS }, () => /** @type {number[]} */ ([]));
+  // (no spikes: a peak is as broad as its mountain)
+  for (let i = 0; i < 2; i++) await broadened(edges, 0, SPIKE, breathe, SHEETS, HILLS);
+  for (let k = HILLS; k < SHEETS; k++) {
+    await breathe();
+    const at = (/** @type {number} */ c) => 4 * (k * ROUND + (c % ROUND));
+    // (spans still to look at: each is one cut, or two at the point farthest off it)
+    const spans = [0, 1, 2, 3].map((i) => [(i * ROUND) / 4, ((i + 1) * ROUND) / 4]);
+    while (spans.length > 0) {
+      const [from, to] = /** @type {number[]} */ (spans.pop());
+      const [a, b] = [edges[at(from)], edges[at(to)]];
+      let [most, where] = [OFF, -1];
+      for (let c = from + 1; c < to; c++) {
+        const off = Math.abs(edges[at(c)] - a - ((b - a) * (c - from)) / (to - from));
+        if (off > most) [most, where] = [off, c];
+      }
+      if (where > 0) spans.push([from, where], [where, to]);
+      else {
+        ridges[k].push(from);
+        for (let c = from + 1; c < to; c++) edges[at(c)] = a + ((b - a) * (c - from)) / (to - from);
+      }
+    }
+    ridges[k].sort((a, b) => a - b);
+  }
+  return ridges;
 }
 
 /** What a sheet is of changes over a stretch of bearings, not from one to the next: the mean of those round it.
  * @param {Float32Array} edges @param {number} which of an edge's numbers @param {number} wide bearings to each side
  * @param {() => Promise<void>} breathe */
-async function broadened(edges, which, wide, breathe) {
-  for (let k = 0; k < SHEETS; k++) {
+async function broadened(edges, which, wide, breathe, to = SHEETS, from = 0) {
+  for (let k = from; k < to; k++) {
     await breathe();
     const own = Float32Array.from({ length: ROUND }, (_, c) => edges[4 * (k * ROUND + c) + which]);
     let sum = 0;
@@ -164,10 +204,7 @@ export async function facings(land, stale) {
     let before = { r: 0.4, up: -Math.PI / 2 };
     for (let r = 0.4; r < ENDS[SHEETS - 1] && row < FACE_HIGH; r *= 1.025) {
       const up = Math.atan((land.height(east * r, north * r) - land.eye) / r);
-      const top = Math.min(
-        FACE_HIGH,
-        Math.floor(((rowOf(up) - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW))) * FACE_HIGH),
-      );
+      const top = Math.min(FACE_HIGH, Math.floor(rowAt(up)));
       const last = before;
       before = { r, up };
       if (top <= row) continue;
@@ -255,6 +292,6 @@ async function planted(edges, { plants, behind }, apart, breathe) {
   await broadened(edges, 2, BROAD, breathe);
   // (a wood is one outline, and no tree of it by itself)
   for (let i = 0; i < 2; i++) await broadened(rises, 0, WOOD, breathe);
-  for (let i = 0; i < 2; i++) await broadened(edges, 0, SNIP, breathe);
+  for (let i = 0; i < 2; i++) await broadened(edges, 0, SNIP, breathe, HILLS);
   for (let at = 0; at < edges.length; at += 4) edges[at] += rises[at];
 }
