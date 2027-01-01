@@ -36,6 +36,12 @@ is named in the messages, never left out silently.
   large ones, and shade within. A dab has one tone, from its middle, and may lie over the edge, which is what makes that ragged.
   How far the shoots hang (`droop`) says how dabs fall, how fine they are and how much sky comes through. No kind of tree is named.
 - **A trunk's** bark shows its marks, as far as it is pale, from Realistic's own picture (`wood_fs`).
+- **Water** shows the sky (`skyAt`), before it the land's sheets, by the lines they end in, and before those the trees and rocks, from one picture of every
+  direction (`painting-mirrored.js`, 2048 by 128, 13 ms, made once: still water seen by an Eye that stays turns back the same picture whatever the view). `riverAt` takes each stroke's colour from a little
+  beside it. What moves the water need only move the strokes, and paints nothing anew.
+  **To try:** Realistic's mirror (`mirror.js`, `plants-mirrored.js`: five layers, and a picture for each tree) from the same one picture.
+- **Banks** are where the ground meets the water's level, found by halves (`bankAt`, `lipAt`), not at the nearest look outward. `ground.js` reads that level
+  between its points, for both looks.
 - **Rocks** are cut once into a few planes (`painting-pieces.js`). Each corner has the mean light of the
   planes that meet there, and a plane goes from that to its own in its middle, so no line shows between two.
 - **Hills and mountains** have no pieces: the land's own program washes them (`rangeAt`), by how the land lies there (`facings`, closer up than for near land), under their

@@ -8,6 +8,7 @@ import { message } from './messages.js';
 import { programAt } from './painted.ts';
 import { cutLand, FACE_HIGH, FACE_ROUND, facings, isTree, ROUND, SHEETS } from './painting-cut.js';
 import { coveredTo, linesBefore } from './painting-ground.js';
+import { MIRROR_HIGH, MIRROR_ROUND, mirrored, rockMirrored, treeMirrored } from './painting-mirrored.js';
 import { FACET, rockPieces } from './painting-pieces.js';
 import { chances, TOOTH } from './painting-tooth.js';
 import {
@@ -84,7 +85,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, m
   const map = { visibility: FRAGMENT, texture: { sampleType: /** @type {const} */ ('unfilterable-float') } };
   const list = { visibility: both, buffer: { type: /** @type {const} */ ('read-only-storage') } };
   const numbers = { visibility: both, buffer: {} };
-  const land = layoutOf('Arising painting land', [map, map, numbers, map]);
+  const land = layoutOf('Arising painting land', [map, map, numbers, map, { visibility: FRAGMENT, texture: {} }]);
   const form = layoutOf('Arising painting', [
     ...[list, list, list, list, list, map],
     ...[1, 2].map(() => ({ visibility: FRAGMENT, texture: { viewDimension: /** @type {const} */ ('2d-array') } })),
@@ -220,6 +221,7 @@ function treeOf(row, { masses, droop, bark: skin, matters: first }, matters) {
   };
   const foot = [x, y, -z];
   return {
+    leaf,
     wide: 7 * Math.max(...masses.flatMap(({ wood }) => wood.map(({ line }) => line[0][3]))) * grown,
     // (and so is what each trunk bears)
     masses: masses.map(({ back, front, near, wood }) => ({
@@ -463,6 +465,20 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       grown: rows.map((row) => row[11]),
     });
   }
+  /** The trees and rocks as the water shows them, in one picture (painting-mirrored.js). @param {any[]} cards @param {Float32Array} water */
+  function upsideDown(cards, water) {
+    const stand = cards.flatMap((card) => {
+      if (card.from === 'trees') return treeMirrored(card);
+      return card.from === 'rocks' ? [rockMirrored(card, card.seen, SIDE)] : [];
+    });
+    const size = [MIRROR_ROUND, MIRROR_HIGH];
+    const texture = gpu.texture({
+      ...{ label: 'Arising painting mirrored', format: 'rgba8unorm', size },
+      usage: TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    device.queue.writeTexture({ texture }, mirrored(stand, water), { bytesPerRow: 4 * MIRROR_ROUND }, size);
+    return texture;
+  }
   /** Cuts all of it, a little at a time, and lays it in place of what lay there. @param {string} from */
   async function cut(from) {
     const stale = () => gone;
@@ -516,7 +532,15 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     for (const [k, { card }] of held.entries()) {
       const chance = formChance(rocks[k].r.number);
       const pieces = rockPieces({ ...card, chance }, seen[k], SIDE);
-      cards.push({ ...card, chance, pieces, covers: covers[k], clothes: painted(rocks[k].r), from: 'rocks' });
+      cards.push({
+        ...card,
+        chance,
+        pieces,
+        covers: covers[k],
+        clothes: painted(rocks[k].r),
+        from: 'rocks',
+        seen: seen[k],
+      });
     }
     for (const i of things.people.keys()) cards.push({ ...personAt(i), from: 'people', i });
     cards.push(...cards.flatMap((card) => tuftsBy(card, ground)));
@@ -585,9 +609,10 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     for (const [n, card] of formed.entries()) card.drawn = facets.places[n];
     const sheets = [
       table('Arising painting edges', 'rgba32float', 4, withHighest(lines.edges), [ROUND, 2 * SHEETS]),
-      table('Arising painting water', 'rg32float', 2, lines.water),
+      table('Arising painting water', 'rgba32float', 4, lines.water),
       table('Arising painting facings', 'rgba32float', 4, faces, [FACE_ROUND, FACE_HIGH]),
     ];
+    const mirror = upsideDown(cards, lines.water);
     const itself = [
       { binding: 8, resource: tile.createView() },
       { binding: 9, resource: tiled },
@@ -608,12 +633,18 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       const buffer = gpu.buffer({ label: 'Arising painting person', size: 16, usage: UNIFORM | COPY_DST });
       return { buffer, group: bound(drawn.person, [{ buffer }, high]) };
     });
-    const held_ = [unders, seenCrowns, crowns, woods, stoneRows, facets.buffer, ...sheets];
+    const held_ = [mirror, unders, seenCrowns, crowns, woods, stoneRows, facets.buffer, ...sheets];
     held_.push(...persons.map(({ buffer }) => buffer));
     const old = laid;
     laid = {
       ...{ from, edges: lines.edges, cards, forms: ofForms, unders, persons, held: held_ },
-      land: bound(drawn.land, [high, sheets[1].createView(), { buffer: paper }, sheets[2].createView()]),
+      land: bound(drawn.land, [
+        high,
+        sheets[1].createView(),
+        { buffer: paper },
+        sheets[2].createView(),
+        mirror.createView(),
+      ]),
     };
     bundles.clear();
     if (old) device.queue.onSubmittedWorkDone().finally(() => freed(old));

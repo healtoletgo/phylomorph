@@ -4,6 +4,11 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /painted/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'water',
+    'By day: a blue river with broken strokes, in which the trees, the hills and the rocks can be made out upside down; its near bank is a smooth line with grass over it.',
+    '<b>1 January, 09:51. The water shows what stands round it.</b> It was a sheet of turquoise. Now it takes its colours from the sky, the hills, the trees and the rocks, broken into strokes that lie along it. One can tell an upside-down tree and not trace it. The sawtooth of the near bank is gone: the water’s edge was looked for in steps, and is now worked out where it is. Grass stands over it, and here and there the bank is bare.',
+  ],
+  [
     'masses',
     'By day: birches whose white trunks go up through ragged masses of leaves, and a broad tree of rounded clumps, with sky between them.',
     '<b>1 January, 09:39. Masses of leaves.</b> A crown was one smooth solid with strokes combed down it. Now it is up to sixteen masses, each of them what a few neighbouring boughs bear, one before another. Sky shows where no bough goes. Trunks and limbs go up between the masses behind and those in front. Each mass is laid in short flat dabs, warm in the light over cool, deep shade.',
@@ -315,7 +320,7 @@ ${pictures.join('\n')}
 <li>Hills that turn blue with distance. This is the scene’s own air, not something the painting adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
 <li>The scene’s own sky: clouds, moon, stars and aurora.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.8 to 2.1 ms. Its first version took 2.9, and Realistic takes 6.5. Some 0.7 to 0.8 ms of it is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.3. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and looking over the river, a picture takes 3.0 to 3.2 ms, where Realistic takes 4.4. Before the trees were masses of leaves it took 2.2. The dabs on the crowns are about 0.6 of that, and the water, with all that it shows, about 0.1. Other work was running on the Mac meanwhile. It has not been measured on a phone.</p>
 <p>It is cheap because there is little in it: a pixel asks only which way its form faces there, and how the brush went. The mountains have no geometry of their own at all. The strokes are one small tile, painted once.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. The painting does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and the painting then sets nearly all of it aside.</p>
@@ -327,6 +332,8 @@ ${pictures.join('\n')}
 <li><b>The tufts of grass are the painting’s own.</b> Nothing in the scene says that they are there. They ought to be asked of the scene’s own grass.</li>
 <li><b>Some of the distance is paint.</b> The scene’s own air pales the mountains, and the painting pales them further and takes their colours nearer to one violet.</li>
 <li><b>How many masses a crown has is a fixed number:</b> sixteen for each trunk of a tree that looks large, and seven for a small one. Which boughs go together is the tree’s own.</li>
+<li><b>The pale strokes on the water are not its clouds.</b> The sky’s colour there is the scene’s, and where a pale stroke lies is chance.</li>
+<li><b>The two looks mirror the land in two ways.</b> Realistic keeps five layers for every place on the water and a picture of each tree, since its ripples turn each line of sight. The painting has one small picture of every direction.</li>
 <li><b>How light a mass is, is partly chance,</b> so that one stands out from the next.</li>
 <li><b>A crown’s strokes are the painter’s choice.</b> Where each lies is the tree’s own chance. That they go up it is chosen too, where a mountain’s follow the land’s real fall.</li>
 <li><b>Mountain light is made bolder than it is.</b> How the land lies is asked of the scene, and then taken to lean more than it does. By day its light is turned to honey, more than the sun’s own colour is.</li>

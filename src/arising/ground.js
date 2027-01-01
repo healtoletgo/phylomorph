@@ -1,5 +1,6 @@
 // @ts-check
 import { columns, du, r0, rings, sea } from './radial.js';
+import { NO_WATER } from './water-store.js';
 
 /** @typedef {{eye: number, height: (east: number, north: number) => number,
  *  water: (east: number, north: number) => number,
@@ -27,18 +28,22 @@ export function ground(heights, eye, levels) {
   const rows = AT.map((d) => Math.min(Math.log1p(d / r0) / du, rings - 1e-6));
   function water(east, north) {
     if (!levels) return sea;
-    const row = Math.min(rings, Math.round(Math.log1p(Math.hypot(east, north) / r0) / du));
-    const column = ((Math.round(Math.atan2(-north, east) / du) % columns) + columns) % columns;
-    return Math.max(sea, levels[row * columns + column]);
+    const row = Math.min(Math.log1p(Math.hypot(east, north) / r0) / du, rings - 1e-6);
+    const column = Math.atan2(-north, east) / du;
+    // (it falls past the river's bed, so that the water's edge is the ground's: between its points it must go smoothly)
+    const level = between(levels, row, column);
+    return level > NO_WATER / 2 ? Math.max(sea, level) : sea;
   }
-  /** @param {number} row @param {number} column places among the rings and the columns, whole or between */
-  function heightAt(row, column) {
+  /** @param {Float32Array} of laid as the heights are @param {number} row @param {number} column places among the rings and the columns,
+   * whole or between */
+  function between(of, row, column) {
     const [i, j] = [Math.floor(row), Math.floor(column)];
     const [u, w] = [row - i, column - j];
     const [j0, j1] = [((j % columns) + columns) % columns, (((j + 1) % columns) + columns) % columns];
-    const at = (r) => heights[r * columns + j0] * (1 - w) + heights[r * columns + j1] * w;
+    const at = (r) => of[r * columns + j0] * (1 - w) + of[r * columns + j1] * w;
     return at(i) * (1 - u) + at(i + 1) * u;
   }
+  const heightAt = (/** @type {number} */ row, /** @type {number} */ column) => between(heights, row, column);
   function height(east, north) {
     const row = Math.min(Math.log1p(Math.hypot(east, north) / r0) / du, rings - 1e-6);
     return heightAt(row, Math.atan2(-north, east) / du);

@@ -37,8 +37,8 @@ function upOf(/** @type {number} */ row) {
 }
 /** no water at a bearing: a strip that ends under where it begins */
 const DRY = -99;
-/** how far past a sheet's end its water goes, a slope */
-const ON = 0.05;
+/** how far past a sheet's end its water goes, a slope: so far that no bank seems near (painting-wgsl.js, riverAt) */
+const ON = 0.5;
 
 /** Whether a plant has a trunk, and so a crown over it: all others are too fine for paper. (Their table: plant-pieces.ts)
  * @param {Float32Array} plants @param {number} i */
@@ -62,11 +62,11 @@ const wander = (/** @type {number} */ k, /** @type {number} */ turn) =>
  * @param {() => boolean} stale whether what it cuts has changed meanwhile
  * @returns {Promise<{edges: Float32Array<ArrayBuffer>, water: Float32Array<ArrayBuffer>} | null>} for each sheet and bearing: how high its
  *   edge is (metres up a metre out), how far off it ends, how much of it is woods, and how much is rock; and from where to
- *   where water shows on it; null: it went stale
+ *   where water shows on it, and how high that lies, from the Eye's height; null: it went stale
  */
 export async function cutLand(land, { plants, behind }, apart, stale) {
   const edges = new Float32Array(4 * ROUND * SHEETS);
-  const water = new Float32Array(2 * ROUND * SHEETS).fill(DRY);
+  const water = new Float32Array(4 * ROUND * SHEETS).fill(DRY);
   // (level land has no line on it to cut along: it is one sheet, to the horizon)
   if (land.isLevel()) {
     for (let at = 1; at < edges.length; at += 4) edges[at] = ENDS[SHEETS - 1];
@@ -85,11 +85,12 @@ export async function cutLand(land, { plants, behind }, apart, stale) {
     if (stale()) return null;
     const turn = (c / ROUND) * 2 * Math.PI;
     const [east, north] = [Math.sin(turn), Math.cos(turn)];
-    let [r, highest] = [NEAREST, -Infinity];
+    // (lip: how far off the highest is)
+    let [r, highest, lip] = [NEAREST, -Infinity, NEAREST];
     let before = land.height(east * r, north * r);
     for (let k = 0; k < SHEETS; k++) {
       const end = ENDS[k] * (1 + wanders(k) * wander(k, turn));
-      let [top, steep, looks, low, high] = [-Infinity, 0, 0, Infinity, -Infinity];
+      let [top, steep, looks, low, high, lies] = [-Infinity, 0, 0, Infinity, -Infinity, -Infinity];
       // whether it is water where it begins, and where it ends
       let [begins, ends] = [false, false];
       while (r < end) {
@@ -97,21 +98,33 @@ export async function cutLand(land, { plants, behind }, apart, stale) {
         const ground = land.height(east * next, north * next);
         const level = waterAt(land, east * next, north * next);
         const climb = (Math.max(ground, level) - land.eye) / next;
+        const was = ends;
         ends = level > ground && climb >= highest;
         if (looks === 0) begins = ends;
-        if (ends) [low, high] = [Math.min(low, climb), Math.max(high, climb)];
+        if (ends) {
+          [low, high, lies] = [Math.min(low, climb), Math.max(high, climb), Math.max(lies, level - land.eye)];
+          // (it begins at its bank, or where the lip of that lets it show)
+          if (!was && looks > 0) {
+            const bank = before < waterAt(land, east * r, north * r) ? null : bankAt(land, [east, north], r, next);
+            const meets = bank ? (land.height(east * bank, north * bank) - land.eye) / bank : -Infinity;
+            low = Math.min(low, Math.max(highest, meets, lipAt(land, [east, north], lip)));
+          }
+        } else if (was && ground >= level) high = Math.max(high, lies / bankAt(land, [east, north], r, next));
         steep += Math.abs(ground - before) / (next - r);
         looks++;
         top = Math.max(top, climb);
-        highest = Math.max(highest, climb);
+        if (climb > highest) [highest, lip] = [climb, next];
         [r, before] = [next, ground];
       }
       const at = k * ROUND + c;
       edges.set([top, end, 0, smooth(STEEP[0], STEEP[1], steep / Math.max(looks, 1))], 4 * at);
-      if (high > low) water.set([low, high], 2 * at);
-      goesOn.set([begins ? -ON : 0, ends ? ON : 0], 2 * at);
+      if (high > low) water.set([low, high, lies, 0], 4 * at);
+      goesOn.set([begins ? -ON : 0, ends ? ON : 0], 4 * at);
     }
   }
+  // (and it lies as high: where a sheet ends at a bank, only the water's sloping edge is on it)
+  for (let at = 4 * (SHEETS - 1) * ROUND - 4; at >= 0; at -= 4)
+    if (goesOn[at + 1] > 0) water[at + 2] = Math.max(water[at + 2], water[at + 4 * ROUND + 2]);
   evened(water);
   tapered(water);
   for (const [at, more] of goesOn.entries()) if (water[at] !== DRY) water[at] += more;
@@ -119,6 +132,34 @@ export async function cutLand(land, { plants, behind }, apart, stale) {
   await ridged(edges, breathe);
   await planted(edges, { plants, behind }, apart, breathe);
   return stale() ? null : { edges, water };
+}
+
+/** The highest that dry land comes round a look outward, a slope: looked at closely, as the looks are the same circles at every bearing
+ * and a bank that crosses them would have their steps. @param {import('./ground.js').Ground} land @param {number[]} way @param {number} r */
+function lipAt(land, [east, north], r) {
+  let most = -Infinity;
+  for (let i = -LOOKS; i <= LOOKS; i++) {
+    const at = r * FURTHER ** (i / LOOKS);
+    const ground = land.height(east * at, north * at);
+    if (ground >= waterAt(land, east * at, north * at)) most = Math.max(most, (ground - land.eye) / at);
+  }
+  return most;
+}
+/** and so many looks to each side of it */
+const LOOKS = 12;
+
+/** How far off the bank is, between two looks outward: where the ground is as high as the water, found by halves.
+ * @param {import('./ground.js').Ground} land @param {number[]} way @param {number} from @param {number} to */
+function bankAt(land, [east, north], from, to) {
+  const dry = (/** @type {number} */ r) => land.height(east * r, north * r) >= waterAt(land, east * r, north * r);
+  const first = dry(from);
+  let [a, b] = [from, to];
+  for (let i = 0; i < 12; i++) {
+    const middle = (a + b) / 2;
+    if (dry(middle) === first) a = middle;
+    else b = middle;
+  }
+  return (a + b) / 2;
 }
 
 /** the first sheet that is hills and mountains */
@@ -157,18 +198,20 @@ async function broadened(edges, which, wide, breathe, to = SHEETS, from = 0) {
   }
 }
 
+/** bearings to each side that a bank is evened over */
+const EVEN = 3;
 /** The banks as smooth as the scissors go. @param {Float32Array} water */
 function evened(water) {
   const was = water.slice();
   for (let k = 0; k < SHEETS; k++)
     for (let c = 0; c < ROUND; c++) {
-      const at = 2 * (k * ROUND + c);
+      const at = 4 * (k * ROUND + c);
       if (was[at] === DRY) continue;
       let [low, high, sum] = [0, 0, 0];
-      for (let o = -8; o <= 8; o++) {
-        const next = 2 * (k * ROUND + ((c + o + ROUND) % ROUND));
+      for (let o = -EVEN; o <= EVEN; o++) {
+        const next = 4 * (k * ROUND + ((c + o + ROUND) % ROUND));
         if (was[next] === DRY) continue;
-        const share = 9 - Math.abs(o);
+        const share = EVEN + 1 - Math.abs(o);
         [low, high, sum] = [low + share * was[next], high + share * was[next + 1], sum + share];
       }
       water.set([low / sum, high / sum], at);
@@ -253,11 +296,13 @@ function tapered(water) {
   const was = water.slice();
   for (let k = 0; k < SHEETS; k++)
     for (let c = 0; c < ROUND; c++) {
-      const at = 2 * (k * ROUND + c);
+      const at = 4 * (k * ROUND + c);
       if (was[at] !== DRY) continue;
       for (const side of [-1, 1]) {
-        const next = 2 * (k * ROUND + ((c + side + ROUND) % ROUND));
-        if (was[next] !== DRY) water.fill((was[next] + was[next + 1]) / 2, at, at + 2);
+        const next = 4 * (k * ROUND + ((c + side + ROUND) % ROUND));
+        if (was[next] === DRY) continue;
+        water.fill((was[next] + was[next + 1]) / 2, at, at + 2);
+        water[at + 2] = was[next + 2];
       }
     }
 }

@@ -6,6 +6,7 @@ import { BARK_M, BARK_SIDE } from './bark-wgsl.js';
 import { SOLID_PAINTED_WGSL } from './painted.ts';
 import { ENDS, FACE_HIGH, FACE_LOW, FACE_ROUND, FACE_TOP, HILLS, NARROWS, ROUND, SHEETS } from './painting-cut.js';
 import { ACROSS } from './painting-ground.js';
+import { MIRROR_LOW } from './painting-mirrored.js';
 import { TILES, TOOTH } from './painting-tooth.js';
 import { PLACES } from './plant-looks.ts';
 
@@ -113,6 +114,8 @@ ${EDGES(0)}
 @group(1) @binding(1) var waters: texture_2d<f32>;
 @group(1) @binding(2) var<uniform> paper: Paper;
 @group(1) @binding(3) var faces: texture_2d<f32>;
+/** what stands on the land, upside down (painting-mirrored.js) */
+@group(1) @binding(4) var standing_: texture_2d<f32>;
 const NEAR = ${HILLS};
 struct Whole { @builtin(position) p: vec4f, @location(0) @interpolate(flat) direct: vec3f, @location(1) @interpolate(flat) fill: vec3f,
   @location(2) @interpolate(flat) light: vec3f }
@@ -120,7 +123,8 @@ struct Whole { @builtin(position) p: vec4f, @location(0) @interpolate(flat) dire
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
   return Whole(vec4f(xy[i], 0, 1), direct_(), fill_(), lightWay());
 }
-fn waterAt(b: Bearing, k: i32) -> vec2f { return mix(textureLoad(waters, vec2i(b.a, k), 0).xy, textureLoad(waters, vec2i(b.b, k), 0).xy, b.share); }
+/** from where to where a sheet's water shows, and how high that lies, from the Eye's height */
+fn waterAt(b: Bearing, k: i32) -> vec3f { return mix(textureLoad(waters, vec2i(b.a, k), 0).xyz, textureLoad(waters, vec2i(b.b, k), 0).xyz, b.share); }
 /** how far off level land is at a slope, metres */
 fn levelAt(slope: f32) -> f32 { return paper.snow.w / max(-slope, 1e-5); }
 /** which way a sheet's land faces there, broadly (xyz), and how far off it is, metres (w): never that of another before or behind it */
@@ -186,6 +190,63 @@ fn downhill(on: vec2f, faces_: vec3f) -> vec2f {
   let low = floor(way);
   return mix(runningAt(on, low % WAYS), runningAt(on, (low + 1.0) % WAYS), smoothstep(0.3, 0.7, way - low));
 }
+/** The bank, over the land's own colour: bare earth in broken strokes here and there, and a dark wet line at the water.
+ * over: metres up it from the far water; under: metres down it from the near water; either under 0 where that is not it */
+fn bankOn(colour: vec3f, over: f32, under: f32, flicks: vec2f, other: f32, brush: vec2f) -> vec3f {
+  let up = select(under, over, over > 0.0);
+  if up < 0.0 || up > 1.2 { return colour; }
+  let bare = smoothstep(0.0, 0.06, other) * smoothstep(0.34, 0.26, up + 0.3 * brush.y) * step(0.0, over);
+  let earth = mix(vec3f(0.33, 0.23, 0.13), vec3f(0.17, 0.13, 0.12), smoothstep(-0.06, 0.06, brush.x));
+  let grassy = mix(colour, colour * vec3f(0.50, 0.68, 0.60), smoothstep(0.55, 0.0, up + 0.5 * flicks.y));
+  return mix(grassy, earth, bare) * mix(1.0, 0.50, smoothstep(0.12, 0.04, up + 0.15 * brush.x));
+}
+/** What the water shows at a slope under the horizon: the sky, before it the land, and before that what stands there. level: how high the water
+ * lies, from the Eye's height; k: the sheet it is on */
+fn mirroredAt(way: vec3f, turn: f32, slope: f32, k: i32, level: f32, lit: Whole) -> vec3f {
+  let out_ = normalize(vec3f(way.xz, 0.0).xzy);
+  var colour = skyAt(normalize(vec3f(out_.x, max(-slope, 0.03), out_.z)));
+  let b = bearingOf(turn);
+  let light = lit.direct * 0.8 + 1.2 * lit.fill;
+  for (var n = k; n < SHEETS; n++) {
+    let edge = edgeAt(b, n);
+    // (a place as high as the edge, so far off, is seen in the water so far under the horizon)
+    if 2.0 * level / edge.y - slope > edge.x { continue; }
+    let hill = mix(MEADOW * view[7].xyz * vec3f(0.50, 0.64, 0.58), ROCK * vec3f(0.95, 0.80, 0.92), smoothstep(4.0, 6.0, f32(n)));
+    colour = weathered(hill * light, out_ * edge.y);
+    break;
+  }
+  let row = (rowOf(atan(slope)) - rowOf(${MIRROR_LOW})) / (rowOf(0.0) - rowOf(${MIRROR_LOW}));
+  let one = textureSampleLevel(standing_, tiled, vec2f(turn / TURN, clamp(row, 0.005, 0.995)), 0.0);
+  return mix(colour, one.rgb * one.rgb / max(one.a * one.a, 1e-3) * light * 0.62, smoothstep(0.35, 0.65, one.a));
+}
+/** The water: what it mirrors, its own colour, and the brush that lays both in strokes along it. wet: waterAt */
+fn riverAt(way: vec3f, turn: f32, slope: f32, k: i32, wet: vec3f, lit: Whole, past: f32) -> vec3f {
+  let out_ = wet.z / min(slope, -1e-4);
+  // (strokes as long as they look from here, and closer together far off, as the water lies)
+  let on = vec2f(9.0 * turn / TURN, 1.15 * log(out_ + 1.0));
+  let level = log2(max(length(vec2f(9.0 / TURN, 1.15 / max(-slope, 1e-3))) * pixelSize() * ${TOOTH}.0, 1.0));
+  let brush = strokesAt(on, level);
+  let wide = textureSampleLevel(tooth, tiled, vec2f(3.0 * turn / TURN, 0.45 * log(out_ + 1.0) + 0.1), 1.0);
+  // each stroke takes its colour from a little beside where it lies: the more, the farther from the bank that it mirrors
+  let far_ = wet.z / min(wet.y, -1e-4);
+  let apart = smoothstep(0.0, 0.5, 1.0 - out_ / max(far_, out_));
+  let shifts = mix(0.3, 1.0, apart) * brush;
+  let shows = mirroredAt(way, turn + 0.022 * shifts.x + 0.012 * shifts.y, min(slope * (1.0 + 0.07 * shifts.y + 0.05 * shifts.x), -1e-4), k, wet.z, lit);
+  // looking down one sees into it, and along it what it mirrors
+  let along = 1.0 - clamp(-slope / sqrt(1.0 + slope * slope), 0.0, 1.0);
+  let light = lit.direct * mix(0.45, 1.0, past) + 1.2 * lit.fill;
+  let shallow = smoothstep(2.6, 0.2, min(out_ - wet.z / wet.x, far_ - out_) + 3.0 * brush.y);
+  let deep = paper.water.rgb * mix(vec3f(0.30, 0.46, 0.60), vec3f(0.62, 0.66, 0.44), 0.8 * shallow);
+  var colour = mix(deep * light, shows, mix(0.42, 0.90, along * along) * mix(1.0, 0.78, shallow));
+  // broken strokes of a warmer and a cooler colour, and here and there one of the sky's brightest
+  colour *= mix(vec3f(0.88, 0.96, 1.08), vec3f(1.08, 1.02, 0.95), smoothstep(-0.12, 0.12, brush.y + 0.4 * (wide.w - 0.5)));
+  let glint = smoothstep(0.24, 0.32, brush.x + 1.3 * (wide.z - 0.5) - 0.08) * mix(0.3, 1.0, past);
+  colour = mix(colour, 0.50 * lit.direct + 1.0 * lit.fill, 0.42 * glint);
+  // (dark where it meets a bank, now and then)
+  let meets = (wet.y - slope) * far_;
+  colour *= mix(1.0, 0.55, smoothstep(0.10, 0.02, meets + 0.3 * max(brush.y + 0.08, 0.0)));
+  return shown(weathered(colour * (1.0 + 0.10 * brush.x), way / max(length(way.xz), 1e-4) * out_));
+}
 /** the colour of a sheet at a place, once its neighbours' shadow on it is known */
 fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit: Whole, land: vec4f) -> vec3f {
   // (level land is one sheet: its tone and its air go by how far off it is there)
@@ -220,14 +281,20 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
   var past = clamp(free + 0.4 * ragged * free * (1.0 - free), 0.0, 1.0);
   // water is cut out of the land, with the blue lying under
   let wet = waterAt(b, k);
+  var in_ = 0.0;
   if wet.y > wet.x {
-    let in_ = clamp(min(slope - wet.x, wet.y - slope) / soft + 0.5, 0.0, 1.0);
-    colour = mix(colour, paper.water.rgb * mix(0.88, 1.03, smoothstep(-0.02, 0.02, patches)), in_);
-    share = mix(share, 1.0, in_);
-    past = mix(past, 1.0, 0.75 * in_);
+    // (grass stands over the near bank in flicks, and here and there over the far one)
+    let flicks = strokesAt(vec2f(1.3 * slope, 46.0 * turn / TURN), levelOf(46.0));
+    let near_ = wet.z / wet.x;
+    let far_ = wet.z / min(wet.y, -1e-4);
+    let low = wet.x + max(0.30 * (flicks.x + flicks.y) + 0.05, 0.0) / near_;
+    let high = wet.y - max(0.22 * (flicks.y + patches), 0.0) / far_;
+    in_ = clamp(min(slope - low, high - slope) / soft + 0.5, 0.0, 1.0);
+    colour = bankOn(colour, (slope - wet.y) * far_, (wet.x - slope) * near_, flicks, other, brush);
   }
   let light = lit.direct * share * mix(0.26, 1.0, past) + 1.2 * lit.fill;
-  let lit_ = shown(weathered(colour * brushed(vec2f(turn * 2.0 / 3.0, 1.6 * slope), out_, 0.85 * brush) * light, way * far));
+  if in_ >= 1.0 { return riverAt(way, turn, slope, k, wet, lit, past); }
+  let lit_ = mix(shown(weathered(colour * brushed(vec2f(turn * 2.0 / 3.0, 1.6 * slope), out_, 0.85 * brush) * light, way * far)), riverAt(way, turn, slope, k, wet, lit, past), in_);
   return lit_;
 }
 /** Hills and mountains are washes: broad light, by how the land lies there, and the air before them. */
@@ -380,7 +447,7 @@ struct Rock { foot: vec3f, before: f32, clothes: vec4f, tall: f32, chance: f32, 
 @group(1) @binding(3) var<storage, read> rocks: array<Rock>;
 ${EDGES(5)}
 ${LYING}${PIECES}
-/** each crown as the Eye sees it: whether it is there, how it is turned, and how far to its side it is (crown-seen.ts) */
+/** each crown as the Eye sees it, in two: the leaves behind its wood, and after them those before it (crown-seen.ts) */
 @group(1) @binding(6) var seen: texture_2d_array<f32>;
 /** the pictures of bark (bark-wgsl.js) */
 @group(1) @binding(7) var bark: texture_2d_array<f32>;
@@ -461,6 +528,9 @@ fn dabbed(over: vec4f, p: vec2f, size: vec2f, pixel: f32, least: f32, warmer: f3
   }
   return out;
 }
+/** how thick with leaves a place is at the least where a dab may reach, and where nothing shows through */
+const BARE = 0.10;
+const WHOLE = 0.66;
 /** A crown is painted in dabs: small ones in the light and at its edges, over large ones, over the shade within. */
 @fragment fn crown_fs(e: Leafy) -> @location(0) vec4f {
   // where the line of sight meets the crown's sheet (between its corners the picture itself is no measure of that: the lens is not flat)
@@ -480,10 +550,13 @@ fn dabbed(over: vec4f, p: vec2f, size: vec2f, pixel: f32, least: f32, warmer: f3
   let p = place / size;
   let pixel = max(length(fwidth(p)) * 0.7, 1e-4);
   if any(place != saturate(place)) { discard; }
+  // (no dab reaches so far from any leaves; and what is behind the whole of the leaves before the wood is never seen)
+  let within = leavesAt(place, number);
+  if within.x < BARE { discard; }
+  if (number & 1u) == 0u && leavesAt(place, number + 1u).x > WHOLE { discard; }
   var paint = dabbed(vec4f(0.0), p * 1.9, size / 1.9, pixel * 1.9, 0.56, 0.16, e);
   paint = dabbed(paint, p, size, pixel, 0.46, 0.0, e);
-  let within = leavesAt(place, number);
-  let deep = smoothstep(0.60, 0.66, within.x);
+  let deep = smoothstep(0.60, WHOLE, within.x);
   paint += (1.0 - paint.a) * deep * vec4f(leafPaint(lightOn(within, e.met.xyz) - 0.45, e), 1.0);
   let share = paint.a * overLand(e.clip.xy, e.before.x);
   if share <= 0.0 { discard; }
