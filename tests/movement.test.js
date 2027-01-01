@@ -218,3 +218,26 @@ test('every blendshape turns bones that the body has, and a face at ease changes
   assert.notDeepEqual(faced(pose, { jawOpen: 1 }).q, pose.q);
   for (const name of Object.keys(blendshapes.turns)) assert.ok(BLENDSHAPES.includes(name), name);
 });
+test('a hand that bears the body lies flat, and one that only touches the floor as the body stands does not', async () => {
+  const { everyPose } = await import('../scripts/movement/library-files.ts');
+  const { poseOf } = await import('../scripts/movement/library.ts');
+  const entries = everyPose();
+  const heights = (name, side) => {
+    const { wp } = fk(
+      body,
+      poseOf(
+        body,
+        entries.find((entry) => entry.name === name),
+      ),
+    );
+    return ['wrist', 'finger3-1', 'finger3-3'].map((bone) => wp[body.h.bones.indexOf(`${bone}.${side}`)][1]);
+  };
+  for (const name of ['Plank', 'Downward-facing dog', 'Lying face down, hands by the shoulders', 'Upward dog', 'Table'])
+    for (const side of ['L', 'R']) {
+      const [wrist, knuckle, tip] = heights(name, side);
+      assert.ok(wrist < 0.1 && knuckle < 0.1 && tip < 0.08, `${name}, ${side}: ${[wrist, knuckle, tip]}`);
+      assert.ok(wrist - tip < 0.06, `${name}, ${side}: the hand stands on its fingertips`);
+    }
+  const [wrist, , tip] = heights('Crouching, hands to the floor', 'L');
+  assert.ok(wrist - tip > 0.1, 'who squats only reaches down to the floor');
+});

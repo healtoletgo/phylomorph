@@ -8,10 +8,10 @@ import { pointsOf } from '../../scripts/movement/points.ts';
 import { body } from '../../scripts/movement/rig.ts';
 import { fk } from '../../src/arising/body.ts';
 import type { V } from '../../src/arising/turns.ts';
-import { PROPOSED, type Proposed } from './packs.ts';
+import { BUILT, PROPOSED } from './packs.ts';
 
 /** no pose is further than so many moves from Core */
-const DEEPEST = 3;
+const DEEPEST = 4;
 /** what Kimodo takes to make one move, three seeds of it, seconds */
 const MAKES = 12;
 
@@ -22,6 +22,8 @@ export interface Graph {
     name: string;
     says: string;
     requires: string[];
+    /** its moves are made, and the body can go by them */
+    built: boolean;
     /** by place among the poses */
     poses: number[];
     joins: number[];
@@ -37,29 +39,60 @@ export interface Graph {
 }
 
 const entries = everyPose();
-const core = everyPack().find(({ name }) => name === 'Core');
-if (!core) throw new Error('There is no pack Core for the others to hang from.');
 const placeOf = new Map(entries.map((entry, i) => [entry.name, i]));
-/** the poses of a pack, and those that it hangs from */
-const posesOf = ({ tree }: Proposed): string[] => tree.flatMap(([, to]) => to);
-const joinsOf = (one: Proposed): string[] => [
-  ...new Set([...one.tree.map(([from]) => from), ...one.more.flat()].filter((name) => !posesOf(one).includes(name))),
+interface Planned {
+  name: string;
+  says: string;
+  requires: readonly string[];
+  built: boolean;
+  poses: string[];
+  links: (readonly [from: string, to: string])[];
+}
+/** every pack, those that are built first, and Core before all */
+const packs: Planned[] = [
+  ...everyPack()
+    .sort((one, other) => Number(other.name === 'Core') - Number(one.name === 'Core'))
+    .map(({ name, requires = [], poses, links }) => {
+      const says = BUILT[name];
+      if (!says) throw new Error(`The pack ${name} is built, and packs.ts does not say in BUILT what it is for.`);
+      return { name, says, requires, built: true, poses, links };
+    }),
+  ...PROPOSED.map(({ name, says, requires, tree, more }) => ({
+    ...{ name, says, requires, built: false, poses: tree.flatMap(([, to]) => to) },
+    links: [...tree.flatMap(([from, some]) => some.map((to) => [from, to] as const)), ...more].flatMap(([from, to]) => [
+      [from, to] as const,
+      [to, from] as const,
+    ]),
+  })),
 ];
-const named = [...core.poses, ...PROPOSED.flatMap(posesOf)];
+const core = packs[0] as Planned;
+if (core.name !== 'Core') throw new Error('There is no pack Core for the others to hang from.');
+/** the poses of other packs that its links go to or from */
+const joinsOf = ({ poses, links }: Planned): string[] => [
+  ...new Set(links.flat().filter((name) => !poses.includes(name))),
+];
+const named = packs.flatMap(({ poses }) => poses);
 const problems = [
   ...named.filter((name) => !placeOf.has(name)).map((name) => `the library has no pose "${name}"`),
   ...named.filter((name, i) => named.indexOf(name) !== i).map((name) => `"${name}" is placed twice`),
   ...entries
     .filter((one) => !one.variantOf && !IN_BETWEEN.has(one.name) && !named.includes(one.name))
     .map(({ name }) => `"${name}" is in no pack`),
-  ...PROPOSED.flatMap((one) => {
-    const reached = [...core.poses, ...PROPOSED.filter(({ name }) => one.requires.includes(name)).flatMap(posesOf)];
-    return joinsOf(one)
-      .filter((pose) => !reached.includes(pose))
-      .map((pose) => `${one.name} hangs from "${pose}", which it does not require`);
+  ...packs.flatMap((one) => {
+    const reached = packs.filter(({ name }) => one.requires.includes(name));
+    return [
+      ...joinsOf(one)
+        .filter((pose) => !reached.some(({ poses }) => poses.includes(pose)))
+        .map((pose) => `${one.name} hangs from "${pose}", which is in no pack that it requires`),
+      ...one.requires
+        .filter(
+          (name) => !reached.some((other) => other.name === name && other.poses.some((p) => joinsOf(one).includes(p))),
+        )
+        .map((name) => `${one.name} requires ${name}, and hangs from none of its poses`),
+    ];
   }),
 ];
-if (problems.length) throw new Error(`The proposed packs do not hold together:\n${problems.join('\n')}`);
+if (problems.length) throw new Error(`The packs do not hold together:\n${problems.join('\n')}`);
 
 const entryOf = (name: string): Entry => entries[placeOf.get(name) as number] as Entry;
 const at = (name: string): number => named.indexOf(name);
@@ -111,25 +144,39 @@ const perPose =
   core.poses.length;
 
 type Link = Graph['packs'][number]['links'][number];
-const coreGoes = new Set(core.links.map(([a, b]) => `${at(a)},${at(b)}`));
-const coreLinks = core.links
-  .map(([a, b]): Link => ({ from: at(a), to: at(b) }))
-  .filter(({ from, to }) => from < to || !coreGoes.has(`${to},${from}`))
-  .map((link): Link => (coreGoes.has(`${link.to},${link.from}`) ? link : { ...link, oneWay: true }));
+/** Each two poses that are linked, once. The first link that comes to a pose is its branch of the tree, and any other is beside it. */
+function linked(one: Planned): Link[] {
+  const goes = new Set(one.links.map((link) => link.join(' → ')));
+  const both = ([from, to]: readonly [string, string]): boolean => goes.has(`${to} → ${from}`);
+  const left = one.links.filter(
+    (link, i) => !both(link) || one.links.findIndex(([a, b]) => a === link[1] && b === link[0]) > i,
+  );
+  const placed = new Set(one === core ? core.poses : joinsOf(one));
+  const out: Link[] = [];
+  while (left.length) {
+    // (a pose is not come to by a link that only leads away from it: that one waits until the pose has its place)
+    const next = left.findIndex((link) => placed.has(link[0]) || (both(link) && placed.has(link[1])));
+    if (next < 0) throw new Error(`The pack ${one.name} has links that nothing leads to: ${left.join('; ')}.`);
+    const [[from, to]] = left.splice(next, 1) as [readonly [string, string]];
+    const extra = one !== core && placed.has(from) && placed.has(to);
+    // (drawn from the pose that is there already; a link that goes one way is drawn the way it goes)
+    const turned = both([from, to]) && !placed.has(from);
+    for (const pose of [from, to]) placed.add(pose);
+    out.push({
+      ...{ from: at(turned ? to : from), to: at(turned ? from : to) },
+      ...(!both([from, to]) && { oneWay: true }),
+      ...(extra && { extra: true }),
+    });
+  }
+  return out;
+}
 const near = named.map((): Set<number> => new Set());
 const join = ({ from, to, oneWay }: Link): void => {
   near[from]?.add(to);
   if (!oneWay) near[to]?.add(from);
 };
-coreLinks.forEach(join);
-const packed = PROPOSED.map((one) => ({
-  one: { ...one, poses: posesOf(one), joins: joinsOf(one) },
-  out: [
-    ...one.tree.flatMap(([from, some]) => some.map((to): Link => ({ from: at(from), to: at(to) }))),
-    ...one.more.map(([from, to]): Link => ({ from: at(from), to: at(to), extra: true })),
-  ],
-}));
-for (const { out } of packed) out.forEach(join);
+const drawnLinks = new Map(packs.map((one) => [one, linked(one)]));
+for (const some of drawnLinks.values()) some.forEach(join);
 const movesFrom = (starts: readonly number[]): number[] => {
   const far = named.map(() => Infinity);
   let now = [...starts];
@@ -145,40 +192,22 @@ const fromCore = movesFrom(core.poses.map(at));
 const lost = named.filter((_, i) => (fromCore[i] as number) > DEEPEST);
 if (lost.length) throw new Error(`These are more than ${DEEPEST} moves from Core: ${lost.join(', ')}.`);
 const between = named.flatMap((_, a) => movesFrom([a]).filter((_far, b) => b !== a));
-const packOf = (
-  one: { name: string; says: string; requires?: readonly string[]; poses: readonly string[]; joins: readonly string[] },
-  out: Link[],
-  sent: number,
-  toMake: number,
-): Graph['packs'][number] => ({
-  ...{ name: one.name, says: one.says, requires: [...(one.requires ?? [])] },
-  ...{ poses: one.poses.map(at), joins: one.joins.map(at) },
-  links: out,
-  deep: Math.max(...one.poses.map((name) => fromCore[at(name)] as number)),
-  kilobytes: Math.round(perPose * one.poses.length + perMove * sent),
-  minutes: Math.round((toMake * MAKES) / 60),
-});
 const graph: Graph = {
   poses: named.map(drawn),
-  packs: [
-    packOf(
-      { ...core, says: 'The poses that all the others are got to by.', joins: [] },
-      coreLinks,
-      core.links.length,
-      0,
-    ),
-    ...packed.map(({ one, out }) => packOf(one, out, 2 * out.length, 2 * out.length)),
-  ],
+  packs: packs.map((one) => ({
+    ...{ name: one.name, says: one.says, requires: [...one.requires], built: one.built },
+    ...{ poses: one.poses.map(at), joins: joinsOf(one).map(at), links: drawnLinks.get(one) as Link[] },
+    deep: Math.max(...one.poses.map((name) => fromCore[at(name)] as number)),
+    kilobytes: Math.round(perPose * one.poses.length + perMove * one.links.length),
+    minutes: one.built ? 0 : Math.round((one.links.length * MAKES) / 60),
+  })),
   moves: {
     usual: Math.round((between.reduce((sum, far) => sum + far, 0) / between.length) * 10) / 10,
     most: between.reduce((most, far) => Math.max(most, far), 0),
   },
 };
 fs.writeFileSync(new URL('packs-graph.json', import.meta.url), `${JSON.stringify(graph)}\n`);
-const [all, ways] = [
-  graph.packs.length,
-  graph.packs.slice(1).reduce((sum, { links: some }) => sum + 2 * some.length, 0),
-];
+const toMake = packs.filter(({ built }) => !built).reduce((sum, { links }) => sum + links.length, 0);
 process.stdout.write(
-  `${all} packs, ${named.length} poses, ${ways} moves to make beside Core's ${core.links.length}; ${graph.moves.usual} moves between two poses, ${graph.moves.most} at most\n`,
+  `${packs.length} packs, ${named.length} poses, ${toMake} moves to make; ${graph.moves.usual} moves between two poses, ${graph.moves.most} at most\n`,
 );

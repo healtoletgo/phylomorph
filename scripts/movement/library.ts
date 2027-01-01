@@ -7,6 +7,7 @@ import { hash3 } from '../../src/language/hash.ts';
 import { clearing } from './clear.ts';
 import { onFloor } from './floor.ts';
 import { kneeing } from './knees.ts';
+import { palms } from './palms.ts';
 import { ranging } from './ranges.ts';
 import { limbsOf, standing } from './reach.ts';
 import { rising } from './rising.ts';
@@ -104,15 +105,23 @@ export function checkedPoses(poses: Poses, name: string): Poses {
 }
 /** Puts right what the middle of many holds can have wrong: a knee read the wrong way round, a joint past where one goes, a toe under
  * the floor. The same is asked of every moment on the way, so that a move begins just as its pose is. */
-const SETTLES_IN = 6;
+const [SETTLES_IN, LAYS_IN] = [6, 3];
 const SETTLES = new WeakMap<Body, (pose: Pose) => void>();
 function settling(body: Body): (pose: Pose) => void {
   const known = SETTLES.get(body);
   if (known) return known;
   const [knees, range, limbs] = [kneeing(body), ranging(body), limbsOf(body, standing(body).wp)];
+  const lays = palms(body, limbs, range);
   const settle = (pose: Pose): void => {
     knees(pose);
     // (a joint put in its range by one of its turns can be out by another: 434 of 2,109 poses had one after once, 57 after this)
+    for (let k = 0; k < SETTLES_IN; k++) range(pose);
+    onFloor(body, pose, limbs, true);
+    // (put on the floor again once its hands are down, its knees may be what is lowest)
+    for (let k = 0; k < LAYS_IN; k++) {
+      if (!lays(pose) && k === 0) return;
+      onFloor(body, pose, limbs, true);
+    }
     for (let k = 0; k < SETTLES_IN; k++) range(pose);
     onFloor(body, pose, limbs, true);
   };

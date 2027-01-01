@@ -664,3 +664,5 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-31 | critic | Adversarial review of how the look `paper` looks | 88,093 | arising |
 | 2026-12-31 | orin (Opus) | Review of packs of poses, before they were built | 53,392 | movement |
 | 2026-12-31 | orin (Opus) | Review of the movement page in a small window, before it was built | 44,292 | movement |
+| 2026-12-31 | orin (Opus) | Review of `requires`, packs that go on from others, before it was built | 38,500 | movement |
+| 2026-12-31 | orin (Opus) | Review of the same as built, before the merge | 79,637 | movement |

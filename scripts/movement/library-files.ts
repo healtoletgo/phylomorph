@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { kept } from './kept.ts';
 import { checkedPoses, type Entry, type Links, type Poses } from './library.ts';
-import { checkedPack, type Pack, type Packed } from './packs.ts';
+import { checkedPack, type Pack, type Packed, shapedPack, withRequired } from './packs.ts';
 import { body } from './rig.ts';
 import type { Rules } from './route.ts';
 import type { Between } from './take.ts';
@@ -90,14 +90,19 @@ export const wholeLinks = (): Links =>
   withGenerated(recordedLinks(), read('generated.json', 'generate') as GeneratedWays);
 
 const PACKS = new URL('packs/', import.meta.url);
+/** what the files of a pack are called */
+const packFileName = ({ name }: Pack): string => `${name.toLowerCase().replaceAll(' ', '-')}.json`;
 export const everyPack = (): Pack[] => {
   const poses = everyPose();
-  return fs
-    .readdirSync(PACKS)
-    .filter((file) => file.endsWith('.json'))
-    .map((file) =>
-      checkedPack(JSON.parse(fs.readFileSync(new URL(file, PACKS), 'utf8')) as Pack, poses, `packs/${file}`),
-    );
+  const files = fs.readdirSync(PACKS).filter((file) => file.endsWith('.json'));
+  const all = files.map((file) =>
+    shapedPack(JSON.parse(fs.readFileSync(new URL(file, PACKS), 'utf8')), `packs/${file}`),
+  );
+  return all.map((pack, i) => {
+    const [is, file] = [files[i], packFileName(pack)];
+    if (is !== file) throw new Error(`packs/${is} has the pack ${pack.name}, so it is to be called ${file}.`);
+    return checkedPack(pack, poses, `packs/${file}`, all);
+  });
 };
 export function packNamed(name: string): Pack {
   const packs = everyPack();
@@ -106,7 +111,7 @@ export function packNamed(name: string): Pack {
   return pack;
 }
 /** the ways that a model generated for a pack's links, which are published */
-const packFile = ({ name }: Pack): URL => new URL(`packs/${name.toLowerCase()}.json`, HERE);
+const packFile = (pack: Pack): URL => new URL(`packs/${packFileName(pack)}`, HERE);
 export function writePackWays(pack: Pack, { ways, ...rest }: GeneratedWays): void {
   fs.mkdirSync(new URL('.', packFile(pack)), { recursive: true });
   const head = JSON.stringify(rest).slice(1, -1);
@@ -118,34 +123,44 @@ export interface Recorded {
   format: 'recorded 1';
   ways: { from: string; to: string; of: [from: string, to: string]; take: string; went: Went }[];
 }
-export const recordedFile = ({ name }: Pack): string => kept('packs', `${name.toLowerCase()}.json`);
-/** each pack with every way there is for its links: what a model generated first, then what was recorded */
+export const recordedFile = (pack: Pack): string => kept('packs', packFileName(pack));
+/** each pack, and all that it requires, with every way there is for the links: what a model generated first, then what was recorded */
 export const wholePacks = (): Packed[] => {
   const poses = new Map(everyPose().map((entry) => [entry.name, digestOf(entry)]));
-  return everyPack().map((pack) => {
+  const all = everyPack();
+  const linksOf = (pack: Pack): Packed['links'] => {
     if (!fs.existsSync(packFile(pack)))
-      throw new Error(`The pack ${pack.name} has no ways yet. Run movement.ts generate ${pack.name}.`);
+      throw new Error(`The pack ${pack.name} has no ways yet. Run movement.ts generate "${pack.name}".`);
     const { model, bones, ways } = JSON.parse(fs.readFileSync(packFile(pack), 'utf8')) as GeneratedWays;
     if (JSON.stringify(bones) !== JSON.stringify(bonesOf(body)))
       throw new Error(
-        `The pack ${pack.name} is told by other bones than the body has. Run movement.ts generate ${pack.name}.`,
+        `The pack ${pack.name} is told by other bones than the body has. Run movement.ts generate "${pack.name}".`,
       );
     const file = recordedFile(pack);
     const recorded = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Recorded).ways : [];
     const now = (from: string, to: string, of: readonly string[]): boolean =>
       poses.get(from) === of[0] && poses.get(to) === of[1];
-    const links = pack.links.map(([from, to]) => {
+    return pack.links.map(([from, to]) => {
       const made = ways.find(
         ({ between, of }) => between.from.pose === from && between.to.pose === to && now(from, to, of),
       );
       if (!made)
         throw new Error(
-          `The pack ${pack.name} has no way ${from} → ${to}, or its poses have changed. Run movement.ts generate ${pack.name}.`,
+          `The pack ${pack.name} has no way ${from} → ${to}, or its poses have changed. Run movement.ts generate "${pack.name}".`,
         );
       const theirs = recorded.filter((one) => one.from === from && one.to === to && now(from, to, one.of));
       return { from, to, ways: [{ model, ...made.went } as Went, ...theirs.map(({ went }) => went)] };
     });
-    return { name: pack.name, poses: pack.poses, links };
+  };
+  const links = new Map(all.map((pack) => [pack, linksOf(pack)]));
+  return all.map((pack) => {
+    const whole = withRequired(pack, all);
+    return {
+      name: pack.name,
+      requires: whole.slice(0, -1).map(({ name }) => name),
+      poses: whole.flatMap((one) => one.poses),
+      links: whole.flatMap((one) => links.get(one) as Packed['links']),
+    };
   });
 };
 

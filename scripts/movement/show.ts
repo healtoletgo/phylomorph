@@ -272,8 +272,10 @@ export async function show(given: string[]): Promise<void> {
     '/takes.json': ['application/json', () => JSON.stringify({ ...seenTakes(), generates: !lan && hasKimodo() })],
   };
   for (const { name, told, stood } of packsAlone(body)) {
-    fixed[`/packs/${name}.json`] = ['application/json', once(JSON.stringify(told))];
-    fixed[`/packs/${name}.bin`] = ['application/octet-stream', once(stood)];
+    // (as `answer` reads an address, with a space for its %20)
+    const file = `/packs/${name}`;
+    fixed[`${file}.json`] = ['application/json', once(JSON.stringify(told))];
+    fixed[`${file}.bin`] = ['application/octet-stream', once(stood)];
   }
   let address = '';
   const seenTakes = (): ReturnType<typeof takes> => {
