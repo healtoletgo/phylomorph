@@ -5,26 +5,23 @@ import { formChance } from '../language/hash.ts';
 import { LAID as BLEND, FORMAT } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { message } from './messages.js';
-import { programAt, withMore } from './painted.ts';
+import { programAt } from './painted.ts';
 import { cutLand, FACE_HIGH, FACE_ROUND, facings, isTree, ROUND, SHEETS } from './painting-cut.js';
 import { coveredTo, linesBefore } from './painting-ground.js';
 import { FACET, rockPieces } from './painting-pieces.js';
 import { chances, TOOTH } from './painting-tooth.js';
 import {
-  CARD_NUMBERS,
-  CARD_WGSL,
   CROWN_CORNERS,
   CROWN_NUMBERS,
   FORM_WGSL,
   LAND_WGSL,
+  PERSON_WGSL,
   ROCK_NUMBERS,
-  STEPS,
   UNDER_NUMBERS,
   WOOD_CORNERS,
   WOOD_NUMBERS,
 } from './painting-wgsl.js';
-import { LAID as BODY, BUFFERS } from './people.js';
-import { pictures, shrinking } from './pictures.js';
+import { BUFFERS, personOf } from './people.js';
 import { PLACES, PLANT, SEEN } from './plant-looks.ts';
 import { sea } from './radial.js';
 import { ask } from './worker.js';
@@ -33,7 +30,7 @@ import { ask } from './worker.js';
 const [TREES, ROCKS, HIGH, HUGE] = [100, 60, 0.035, 0.02];
 /** metres off that tufts of grass still show */
 const TUFTED = 30;
-const [SIDE, PERSON] = [128, 512];
+const SIDE = 128;
 const CLEAR = [0, 0, 0, 0];
 
 /** What cuts a form out: its shape as the Eye sees it, laid flat where it stands. `at`: its corners, in the Eye's frame;
@@ -62,15 +59,6 @@ struct Corner { @builtin(position) clip: vec4f, @location(0) mark: vec4f }
   return vec4f(c.mark.rgb, ${there});
 }`;
 
-/** what a person's picture keeps: whether it is skin, and how far it faces to the right of who looks, and up */
-const MARKED = /* wgsl */ `
-fn marked(c: Laid, foot: vec2f) -> vec4f {
-  let away = normalize(foot);
-  let faces = normalize(turnedBy(carrier(c.joints, c.shares), c.facing.xyz));
-  let on = vec2f(dot(faces.xz, vec2f(away.y, -away.x)), faces.y);
-  return vec4f(select(0.0, 1.0, c.facing.w > 0.0), 0.5 + 0.5 * on, 1.0);
-}`;
-
 /** How the land and a form are laid. While it is paper the picture's alpha says where a form lies: 0 on the land and the sky.
  * @type {Record<string, GPUBlendState>} */
 const LAY = {
@@ -78,8 +66,8 @@ const LAY = {
   form: { color: BLEND.over.color, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } },
 };
 
-/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene @param {readonly string[]} programs */
-async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, materials }, programs) {
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene @param {{programs: readonly string[], people: any}} what what paints the rocks, and the layer of people */
+async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, materials }, { programs, people }) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const both = VERTEX | FRAGMENT;
   /** @type {(label: string, entries: Omit<GPUBindGroupLayoutEntry, 'binding'>[]) => GPUBindGroupLayout} */
@@ -101,21 +89,15 @@ async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, m
     ...[list, list, list, list, list, map],
     { visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
   ]);
-  const card = layoutOf('Arising painting people', [
-    list,
-    map,
-    { visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
-    { visibility: FRAGMENT, sampler: {} },
-  ]);
+  const person = layoutOf('Arising painting people', [numbers, map]);
   const one = device.createBindGroupLayout({
     label: 'Arising painting cut',
     entries: [{ binding: 0, visibility: both, buffer: {} }],
   });
   const { NOISE } = await import('./noise.js');
-  const [landed, formed, carded, rocked, bodied] = await Promise.all([
+  const [landed, formed, rocked, bodied] = await Promise.all([
     compileWGSL(device, 'Arising painting land', code + NOISE + LAND_WGSL(materials)),
     compileWGSL(device, 'Arising painting', code + NOISE + FORM_WGSL(materials, programs)),
-    compileWGSL(device, 'Arising painting people', code + NOISE + CARD_WGSL(materials, programs)),
     compileWGSL(
       device,
       'Arising painting rocks',
@@ -131,12 +113,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, m
     compileWGSL(
       device,
       'Arising painting people',
-      CUT(
-        bodies.code + BODY + MARKED,
-        'c: Laid',
-        'carried(carrier(c.joints, c.shares), shaped(c))',
-        'marked(c, cut.foot.xz)',
-      ),
+      code + NOISE + personOf(bodies, people.programs) + PERSON_WGSL(materials),
     ),
   ]);
   const always = { depthWriteEnabled: true, depthCompare: /** @type {const} */ ('always') };
@@ -159,6 +136,8 @@ async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, m
     made.set(name + format, pipeline);
   };
   const strip = { primitive: { topology: 'triangle-strip' } };
+  const worn = { buffers: BUFFERS };
+  const persons = [layout, bodies.layout, people.own, person];
   const corners = {
     buffers: [
       { arrayStride: 32, attributes: [0, 1].map((n) => ({ shaderLocation: n, offset: 16 * n, format: 'float32x4' })) },
@@ -172,10 +151,10 @@ async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, m
       make('under', format, [layout, form], formed, ['under_vs', 'under_fs'], { blend: LAY.form }, lying, strip),
       make('stone', format, [layout, form], formed, ['rock_vs', 'rock_fs'], { blend: LAY.form }, always),
       make('wood', format, [layout, form], formed, ['wood_vs', 'wood_fs'], { blend: LAY.form }, always, strip),
-      make('card', format, [layout, card], carded, ['card_vs', 'card_fs'], { blend: LAY.form }, always, strip),
+      make('clear', format, persons, bodied, ['person_vs', 'clear_fs'], { writeMask: 0 }, always, worn),
+      make('person', format, persons, bodied, ['person_vs', 'painted_fs'], {}, nearest, worn),
     ]),
     make('rock', 'rgba8unorm', [one], rocked, ['cut_vs', 'cut_fs'], {}, nearest, corners),
-    make('person', 'rgba8unorm', [one, bodies.layout], bodied, ['cut_vs', 'cut_fs'], {}, nearest, { buffers: BUFFERS }),
   ]);
   const get = (/** @type {string} */ name, format = 'rgba8unorm') => {
     const found = made.get(name + format);
@@ -183,7 +162,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, m
       throw new Error(`Painting: nothing draws "${name}" in ${format}. The formats are ${formats.join(', ')}.`);
     return found;
   };
-  return { get, land, form, card, one };
+  return { get, land, form, person, one };
 }
 
 /** The sheets' edges, and as many lines more: at each bearing the highest of a sheet and all before it, over which what stands behind them
@@ -211,12 +190,6 @@ function largest({ plants, behind }) {
     .map(({ i }) => i);
 }
 
-/** a card's numbers, in the order of the program's Card @param {any} of */
-const numbersOf = ({ foot, half, tall, layer, person = 0, chance = 0, before, skin = CLEAR, clothes = CLEAR }) => [
-  ...[...foot, half, tall, layer, person, chance, before, 0, 0, 0],
-  ...skin,
-  ...clothes,
-];
 /** A tree as its papers are cut, in the order of the program's Crown and Wood. @param {Float32Array} row its own of the plants'
  * table (plant-pieces.ts, layPlants) @param {import('./plant-rough.ts').Rough} rough @param {any[]} matters */
 function treeOf(row, { crown, wood, matters: first }, matters) {
@@ -352,8 +325,6 @@ export function createPainting(context, scene, others = Promise.resolve()) {
   let drawn = null;
   /** what paints rocks and people, as the programs above have it @type {readonly string[]} */
   let painters = [];
-  /** @type {((encoder: GPUCommandEncoder, texture: GPUTexture) => void) | null} */
-  let shrink = null;
   /** @type {import('./ground.js').Ground | null} */
   let land = null;
   let lands = 0;
@@ -405,7 +376,8 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     gpu.free(buffer);
     return Array.from({ length: count }, (_, i) => all.subarray(i * each, (i + 1) * each));
   }
-  const smoothly = device.createSampler({ minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear' });
+  /** whether any tree or rock stands there, whose place hangs on how high the Eye is */
+  const cardsStand = () => layer('plants').standing().plants.length > 0 || layer('rocks').shapes().length > 0;
   /** what the outlines hang on: the land, what stands on it and how far that has grown */
   const cutFrom = () => {
     const known = (/** @type {any} */ one) => {
@@ -413,7 +385,9 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       return tables.get(one);
     };
     const grown = Math.round(20 * context.pictureValues()[37]);
-    return [lands, grown, known(layer('plants').table()), known(layer('rocks').forms())].join();
+    // (level land that nothing stands on is the same sheet from every height)
+    const bare = /** @type {import('./ground.js').Ground} */ (land).isLevel() && !cardsStand();
+    return [bare ? 'level' : lands, grown, known(layer('plants').table()), known(layer('rocks').forms())].join();
   };
   const table = (
     /** @type {string} */ label,
@@ -488,14 +462,12 @@ export function createPainting(context, scene, others = Promise.resolve()) {
   }
   /** Cuts all of it, a little at a time, and lays it in place of what lay there. @param {string} from */
   async function cut(from) {
-    const stale = () => gone || cutting !== from;
-    const matters = things.people.flatMap((/** @type {any} */ { skin, clothes }) => [skin, clothes]);
-    const known = withMore(layer('rocks').programs(), matters);
+    const stale = () => gone;
+    const known = layer('rocks').programs();
     if (!drawn || known.some((one, i) => one !== painters[i])) {
-      const next = await pipelinesOf(context, scene, known);
+      const next = await pipelinesOf(context, scene, { programs: known, people: layer('people') });
       [drawn, painters] = [next, known];
     }
-    shrink ??= await shrinking(device);
     const ground = /** @type {import('./ground.js').Ground} */ (land);
     const plants = layer('plants');
     const standing = plants.standing();
@@ -543,24 +515,11 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       const pieces = rockPieces({ ...card, chance }, seen[k], SIDE);
       cards.push({ ...card, chance, pieces, covers: covers[k], clothes: painted(rocks[k].r), from: 'rocks' });
     }
-    const people = pictures(gpu, 'Arising painting people', PERSON, Math.max(1, things.people.length));
-    const persons = things.people.map((/** @type {any} */ person, /** @type {number} */ i) => {
-      const card = personAt(i);
-      cards.push({ ...card, layer: i, person: 1, from: 'people', i });
-      return { person, uniform: uniformOf(card) };
-    });
+    for (const i of things.people.keys()) cards.push({ ...personAt(i), from: 'people', i });
     cards.push(...cards.flatMap((card) => tuftsBy(card, ground)));
     for (const card of cards) card.before = sheetsBefore(lines.edges, card.foot);
     const far = (/** @type {any} */ { foot }) => Math.hypot(foot[0], foot[2]);
     cards.sort((a, b) => far(b) - far(a));
-    for (const card of cards)
-      if (card.from === 'people') {
-        const { person } = persons[card.i];
-        Object.assign(card, {
-          skin: painted({ ...person.skin, colour: person.skin.color }),
-          clothes: painted({ ...person.clothes, colour: person.clothes.color }),
-        });
-      }
     /** the numbers of these, one after another, and each one's place among them @param {any[]} of @param {number} each
      * @param {(card: any) => number[]} numbers */
     const listed = (of, each, numbers) => {
@@ -597,7 +556,6 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       .flatMap((card) => card.wood.map((/** @type {any} */ row) => ({ card, row })));
     const woods = listed(strips, WOOD_NUMBERS, ({ card, row }) => row(card.before));
     for (const { card, at } of strips) card.firstWood ??= at;
-    const rows = listed(those('people'), CARD_NUMBERS, numbersOf);
     /** the triangles of these, one form after another, and where each one's are @param {number[][]} lists */
     const triangles = (lists) => {
       const all = new Float32Array(
@@ -639,24 +597,23 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       high,
       seenCrowns.createView({ dimension: '2d-array' }),
     ]);
-    const groups = {
-      trees: ofForms,
-      tufts: ofForms,
-      rocks: ofForms,
-      people: bound(drawn.card, [{ buffer: rows }, high, people.createView({ dimension: '2d-array' }), smoothly]),
-    };
-    const held_ = [unders, seenCrowns, crowns, woods, rows, stoneRows, facets.buffer, ...sheets, people];
+    /** where each of the people is, which goes on changing */
+    const persons = things.people.map(() => {
+      const buffer = gpu.buffer({ label: 'Arising painting person', size: 16, usage: UNIFORM | COPY_DST });
+      return { buffer, group: bound(drawn.person, [{ buffer }, high]) };
+    });
+    const held_ = [unders, seenCrowns, crowns, woods, stoneRows, facets.buffer, ...sheets];
+    held_.push(...persons.map(({ buffer }) => buffer));
     const old = laid;
     laid = {
-      ...{ from, edges: lines.edges, cards, rows, groups, people, persons, depth: deep(PERSON), held: held_ },
+      ...{ from, edges: lines.edges, cards, forms: ofForms, unders, persons, held: held_ },
       land: bound(drawn.land, [high, sheets[1].createView(), { buffer: paper }, sheets[2].createView()]),
     };
     bundles.clear();
     if (old) device.queue.onSubmittedWorkDone().finally(() => freed(old));
   }
   function freed(/** @type {any} */ old) {
-    for (const one of [...old.held, old.depth]) gpu.free(one);
-    for (const { uniform } of old.persons) gpu.free(uniform.buffer);
+    for (const one of old.held) gpu.free(one);
   }
   /** Cuts again whatever has changed since. */
   let stands = false;
@@ -670,7 +627,8 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     if (!land || !stands) return;
     layer('plants').grow();
     const from = cutFrom();
-    if (laid?.from === from || cutting === from || failed === from) return;
+    // (a cut that has begun is finished and laid, whatever changes meanwhile: where something changes at each picture none would ever be)
+    if (laid?.from === from || cutting !== '' || failed === from) return;
     cutting = from;
     cut(from)
       .catch((error) => {
@@ -678,27 +636,34 @@ export function createPainting(context, scene, others = Promise.resolve()) {
         fail(error, 'Painting the scene, which goes on being shown as it was');
       })
       .finally(() => {
-        if (cutting === from) cutting = '';
+        cutting = '';
       });
   }
-  /** What draws every sheet that stands by itself, the farthest first, worked out once, and kept
-   * while the same ones show. @type {Map<string, GPURenderBundle>} */
+  /** What draws the sheets that stand by themselves, the farthest first: a run of them up to each person, worked out once.
+   * @type {Map<string, GPURenderBundle[]>} */
   const bundles = new Map();
   /** the picture's values that they read @type {GPUBindGroup | null} */
   let values = null;
   function standingOnes(/** @type {GPUTextureFormat} */ format) {
-    const seen = laid.persons.map((_, /** @type {number} */ i) => bodies.hidden(i));
     if (values !== context.group) bundles.clear();
     values = context.group;
-    const key = [format, ...seen].join();
-    const kept = bundles.get(key);
+    const kept = bundles.get(format);
     if (kept) return kept;
     const label = 'Arising painting sheets';
-    const pass = device.createRenderBundleEncoder({ label, colorFormats: [format], depthStencilFormat: FORMAT });
-    pass.setBindGroup(0, context.group);
-    for (const { from, i, at, wood, firstWood, under, drawn: own } of laid.cards) {
-      if (from === 'people' && seen[i]) continue;
-      pass.setBindGroup(1, laid.groups.trees);
+    const begun = () => {
+      const pass = device.createRenderBundleEncoder({ label, colorFormats: [format], depthStencilFormat: FORMAT });
+      pass.setBindGroup(0, context.group);
+      pass.setBindGroup(1, laid.forms);
+      return pass;
+    };
+    const made = [];
+    let pass = begun();
+    for (const { from, at, wood, firstWood, under, drawn: own } of laid.cards) {
+      if (from === 'people') {
+        made.push(pass.finish({ label }));
+        pass = begun();
+        continue;
+      }
       if (from !== 'tufts') {
         pass.setPipeline(drawn.get('under', format));
         pass.draw(4, 1, 0, under);
@@ -707,15 +672,16 @@ export function createPainting(context, scene, others = Promise.resolve()) {
         pass.setPipeline(drawn.get('wood', format));
         pass.draw(WOOD_CORNERS, wood.length, 0, firstWood);
       }
-      if (from === 'tufts') continue;
-      pass.setBindGroup(1, laid.groups[from]);
-      pass.setPipeline(drawn.get({ trees: 'crown', rocks: 'stone', people: 'card' }[from], format));
-      if (from === 'people') pass.draw(2 * (STEPS + 1), 1, 0, at);
-      else if (from === 'trees') pass.draw(CROWN_CORNERS, 1, 0, at);
-      else pass.draw(own.count, 1, own.first, at);
+      if (from === 'trees') {
+        pass.setPipeline(drawn.get('crown', format));
+        pass.draw(CROWN_CORNERS, 1, 0, at);
+      } else if (from === 'rocks') {
+        pass.setPipeline(drawn.get('stone', format));
+        pass.draw(own.count, 1, own.first, at);
+      }
     }
-    const made = pass.finish({ label });
-    bundles.set(key, made);
+    made.push(pass.finish({ label }));
+    bundles.set(format, made);
     return made;
   }
   let told = false;
@@ -736,23 +702,23 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       return laid !== null || (!other && failed === '');
     },
     moving: () => wanted() && (cutting !== '' || !laid),
-    /** @param {GPUCommandEncoder} encoder */
-    cut(encoder) {
+    cut() {
       if (!laid) return;
       const { snowLine, snow } = state();
-      const eye = /** @type {any} */ (land).eye - sea;
+      const ground = /** @type {import('./ground.js').Ground} */ (land);
+      const eye = ground.eye - sea;
+      const over = ground.isLevel() ? ground.eye - ground.height(0, 0) : 0;
       const [r, g, b] = things.water.river.colour;
-      device.queue.writeBuffer(paper, 0, Float32Array.of(snowLine, Number(snow), eye, 0, r, g, b, 0));
-      laid.persons.forEach(({ uniform }, i) => {
-        if (bodies.hidden(i)) return;
-        const card = personAt(i);
-        uniform.write(card);
-        const { at } = laid.cards.find((one) => one.i === i && one.from === 'people');
-        device.queue.writeBuffer(laid.rows, 4 * CARD_NUMBERS * at, Float32Array.of(...card.foot, card.half, card.tall));
-        const person = drawn.get('person');
-        cutOne(encoder, laid.people, i, laid.depth, person, uniform.group, (pass) => layer('people').lay(pass, i));
+      device.queue.writeBuffer(paper, 0, Float32Array.of(snowLine, Number(snow), eye, over, r, g, b, 0));
+      laid.persons.forEach(({ buffer }, /** @type {number} */ i) => {
+        const { foot, half } = personAt(i);
+        const before = sheetsBefore(laid.edges, foot);
+        device.queue.writeBuffer(buffer, 0, Float32Array.of(...foot, before));
+        // (and what lies under them goes where they go)
+        const { under } = laid.cards.find((/** @type {any} */ card) => card.from === 'people' && card.i === i);
+        const now = Float32Array.from(underOf({ from: 'people', foot, before, half }, ground));
+        device.queue.writeBuffer(laid.unders, 4 * UNDER_NUMBERS * under, now);
       });
-      shrink(encoder, laid.people);
     },
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format @param {'mask' | 'land'} step */
     ground(pass, format, step) {
@@ -764,7 +730,23 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     },
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format */
     cards(pass, format) {
-      if (laid) pass.executeBundles([standingOnes(format)]);
+      if (!laid) return;
+      const people = laid.cards.filter((/** @type {any} */ { from }) => from === 'people');
+      for (const [n, run] of standingOnes(format).entries()) {
+        pass.executeBundles([run]);
+        const card = people[n];
+        if (!card || bodies.hidden(card.i)) continue;
+        // (a run leaves nothing set)
+        pass.setBindGroup(0, context.group);
+        pass.setBindGroup(1, laid.forms);
+        pass.setPipeline(drawn.get('under', format));
+        pass.draw(4, 1, 0, card.under);
+        pass.setBindGroup(3, laid.persons[card.i].group);
+        for (const step of ['clear', 'person']) {
+          pass.setPipeline(drawn.get(step, format));
+          layer('people').lay(pass, card.i);
+        }
+      }
     },
     setLand(/** @type {import('./ground.js').Ground} */ given) {
       land = given;

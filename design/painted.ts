@@ -308,7 +308,7 @@ ${pictures.join('\n')}
 <li><b>Which trees to ask is read from the detailed scene’s table,</b> so that has to be built before the painting can ask anything.</li>
 <li><b>What to leave out is a rule written by hand.</b> The painting keeps the plants that have a trunk and drops the rest. Asked “what of you shows at this size?”, a reed should answer “nothing” by itself.</li>
 <li><b>Layers are known by name.</b> A list in the drawing code says which of them the painting replaces. A new kind of form would have to be added to it.</li>
-<li><b>Rocks and the person go through full detail.</b> Each rock is drawn once from its detailed shape, and its pieces are cut from that picture. The person is drawn and traced again for every picture.</li>
+<li><b>Rocks and the person use full detail.</b> Each rock is drawn once from its detailed shape, and its pieces are cut from that picture. The strokes are laid on the person’s full shape, which is drawn twice in every picture.</li>
 <li><b>The tufts of grass are the painting’s own.</b> Nothing in the scene says that they are there. They ought to be asked of the scene’s own grass.</li>
 <li><b>Some of the distance is paint.</b> The scene’s own air pales the mountains, and the painting pales them further and takes their colours nearer to one violet.</li>
 <li><b>A crown’s swellings are chance.</b> Its outline is asked of the tree, and its light of the scene, but it is taken to be round. Where it swells, and where each stroke lies, is the tree’s own chance and not its real boughs. That strokes go up it is the painter’s choice, where a mountain’s follow the land’s real fall.</li>

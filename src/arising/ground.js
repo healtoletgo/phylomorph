@@ -3,7 +3,7 @@ import { columns, du, r0, rings, sea } from './radial.js';
 
 /** @typedef {{eye: number, height: (east: number, north: number) => number,
  *  water: (east: number, north: number) => number,
- *  hides: (east: number, north: number, reach: number, top: number) => boolean}} Ground */
+ *  hides: (east: number, north: number, reach: number, top: number) => boolean, isLevel: () => boolean}} Ground */
 
 // Landfall's horizon (src/landfall/scene.ts, horizonOf): the land's steepest rise from the Eye before each distance, in
 // directions a quarter of a degree apart, to tell what nearer land hides from it.
@@ -72,5 +72,13 @@ export function ground(heights, eye, levels) {
     }
     return true;
   }
-  return { eye, height, water, hides };
+  /** @type {boolean | undefined} */
+  let flat;
+  /** whether all of it is as high as where one stands, and dry (worked out when first asked for) */
+  function isLevel() {
+    flat ??=
+      heights.every((high) => high === heights[0]) && sea < heights[0] && !levels?.some((high) => high > heights[0]);
+    return flat;
+  }
+  return { eye, height, water, hides, isLevel };
 }

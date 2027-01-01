@@ -67,6 +67,11 @@ const wander = (/** @type {number} */ k, /** @type {number} */ turn) =>
 export async function cutLand(land, { plants, behind }, apart, stale) {
   const edges = new Float32Array(4 * ROUND * SHEETS);
   const water = new Float32Array(2 * ROUND * SHEETS).fill(DRY);
+  // (level land has no line on it to cut along: it is one sheet, to the horizon)
+  if (land.isLevel()) {
+    for (let at = 1; at < edges.length; at += 4) edges[at] = ENDS[SHEETS - 1];
+    return { edges, water };
+  }
   // (water that goes on from one sheet to the next has no bank between them)
   const goesOn = new Float32Array(water.length);
   let began = performance.now();
@@ -178,6 +183,8 @@ const waterAt = (land, /** @type {number} */ east, /** @type {number} */ north) 
  * @param {import('./ground.js').Ground} land @param {() => boolean} stale */
 export async function facings(land, stale) {
   const map = new Float32Array(4 * FACE_ROUND * FACE_HIGH);
+  // (which way level land faces, and how far off it is, need no map: painting-wgsl.js, levelAt)
+  if (land.isLevel()) return map;
   let began = performance.now();
   for (let c = 0; c < FACE_ROUND; c++) {
     if (performance.now() - began > SLICE) {

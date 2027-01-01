@@ -9,10 +9,11 @@ import { TILES, TOOTH } from './painting-tooth.js';
 import { PLACES } from './plant-looks.ts';
 
 /** what both share @param {import('./layers.js').Scene['materials']} materials */
-const PAPER = (materials) => {
+const PAPER = (materials, group = 1) => {
   const vec = (/** @type {number[]} */ c) => `vec3f(${c.map((x) => x.toFixed(4)).join(', ')})`;
   return /* wgsl */ `
 // the snow line, whether there is any, the Eye's height over the sea; the river's colour
+// snow: its line, whether it snows, how high the Eye is over the sea; w: how high it is over level land, or 0 where the land has a shape
 struct Paper { snow: vec4f, water: vec4f }
 const ROUND = ${ROUND};
 const SHEETS = ${SHEETS};
@@ -47,8 +48,8 @@ fn fill_() -> vec3f { return fill_evaluate(vec3f(0.0, 0.8, 0.6)) * vec3f(1.56, 1
 /** What is far is painted plainer: its grain is fainter */
 fn plainer(far: f32) -> f32 { return mix(1.0, 0.25, smoothstep(2.0, 8.0, log(max(far, 1.0)))); }
 /** the paper they are painted on, its rough side up (painting-tooth.js): one tile, over and over, fixed to the directions one looks in */
-@group(1) @binding(8) var tooth: texture_2d<f32>;
-@group(1) @binding(9) var tiled: sampler;
+@group(${group}) @binding(8) var tooth: texture_2d<f32>;
+@group(${group}) @binding(9) var tiled: sampler;
 const TILED = ${TILES}.0 / TURN;
 fn toothAt(on: vec2f) -> vec4f { return textureSampleLevel(tooth, tiled, on * TILED, max(log2(pixelSize() * TILED * ${TOOTH}.0), 0.0)); }
 /** One brush's strokes, small and broad, -0.5 to 0.5. The tile's all run along its x: who asks says which way that is on the form.
@@ -83,8 +84,8 @@ fn lookedAt(at: vec3f, by: vec3f) -> vec2f {
 };
 
 /** The land's sheets, by the lines that they end in. After them as many lines more: the highest of each sheet and all before it */
-const EDGES = (/** @type {number} */ binding) => /* wgsl */ `
-@group(1) @binding(${binding}) var edges: texture_2d<f32>;
+const EDGES = (/** @type {number} */ binding, group = 1) => /* wgsl */ `
+@group(${group}) @binding(${binding}) var edges: texture_2d<f32>;
 fn turnOf(way: vec3f) -> f32 { return atan2(way.x, way.z) + select(0.0, TURN, way.x < 0.0); }
 struct Bearing { a: i32, b: i32, share: f32 }
 fn bearingOf(turn: f32) -> Bearing {
@@ -119,8 +120,11 @@ struct Whole { @builtin(position) p: vec4f, @location(0) @interpolate(flat) dire
   return Whole(vec4f(xy[i], 0, 1), direct_(), fill_(), lightWay());
 }
 fn waterAt(b: Bearing, k: i32) -> vec2f { return mix(textureLoad(waters, vec2i(b.a, k), 0).xy, textureLoad(waters, vec2i(b.b, k), 0).xy, b.share); }
+/** how far off level land is at a slope, metres */
+fn levelAt(slope: f32) -> f32 { return paper.snow.w / max(-slope, 1e-5); }
 /** which way a sheet's land faces there, broadly (xyz), and how far off it is, metres (w): never that of another before or behind it */
 fn facingAt(turn: f32, slope: f32, k: i32, b: Bearing) -> vec4f {
+  if paper.snow.w > 0.0 { return vec4f(0.0, 1.0, 0.0, levelAt(slope)); }
   let top = edgeAt(b, k).x;
   let up = min(rowOf(atan(slope)), rowOf(atan(top)) - 1.2 * (rowOf(FACE_TOP) - rowOf(FACE_LOW)) / FACE_SIZE.y);
   let p = vec2f(fract(turn / TURN) * FACE_SIZE.x, (up - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW)) * FACE_SIZE.y) - 0.5;
@@ -149,6 +153,7 @@ fn facingAt(turn: f32, slope: f32, k: i32, b: Bearing) -> vec4f {
 /** How far off a sheet's land or water is there, metres out: a mean over the cells of the facings round it, each for less the further it is
  * from there, so that it has no step from cell to cell, and for hardly anything where it is of what lies far behind this sheet or before it. */
 fn offAt(turn: f32, slope: f32, k: i32, b: Bearing) -> f32 {
+  if paper.snow.w > 0.0 { return levelAt(slope); }
   let p = vec2f(fract(turn / TURN) * FACE_SIZE.x, (rowOf(atan(slope)) - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW)) * FACE_SIZE.y) - 0.5;
   let lies = vec2f(select(0.0, edgeAt(b, max(k - 1, 0)).y, k > 0), edgeAt(b, k).y);
   let own = log(lies + 1.0);
@@ -182,10 +187,12 @@ fn downhill(on: vec2f, faces_: vec3f) -> vec2f {
 }
 /** the colour of a sheet at a place, once its neighbours' shadow on it is known */
 fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit: Whole, land: vec4f) -> vec3f {
-  let far = edgeAt(b, k).y;
+  // (level land is one sheet: its tone and its air go by how far off it is there)
+  let whole_ = paper.snow.w > 0.0;
   let snowy = step(0.5, seasonNow().snow);
   let level = max(length(way.xz), 1e-4);
-  let out_ = clamp(land.w, select(0.0, ENDS[max(k - 1, 0)], k > 0), ENDS[k]);
+  let out_ = select(clamp(land.w, select(0.0, ENDS[max(k - 1, 0)], k > 0), ENDS[k]), land.w, whole_);
+  let far = select(edgeAt(b, k).y, out_, whole_);
   // (the brush goes along the meadow, over each rise as its edge does)
   let laid = vec2f(10.0 * turn / TURN, 4.6 * (atan(slope) - 0.45 * atan(edgeAt(b, k).x)) + 0.31 * f32(k));
   let brush = strokesAt(laid, levelOf(18.0));
@@ -196,7 +203,8 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
   let patches = strokes.z - 0.5 + 0.04 * ragged;
   let other = strokes.w - 0.5 + 0.04 * ragged;
   // the near sheets are dark and the far ones pale, each a step from the next
-  let step_ = mix(0.72, 1.10, min(f32(k) / 4.0, 1.0)) * (0.92 + 0.16 * f32(k & 1));
+  let sheet = select(f32(k), max(log(out_ / ENDS[0]) / log(ENDS[4] / ENDS[0]) * 4.0, 0.0), whole_);
+  let step_ = mix(0.72, 1.10, min(sheet / 4.0, 1.0)) * select(0.92 + 0.16 * f32(k & 1), 1.0, whole_);
   var tint = mix(vec3f(1.04, 0.96, 0.78), vec3f(0.96, 0.95, 0.86), smoothstep(-0.16, 0.16, patches));
   tint = mix(tint, vec3f(1.10, 0.99, 0.78), smoothstep(0.0, 0.24, other));
   tint *= mix(0.90, 1.0, smoothstep(-0.22, 0.0, other));
@@ -543,62 +551,25 @@ fn stripAt(own: vec3f, foot: vec3f, side: f32) -> vec3f {
   return vec4f(lit * share, share);
 }`;
 
-/** steps up a standing sheet, by which it bends as the view does */
-export const STEPS = 4;
-export const CARD_NUMBERS = 20;
-/** People, each cut from their own shape in the scene. */
-export const CARD_WGSL = (
-  /** @type {any} */ materials,
-  /** @type {readonly string[]} */ programs,
-) => /* wgsl */ `${PAPER(materials)}
-${SOLID_PAINTED_WGSL(programs)}
-// foot: from the Eye, east, up and north; half: its picture's half width, tall: its height; layer: which picture;
-// before: how many of the land's sheets are before it
-struct Card { foot: vec3f, half: f32, tall: f32, layer: f32, d: f32, chance: f32, before: f32, a: f32, b: f32, c: f32, skin: vec4f, clothes: vec4f }
-@group(1) @binding(0) var<storage, read> cards: array<Card>;
-@group(1) @binding(2) var cuts: texture_2d_array<f32>;
-@group(1) @binding(3) var smoothly: sampler;
-${EDGES(1)}
+/** A person, by the brush, over what people.js says that they are at a pixel. */
+export const PERSON_WGSL = (/** @type {any} */ materials) => /* wgsl */ `${PAPER(materials, 3)}
+${EDGES(1, 3)}
 ${LYING}
-struct Corner { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1) at: vec3f, @location(2) @interpolate(flat) number: u32 }
-@vertex fn card_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
-  let card = cards[number];
-  let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32(id >> 1u) / ${STEPS}.0);
-  let away = normalize(card.foot.xz);
-  let at = card.foot + vec3f(away.y, 0.0, -away.x) * (c.x * card.half) + vec3f(0.0, c.y * card.tall, 0.0);
-  let clip = cornerOf(at, card.foot + vec3f(0.0, 0.5 * card.tall, 0.0));
-  return Corner(clip, vec2f(0.5 + 0.5 * c.x, 1.0 - c.y), at, number);
+// where they stand, from the Eye; w: how many of the land's sheets are before them
+@group(3) @binding(0) var<uniform> stands: vec4f;
+struct Cleared { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
+/** first, all that is behind them is as far as can be: no ground that they touch comes through them */
+@fragment fn clear_fs(p: Corner) -> Cleared {
+  if overLand(p.clip.xy, stands.w) < 0.5 { discard; }
+  return Cleared(vec4f(0.0), 1.0);
 }
-fn cut(uv: vec2f, layer: i32, level: f32) -> vec4f {
-  // (nothing is past a picture's edge: its last pixels must not go on for ever)
-  let inside = all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0));
-  return textureSampleLevel(cuts, smoothly, uv, layer, level) * f32(inside);
-}
-/** the person: closed, and shaded in a few values by which way they face */
-@fragment fn card_fs(c: Corner) -> @location(0) vec4f {
-  let card = cards[c.number];
-  let layer = i32(card.layer);
-  let marked = cut(c.uv, layer, 0.0);
-  let in_ = marked.a - 0.5;
-  let share = clamp(in_ / max(fwidth(in_), 0.003) + 0.5, 0.0, 1.0) * overLand(c.clip.xy, card.before);
-  let skin = marked.r / max(marked.a, 0.02) - 0.5;
-  let skinSoft = max(fwidth(skin), 0.02);
-  if share <= 0.02 { discard; }
-  // (their picture keeps the skin first, then how far they face to the right and up: what one sees of them faces the Eye)
-  let round = cut(c.uv, layer, 1.5);
-  let on = round.gb / max(round.a, 0.02) * 2.0 - 1.0;
-  let away = normalize(card.foot.xz);
-  let faces_ = vec3f(away.y, 0.0, -away.x) * on.x + vec3f(0.0, on.y, 0.0) - vec3f(away.x, 0.0, away.y) * sqrt(max(1.0 - dot(on, on), 0.0));
-  let met = stepped(metBy(normalize(faces_ + vec3f(0.0, 1e-3, 0.0)), lightWay()), 4.0, 0.34);
-  let far = length(c.at);
-  // what each is of, asked of its own matter at this spot (painted.ts)
-  let place = vec3f((c.uv.x - 0.5) * 2.0 * card.half, (1.0 - c.uv.y) * card.tall, 0.0);
-  let finest = pixelSize() * far;
-  let its = solidAt(card.clothes.w, card.clothes.rgb, card.tall, place, 0.6, card.chance, finest);
-  let bare = solidAt(card.skin.w, card.skin.rgb, card.tall, place, 0.6, card.chance, finest);
-  let part = clamp(skin / skinSoft + 0.5, 0.0, 1.0);
-  let grain = mix(vec3f(1.0), brushed(lookedAt(c.at, card.foot), far, strokesAt(upward(lookedAt(c.at, card.foot)), levelOf(40.0))), 0.6);
-  let lit = weathered(mix(its.tint, bare.tint, part) * grain * (direct_() * litShare(met) + fill_()), c.at);
-  let own = glowing(lit, mix(its.glow, bare.glow, part)).rgb;
-  return vec4f(own * share, share);
+/** shaded in a few values, by which way they face */
+@fragment fn painted_fs(p: Corner) -> @location(0) vec4f {
+  if overLand(p.clip.xy, stands.w) < 0.5 { discard; }
+  let met = stepped(metBy(normalize(p.facing), lightWay()), 4.0, 0.34);
+  let on = lookedAt(p.at, stands.xyz);
+  let grain = mix(vec3f(1.0), brushed(on, length(p.at), strokesAt(upward(on), levelOf(40.0))), 0.6);
+  let its = colouredAt(p);
+  let lit = weathered(its.tint * grain * (direct_() * litShare(met) + fill_() * mix(0.55, 1.0, p.open)), p.at);
+  return vec4f(glowing(lit, its.glow).rgb, 1.0);
 }`;

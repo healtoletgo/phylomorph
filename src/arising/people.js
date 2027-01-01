@@ -14,7 +14,7 @@ const lightsPlaceOf = (/** @type {string} */ code) => {
   if (!found) throw new Error("People: the shadows' code has no lightsPlace (crates/arising/src/shadow.wgsl).");
   return found;
 };
-export const LAID = /* wgsl */ `
+const LAID = /* wgsl */ `
 struct Laid {
   @location(0) place: vec3f,
   @location(1) facing: vec4f,     // w: 1 skin, a half an eye, under 0 clothes
@@ -36,7 +36,8 @@ const LIGHT_SEES = /* wgsl */ `
   let on = lightsPlace(at, body.middle, sun.xyz);
   return vec4f(2.0 * on.xy - 1.0, on.z, 1.0);
 }`;
-const DRAWING = /* wgsl */ `
+/** What a person is at a pixel, for whoever draws them: this file, and Painted (painting-wgsl.js). */
+const PERSON = /* wgsl */ `
 struct Person {
   skin: vec4f,      // w: how much of them has turned to glass (within.js), from the ground up
   clothes: vec4f,   // w: how tall they ever are
@@ -95,7 +96,8 @@ fn colouredAt(p: Corner) -> Painted {
   let off = acos(clamp(normalize(p.rest.xyz).z, -1.0, 1.0));
   let iris = mix(vec3f(0.36, 0.32, 0.29), vec3f(0.055, 0.03, 0.018), 1.0 - smoothstep(0.40, 0.47, off));
   return Painted(mix(iris, vec3f(0.006), 1.0 - smoothstep(0.12, 0.17, off)), vec3f(0.0), vec3f(0.0));
-}
+}`;
+const DRAWING = /* wgsl */ `
 @fragment fn person_fs(p: Corner) -> @location(0) vec4f {
   if person.left.x > 0.0 {
     let cell = floor((p.at - body.foot.xyz) * 70.0);
@@ -144,6 +146,9 @@ export const BUFFERS = [
   ...[4, 5, 6].map((at) => run(8, at, 'snorm16x4')),
 ];
 
+/** the program of a person, without what lights them: their body is group 1, and who they are group 2 @param {Bodies} bodies
+ * @param {readonly string[]} programs what paints them */
+export const personOf = (bodies, programs) => bodies.code + SOLID_PAINTED_WGSL(programs) + LAID + PERSON;
 /** the pipelines, and the groups' layout @param {import('./light.js').LayerContext} context @param {Bodies} bodies
  * @param {string[]} programs what paints them */
 async function pipelinesOf({ device, code, layout, formats, depth, shade, stats }, bodies, programs) {
@@ -152,7 +157,7 @@ async function pipelinesOf({ device, code, layout, formats, depth, shade, stats 
     entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }],
   });
   const [drawing, seeing] = await Promise.all([
-    compileWGSL(device, 'Arising people', code + bodies.code + SOLID_PAINTED_WGSL(programs) + LAID + DRAWING),
+    compileWGSL(device, 'Arising people', code + personOf(bodies, programs) + DRAWING),
     compileWGSL(device, "Arising people's light", bodies.code + lightsPlaceOf(code) + LAID + LIGHT_SEES),
   ]);
   const sees = await device.createRenderPipelineAsync({
@@ -314,8 +319,13 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
     setLand: (given) => bodies.setLand(given),
     // (the last picture of a move is not left with the light of the one before)
     moving: () => behind,
-    /** what lays one of them down, whichever program is set (painting.js) */
-    lay,
+    /** for who draws them another way (painting.js): what paints them, the layout of who they are, and what lays one of them
+     * down, whichever program is set */
+    ...{ programs, own },
+    lay(/** @type {GPURenderPassEncoder} */ pass, /** @type {number} */ i) {
+      pass.setBindGroup(2, shown[i].bound);
+      lay(pass, i);
+    },
     /** How much of them is glass, 0 to 1: what is within shows (within.js). @param {number} share */
     glass(share) {
       for (const { constants } of shown) device.queue.writeBuffer(constants, 12, Float32Array.of(share));

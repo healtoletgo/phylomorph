@@ -51,7 +51,7 @@ is named in the messages, never left out silently.
 - **Shadows on the ground** (Shawn, 31 December) are the scene's own map of them (`shadow.js`, `groundPast`), asked for each place on the
   near land by how far off it is (`facings`, last number). Paper asks for whole shapes (`encode`, `plain`): no gaps in a crown.
 - **The air** is the scene's own (`visibility`).
-- **Rocks and people** have the outline that the scene's own have.
+- **Rocks** have the outline that the scene's own have. **People** are the scene's own shapes, with the strokes laid on them.
 - **The ground hides the foot of a rock** (`painting-ground.js`, Shawn, 1 January): the land's sheets hide only what is behind a whole sheet, and a hill is often
   the front of one. So each rock has a line, at 32 places across it, under which the ground is before it. Tufts grow where they can be seen.
 - **Its depth is how far off what shows is,** as the realistic picture's is (`offAt`, and `clipOf` for what stands). So whatever reads that works in
@@ -78,8 +78,9 @@ Orin reviewed it: build it, once it says that outlines change; colours come from
 form. Built as a prototype:
 
 - `painting-cut.js` cuts the land's 11 sheets, their water and their far woods, a few milliseconds at a time.
-- `painting.js` takes the larger trees' numbers, lays rocks and people flat in small pictures, and cuts again what changes.
-- `painting-wgsl.js` is how it looks: a program each for the land, for trees, and for rocks and people.
+- `painting.js` takes the larger trees' numbers, lays rocks flat in small pictures, and cuts again what changes. A cut that has begun is finished first.
+- Level land is one sheet to the horizon (`ground.js`, `isLevel`).
+- `painting-wgsl.js` is how it looks: a program each for the land, for trees and rocks, and for people.
 - `paintedDrawing` in `draw.js` draws the sky, then the paper; nothing else of the scene is drawn.
 
 ## Shortcuts that stand against the principle (Shawn asked for these to be named, 31 December)
@@ -87,7 +88,7 @@ form. Built as a prototype:
 A look should ask the scene, and only what is asked be worked out ([economy](../principles.md)). Each picture nearly keeps to
 that; opening does not. The list is public, at `/painted/#hacks` (`design/painted.ts`): the detailed scene is built whole and set aside
 (854,042 pieces of plants); which trees to ask is read from the detailed plants' table;
-`isTree` stands in for “too fine to show”; `UNDER_PAINTING` knows layers by name; rocks and people are traced from full detail; the
+`isTree` stands in for “too fine to show”; `UNDER_PAINTING` knows layers by name; rocks are traced from full detail, and people drawn in it; the
 distances in `ENDS` are fixed.
 
 Trees are now asked at a coarse size, as all should be (`roughly`, in `plant-shapes.ts`). **Proposal, not built, and Orin's to review
