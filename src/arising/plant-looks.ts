@@ -11,8 +11,6 @@ export const PLANT = 16;
 // The rough shape of a tree (plant-rough.ts, and paper.js, which shows it):
 /** a crown's heights, and the ways round it, at each of which it reaches so far */
 export const [HEIGHTS, WAYS] = [20, 24];
-/** the picture of which way a crown faces the Eye: so many across and up */
-export const [FACES, FACES_UP] = [16, 24];
 /** places along a trunk or a limb */
 export const PLACES = 8;
 

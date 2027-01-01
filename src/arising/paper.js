@@ -7,7 +7,7 @@ import { allocator, compileWGSL } from './gpu.js';
 import { message } from './messages.js';
 import { programAt, withMore } from './painted.ts';
 import { cutLand, ENDS, FACE_HIGH, FACE_ROUND, facings, HILLS, isTree, ROUND, SHEETS } from './paper-cut.js';
-import { crownLine, FACET, rangePieces, rockPieces } from './paper-pieces.js';
+import { crownLine, FACET, rockPieces } from './paper-pieces.js';
 import { chances, TOOTH } from './paper-tooth.js';
 import {
   CARD_NUMBERS,
@@ -16,7 +16,6 @@ import {
   CROWN_NUMBERS,
   FORM_WGSL,
   LAND_WGSL,
-  RANGE_WGSL,
   ROCK_NUMBERS,
   STEPS,
   UNDER_NUMBERS,
@@ -96,7 +95,6 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   const list = { visibility: both, buffer: { type: /** @type {const} */ ('read-only-storage') } };
   const numbers = { visibility: both, buffer: {} };
   const land = layoutOf('Arising paper land', [map, map, numbers, map]);
-  const range = layoutOf('Arising paper mountains', [list, map, numbers]);
   const form = layoutOf('Arising paper', [list, list, list, list, list]);
   const card = layoutOf('Arising paper people', [
     list,
@@ -109,9 +107,8 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
     entries: [{ binding: 0, visibility: both, buffer: {} }],
   });
   const { NOISE } = await import('./noise.js');
-  const [landed, ranged, formed, carded, rocked, bodied] = await Promise.all([
+  const [landed, formed, carded, rocked, bodied] = await Promise.all([
     compileWGSL(device, 'Arising paper land', code + NOISE + LAND_WGSL(estuary.materials)),
-    compileWGSL(device, 'Arising paper mountains', code + NOISE + RANGE_WGSL(estuary.materials)),
     compileWGSL(device, 'Arising paper', code + NOISE + FORM_WGSL(estuary.materials, programs)),
     compileWGSL(device, 'Arising paper people', code + NOISE + CARD_WGSL(estuary.materials, programs)),
     compileWGSL(
@@ -166,7 +163,6 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
     ...formats.flatMap((format) => [
       make('mask', format, [layout, land], landed, ['whole', 'mask_fs'], { writeMask: 0 }, always),
       make('land', format, [layout, land], landed, ['whole', 'land_fs'], { blend: LAY.land }, always),
-      make('range', format, [layout, range], ranged, ['range_vs', 'range_fs'], { blend: LAY.land }, always),
       make('crown', format, [layout, form], formed, ['crown_vs', 'crown_fs'], { blend: LAY.form }, onto, strip),
       make('under', format, [layout, form], formed, ['under_vs', 'under_fs'], { blend: LAY.form }, over, strip),
       make('stone', format, [layout, form], formed, ['rock_vs', 'rock_fs'], { blend: LAY.form }, onto),
@@ -181,7 +177,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
     if (!found) throw new Error(`Paper: nothing draws "${name}" in ${format}. The formats are ${formats.join(', ')}.`);
     return found;
   };
-  return { get, land, range, form, card, one };
+  return { get, land, form, card, one };
 }
 
 /** The sheets' edges, and two rows more: how high the near land stands at each bearing, behind which are the mountains,
@@ -619,7 +615,6 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     const formed = cards.filter((card) => card.pieces);
     const facets = triangles(formed.map((card) => card.pieces));
     for (const [n, card] of formed.entries()) card.drawn = facets.places[n];
-    const range = triangles(rangePieces(lines.edges, lines.ridges, faces));
     const sheets = [
       table('Arising paper edges', 'rgba32float', 4, withGround(lines.edges), [ROUND, SHEETS + 2]),
       table('Arising paper water', 'rg32float', 2, lines.water),
@@ -645,11 +640,10 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
       rocks: ofForms,
       people: bound(drawn.card, [{ buffer: rows }, high, people.createView({ dimension: '2d-array' }), smoothly]),
     };
-    const held_ = [unders, crowns, woods, rows, stoneRows, facets.buffer, range.buffer, ...sheets, people];
+    const held_ = [unders, crowns, woods, rows, stoneRows, facets.buffer, ...sheets, people];
     const old = laid;
     laid = {
       ...{ from, cards, rows, groups, people, persons, depth: deep(PERSON), held: held_ },
-      range: { group: bound(drawn.range, [{ buffer: range.buffer }, high, { buffer: paper }]), places: range.places },
       land: bound(drawn.land, [high, sheets[1].createView(), { buffer: paper }, sheets[2].createView()]),
     };
     bundles.clear();
@@ -744,15 +738,6 @@ export function createPaper(context, { things, bodies, state, layer, fail }) {
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format @param {'mask' | 'land'} step */
     ground(pass, format, step) {
       pass.setBindGroup(0, context.group);
-      if (step === 'land') {
-        // (the mountains first, the farthest of them first of all)
-        pass.setPipeline(drawn.get('range', format));
-        pass.setBindGroup(1, laid.range.group);
-        for (let k = SHEETS - 1; k >= HILLS; k--) {
-          const { first, count } = laid.range.places[k - HILLS];
-          if (count > 0) pass.draw(count, 1, first, k);
-        }
-      }
       pass.setPipeline(drawn.get(step, format));
       pass.setBindGroup(1, laid.land);
       pass.draw(3);

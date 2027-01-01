@@ -60,9 +60,9 @@ const wander = (/** @type {number} */ k, /** @type {number} */ turn) =>
  * @param {{plants: Float32Array, behind: Uint8Array}} standing what grows there @param {Set<number>} apart those that are
  *   sheets of their own, by their numbers
  * @param {() => boolean} stale whether what it cuts has changed meanwhile
- * @returns {Promise<{edges: Float32Array<ArrayBuffer>, water: Float32Array<ArrayBuffer>, ridges: number[][]} | null>} for each sheet and bearing: how high its
+ * @returns {Promise<{edges: Float32Array<ArrayBuffer>, water: Float32Array<ArrayBuffer>} | null>} for each sheet and bearing: how high its
  *   edge is (metres up a metre out), how far off it ends, how much of it is woods, and how much is rock; and from where to
- *   where water shows on it; and the corners of each sheet's ridge, if it is hills; null: it went stale
+ *   where water shows on it; null: it went stale
  */
 export async function cutLand(land, { plants, behind }, apart, stale) {
   const edges = new Float32Array(4 * ROUND * SHEETS);
@@ -111,49 +111,20 @@ export async function cutLand(land, { plants, behind }, apart, stale) {
   tapered(water);
   for (const [at, more] of goesOn.entries()) if (water[at] !== DRY) water[at] += more;
   await broadened(edges, 3, BROAD, breathe);
-  const ridges = await straightened(edges, breathe);
+  await ridged(edges, breathe);
   await planted(edges, { plants, behind }, apart, breathe);
-  return stale() ? null : { edges, water, ridges };
+  return stale() ? null : { edges, water };
 }
 
 /** the first sheet that is hills and mountains */
 export const HILLS = 5;
-/** how far off its own line (a slope) a straight cut of one may be */
-const OFF = 0.01;
-/** bearings to each side that its line is evened over first */
-const SPIKE = 7;
-/** and that its corners are rounded over after */
-const ROUNDED = 7;
+/** bearings to each side that a ridge is evened over: no spikes, but every shoulder of it stays */
+const SPIKE = 3;
 /** a sheet that comes less than this (a slope) over those before it is not seen over them: nothing shows as a thread */
 const THREAD = 0.008;
-/** Hills and mountains are cut with straight scissors: from one point that matters in their line to the next.
- * @param {Float32Array} edges @param {() => Promise<void>} breathe @returns {Promise<number[][]>} those points, each sheet's */
-async function straightened(edges, breathe) {
-  const ridges = Array.from({ length: SHEETS }, () => /** @type {number[]} */ ([]));
-  // (no spikes: a peak is as broad as its mountain)
+/** The ridges of hills and mountains, as a brush goes along them. @param {Float32Array} edges @param {() => Promise<void>} breathe */
+async function ridged(edges, breathe) {
   for (let i = 0; i < 2; i++) await broadened(edges, 0, SPIKE, breathe, SHEETS, HILLS);
-  for (let k = HILLS; k < SHEETS; k++) {
-    await breathe();
-    const at = (/** @type {number} */ c) => 4 * (k * ROUND + (c % ROUND));
-    // (spans still to look at: each is one cut, or two at the point farthest off it)
-    const spans = [0, 1, 2, 3].map((i) => [(i * ROUND) / 4, ((i + 1) * ROUND) / 4]);
-    while (spans.length > 0) {
-      const [from, to] = /** @type {number[]} */ (spans.pop());
-      const [a, b] = [edges[at(from)], edges[at(to)]];
-      let [most, where] = [OFF, -1];
-      for (let c = from + 1; c < to; c++) {
-        const off = Math.abs(edges[at(c)] - a - ((b - a) * (c - from)) / (to - from));
-        if (off > most) [most, where] = [off, c];
-      }
-      if (where > 0) spans.push([from, where], [where, to]);
-      else {
-        ridges[k].push(from);
-        for (let c = from + 1; c < to; c++) edges[at(c)] = a + ((b - a) * (c - from)) / (to - from);
-      }
-    }
-    ridges[k].sort((a, b) => a - b);
-  }
-  for (let i = 0; i < 2; i++) await broadened(edges, 0, ROUNDED, breathe, SHEETS, HILLS);
   for (let c = 0; c < ROUND; c++) {
     let before = -Infinity;
     for (let k = 0; k < SHEETS; k++) {
@@ -163,7 +134,6 @@ async function straightened(edges, breathe) {
       before = Math.max(before, edges[at]);
     }
   }
-  return ridges;
 }
 
 /** What a sheet is of changes over a stretch of bearings, not from one to the next: the mean of those round it.

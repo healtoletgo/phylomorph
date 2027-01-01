@@ -60,17 +60,45 @@ function stroked(/** @type {Float32Array} */ to) {
   }
 }
 
-/** The tile and its smaller copies. Of each pixel: how the light from the upper left falls across it; how ragged an edge is there;
- * and two broad unevennesses, which patches of paint follow. @returns {Uint8Array<ArrayBuffer>[]} */
+/** Paint, put on with a soft brush: each stroke a little lighter or darker than what it covers, and all of them down to the left.
+ * @param {Float32Array} to */
+function painted(to) {
+  const next = chances(8103);
+  for (let n = 0; n < 5200; n++) {
+    const [x0, y0, turn] = [next() * TOOTH, next() * TOOTH, -0.62 + 0.7 * (next() - 0.5)];
+    const [long, wide, tone] = [16 + 34 * next(), 1.6 + 2.6 * next(), next() - 0.5];
+    const [dx, dy, bend] = [Math.cos(turn), Math.sin(turn), 0.006 * (next() - 0.5)];
+    const reach = Math.ceil(wide * 1.5);
+    for (let s = 0; s < long; s++) {
+      const aside = bend * s * s;
+      const [x, y] = [x0 + dx * s - dy * aside, y0 + dy * s + dx * aside];
+      const much = 0.3 * Math.min(1, (long - s) / (0.5 * long), (s + 1) / 4);
+      for (let i = -reach; i <= reach; i++) {
+        const [px, py] = [Math.floor(x - dy * i), Math.floor(y + dx * i)];
+        const at = ((py + TOOTH) % TOOTH) * TOOTH + ((px + TOOTH) % TOOTH);
+        to[at] += much * Math.exp(-((i / wide) ** 2)) * (tone - to[at]);
+      }
+    }
+  }
+  // (a stroke that goes aslant misses a pixel here and there: each is evened with the four beside it)
+  const was = to.slice();
+  for (let at = 0; at < to.length; at++) {
+    const [x, y] = [at % TOOTH, at - (at % TOOTH)];
+    const beside = was[y + ((x + 1) % TOOTH)] + was[y + ((x + TOOTH - 1) % TOOTH)];
+    to[at] = (2 * was[at] + beside + was[(at + TOOTH) % to.length] + was[(at + to.length - TOOTH) % to.length]) / 6;
+  }
+}
+
+/** The tile and its smaller copies. Of each pixel: how the light from the upper left falls across it; the strokes of its
+ * paint; and two broad unevennesses, which patches of paint follow. @returns {Uint8Array<ArrayBuffer>[]} */
 export function toothed() {
   const layer = () => new Float32Array(TOOTH * TOOTH);
-  const [height, ragged, broad, other] = [layer(), layer(), layer(), layer()];
+  const [height, strokes, broad, other] = [layer(), layer(), layer(), layer()];
   stroked(height);
   lumpy(height, 64, 0.4, 1);
   lumpy(height, 170, 0.5, 2);
   lumpy(height, 256, 0.4, 3);
-  lumpy(ragged, 24, 0.5, 4);
-  lumpy(ragged, 72, 0.5, 5);
+  painted(strokes);
   for (const [to, seed] of /** @type {[Float32Array, number][]} */ ([
     [broad, 6],
     [other, 9],
@@ -86,7 +114,7 @@ export function toothed() {
       const at = y * TOOTH + x;
       // (up the tile is up the picture)
       const lit = height[at] - height[((y + 1) % TOOTH) * TOOTH + ((x + TOOTH - 1) % TOOTH)];
-      first.set([byte(0.55 * lit), byte(ragged[at]), byte(broad[at]), byte(other[at])], 4 * at);
+      first.set([byte(0.55 * lit), byte(1.2 * strokes[at]), byte(broad[at]), byte(other[at])], 4 * at);
     }
   const all = [first];
   for (let side = TOOTH / 2; side >= 1; side /= 2) {

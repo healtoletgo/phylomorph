@@ -30,13 +30,16 @@ is named in the messages, never left out silently.
   it; each trunk with its limbs is another paper, those behind darker. Grass, flowers, reeds, ferns and shrubs are left out, and not worked out
   for any picture.
 - **An illustrated landscape** (Shawn, 31 December, with a picture to aim for): outline, colour, depth and light first, and grain last.
-  Smooth shading looked synthetic, and straight-sided pieces like a low-poly game. So shapes are soft and colours flat.
-- **A crown** is one paper with a smooth outline (`crownLine`) and two or three curved patches, by the light on a round form and two slow
-  waves of the tree's own chance (`crown_fs`).
-- **Mountains and rocks** are cut once into a few pieces (`paper-pieces.js`). A triangle runs from a piece's middle to one side, so a pixel
-  knows how far that side is, and goes softly into the next piece there. Every place of a mountain is moved a little aside (`bent`), so
-  no side is straight and no gap opens. Two pieces that meet must have the same air between them and the Eye: it is worked out at each
-  pixel, or a thread shows between them.
+  Smooth shading looked synthetic, straight-sided pieces like a low-poly game, and flat curved patches like a drawn-on swoosh. What he wants
+  lies between flat vector art and shaded 3D: natural light on the forms as they are, in broad patches with softly broken edges.
+- **A crown** is one paper (`crownLine`), lit as a round form: which way it faces comes from how far to its side a pixel is and how its
+  outline widens there, with a few broad swellings fixed to the crown (`crown_fs`).
+- **Rocks** are cut once into a few planes (`paper-pieces.js`). Each corner has the mean light of the
+  planes that meet there, and a plane goes from that to its own in its middle, so no line shows between two.
+- **Hills and mountains** have no pieces: the land's own program washes them (`rangeAt`), by how the land lies there (`facings`), under their
+  own ridges (`ridged` only takes the spikes off).
+- **One brush** (`brushed`) goes over every colour: strokes, small and broad, each a little lighter or darker, warmer or cooler. The same
+  strokes break the edges between light and shade. They must go a whole number of times round, or a seam shows.
 - **Distance**: the farther, the paler, plainer and nearer to one violet (`rangeAt`), with less grain (`plainer`).
 - **Ground**: a soft dark lies close under each form (`under_fs`), and a few tufts stand by near rocks (`tuftsBy`). Those few blades are
   asked for; no others are.
