@@ -206,7 +206,9 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
   var share = litShare(eased(leans));
   // What stands on the land, the land itself and the clouds keep the light from it: the scene's own map of that (shadow.js).
   // (Little rises of the ground lay no shade, nor does the ground's own unevenness far off.)
-  var past = smoothstep(0.12, 0.88, groundPast(way / level * out_, 0.03 + 0.008 * out_) + 0.10 * ragged);
+  let free = groundPast(way / level * out_, 0.03 + 0.008 * out_);
+  // (the brush moves its edge, and never makes it firm)
+  var past = clamp(free + 0.4 * ragged * free * (1.0 - free), 0.0, 1.0);
   // water is cut out of the land, with the blue lying under
   let wet = waterAt(b, k);
   if wet.y > wet.x {

@@ -56,7 +56,9 @@ fn sunRay() -> Ray {
   let level = max(length(sun.xz), 1e-3);
   return Ray(sun.xz / level, max(sun.y, 0.0) / level);
 }
-const DISC = 0.0047;   // the sun's angular radius
+// how fast a shadow's edge widens with the way behind what casts it: seven times the sun's own angular radius, as under a thin
+// haze, for no shadow is to have a hard edge (shadow.wgsl, SOFTENS, is the same for people, in shares of a picture of them)
+const DISC = 0.035;
 // a thing that hides the sun from the ground: how far over the ground one must stand to see it, and half the soft edge
 struct Caster { @location(0) held: vec4f, @builtin(frag_depth) order: f32 }
 fn caster(over: f32, soft: f32) -> Caster {

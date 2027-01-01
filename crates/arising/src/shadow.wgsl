@@ -22,25 +22,27 @@ fn lightsPlace(at: vec3f, middle: vec4f, l: vec3f) -> vec3f {
     let p = (at - middle.xyz) / middle.w;
     return vec3f(dot(p, across), dot(p, cross(l, across)), -dot(p, l)) * 0.5 + 0.5;
 }
+// how fast a person's shadow softens with the way behind them (shadow.js, DISC), and the least that it does: shares of their picture
+const SOFTENS = 0.08;
+const SOFTEST = 0.013;
+const LOOKS = 16;
 /** the share of the sun a person lets by to a place */
 fn personPast(at: vec3f, person: i32) -> f32 {
     let light = textureLoad(lit_people, vec2i(1, person), 0);   // the way to it, and how much of them is there to shade
     if light.w <= 0.0 { return 1.0; }
     let on = lightsPlace(at, textureLoad(lit_people, vec2i(0, person), 0), light.xyz);
     if any(on < vec3f(0.0)) || any(on.xy > vec2f(1.0)) { return 1.0; }
-    // (the edge softens with the way behind them, by the sun's width, and is never sharper than the picture)
-    let size = f32(textureDimensions(people_light).x);
-    let wide = max(1.2 / size, 0.0047 * (on.z - 0.5));
-    // (four of the picture's softened points, on a turned square, no two in a row or a column)
+    let wide = SOFTEST + SOFTENS * max(on.z - 0.5, 0.0);
+    // (the picture's softened points, evenly over a disc: each a golden turn on from the last)
     let uv = vec2f(on.x, 1.0 - on.y);
     let far = min(on.z, 0.9999);
-    let a = vec2f(0.9, 0.35) * wide;
-    let b = vec2f(-a.y, a.x);
-    let free = textureSampleCompareLevel(people_light, light_nearer, uv + a, person, far)
-        + textureSampleCompareLevel(people_light, light_nearer, uv - a, person, far)
-        + textureSampleCompareLevel(people_light, light_nearer, uv + b, person, far)
-        + textureSampleCompareLevel(people_light, light_nearer, uv - b, person, far);
-    return 1.0 - light.w * (1.0 - free / 4.0);
+    var free = 0.0;
+    for (var i = 0; i < LOOKS; i++) {
+        let turn = 2.399963 * f32(i);
+        let off = wide * sqrt((f32(i) + 0.5) / f32(LOOKS)) * vec2f(cos(turn), sin(turn));
+        free += textureSampleCompareLevel(people_light, light_nearer, uv + off, person, far);
+    }
+    return 1.0 - light.w * (1.0 - free / f32(LOOKS));
 }
 fn peoplePast(at: vec3f) -> f32 {
     var past = 1.0;
