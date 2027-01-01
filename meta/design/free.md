@@ -74,7 +74,8 @@ drawing: a patch keeps its colour and which way it faces, and is lit anew. Until
    five samples in one loop, the leaves' light asked for twice and not three times. The same picture, 844,000 → 647,000 words of code over all programs (halos 72,000 →
    20,000). The Mac builds them no faster; the A14's next report tells. **The air and the noise, 31 December:** the air gives the share
    of a light that arrives and the light it adds in one call, where a stage called it twice, and the kernel's noise hashes its four corners at once: 648,000 → 602,000,
-   the plants' light 38,500 → 18,900. **Side by side, 29 December:** the land's shape waited for the
+   the plants' light 38,500 → 18,900. A matter's noises that need nothing of each other go through one loop (`later.ts`): 561,000, the rocks
+   28,100 → 14,400, drawn as fast as before. **Side by side, 29 December:** the land's shape waited for the
    sky's program, every layer for the sky's and the grass's, and the mirror, practices and menus for all that shows. With each build slowed on the Mac to a tenth of what
    the A14 may need, 6 at once, all was built after 4.6 s and is now after 3.1. The sky is still begun first. First those the
    opening needs, then the others. Ready-made plants are no gain: hidden ones are left out already, and those that show are 55 MB.

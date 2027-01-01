@@ -130,8 +130,42 @@ function textOf({ head, lines }: Block): string {
     use(all(one), one);
     kept.push(one);
   }
-  const text = kept.reverse().map((one) => ('uses' in one ? one.code : textOf(one)));
+  kept.reverse();
+  const plain = kept.filter((one) => 'uses' in one);
+  const text = (chip && plain.length === kept.length ? gathered(plain) : kept).map((one) =>
+    'uses' in one ? one.code : textOf(one),
+  );
   return head ? `${head}{${text.join('\n')}}` : text.join('\n');
+}
+/** how many noises that can be known at the same time are worked out in one loop, and not each written out */
+const TOGETHER = 4;
+/** What the graphics chip is to work out, in an order by which noises can share a loop: its compiler writes each call
+ * out in full, and a rock's bands of light ask for 24. First comes what needs no noise, then all the noises that need
+ * only that, then what needs those, and so on. */
+function gathered(lines: readonly Line[]): Line[] {
+  /** how many noises deep each name is */
+  const deep = new Map<string, number>();
+  const rounds: { plain: Line[]; noises: { name: string; of: string }[] }[] = [];
+  for (const one of lines) {
+    const at = Math.max(0, ...one.uses.map((name) => deep.get(name) ?? 0));
+    rounds[at] ??= { plain: [], noises: [] };
+    const of = one.name && one.code.match(/=spotNoise\((.*)\);$/)?.[1];
+    if (one.name && of) rounds[at].noises.push({ name: one.name, of });
+    else rounds[at].plain.push(one);
+    if (one.name) deep.set(one.name, of ? at + 1 : at);
+  }
+  const told = (code: string): Line => ({ code, uses: [] });
+  return rounds.flatMap(({ plain, noises }, round) => {
+    const many = noises.length;
+    if (many < TOGETHER) return [...plain, ...noises.map(({ name, of }) => told(`let ${name}=spotNoise(${of});`))];
+    return [
+      ...plain,
+      told(`var at${round}=array<vec4f,${many}>(${noises.map(({ of }) => `vec4f(${of})`).join()});`),
+      told(`var noise${round}: array<f32,${many}>;`),
+      told(`for(var i=0;i<${many};i++){let p=at${round}[i];noise${round}[i]=spotNoise(p.x,p.y,p.z,p.w);}`),
+      ...noises.map(({ name }, i) => told(`let ${name}=noise${round}[${i}];`)),
+    ];
+  });
 }
 let names = 0;
 
