@@ -246,6 +246,8 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       ...[s + Math.min(north, 0), n + Math.max(north, 0)],
     ]);
   };
+  /** whether someone has moved since the light last saw them */
+  let behind = false;
   const outsideOf = () => {
     const camera = pictureValues();
     return camera[14] < 0.5 ? frustum(camera, 1) : () => false; // the test is a perspective view's
@@ -260,6 +262,7 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       const seen = (/** @type {number} */ i) => !bodies.hidden(i) && !outside(...withShade(i));
       bodies.step(seen);
       const light = pictureValues().subarray(24, 27);
+      behind = false;
       shown.forEach((one, i) => {
         // (no light comes from under the land)
         shade.people.shades(i, light[1] > 0.01 ? 1 - bodies.left[i] : 0);
@@ -267,9 +270,11 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
         const from = [...light].join();
         const key = [bodies.now(i).turns, from].join();
         const now = performance.now();
-        // (one who is given their turns may have gone any way since, and may not be drawn again)
-        const lasts = one.light === from && now - one.at < LASTS && !bodies.given(i);
-        if (one.key === key || !seen(i) || lasts) return;
+        if (one.key === key || !seen(i)) return;
+        if (one.light === from && now - one.at < LASTS) {
+          behind = true;
+          return;
+        }
         Object.assign(one, { key, light: from, at: now });
         const pass = encoder.beginRenderPass({
           label: "Arising people's light",
@@ -307,6 +312,8 @@ export async function createPeople(context, { things: { people, bodies: bin }, b
       });
     },
     setLand: (given) => bodies.setLand(given),
+    // (the last picture of a move is not left with the light of the one before)
+    moving: () => behind,
     /** what lays one of them down, whichever program is set (painting.js) */
     lay,
     /** How much of them is glass, 0 to 1: what is within shows (within.js). @param {number} share */
