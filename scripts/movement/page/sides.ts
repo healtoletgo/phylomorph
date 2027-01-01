@@ -1,9 +1,10 @@
 // Side by side: several ways between the same two poses, each in its own part of the stage, on one clock.
 import { type Body, fk, type Pose, type Skeleton } from '../../../src/arising/body.ts';
 import { fitted } from '../fitted.ts';
-import { type Between, type Generated, named, type Take } from '../take.ts';
+import { type Between, type Generated, named } from '../take.ts';
 import type { Way } from './going.ts';
-import type { Listed } from './list.ts';
+import type { Made } from './keeping.ts';
+import { type Listed, readTake } from './list.ts';
 import { element, get, say, words } from './messages.ts';
 
 /** seconds that all stand still before they go again */
@@ -25,14 +26,19 @@ export interface Side {
 const same = (a: Between, b: Between): boolean =>
   (['from', 'to'] as const).every((end) => a[end].pose === b[end].pose && a[end].otherSide === b[end].otherSide);
 
-/** @param between the two poses now, or null until the body has gone from one to another
- * @param waysOf our own ways from the first exactly to the second, by their seeds; null if others were asked for since
- * @param takes those that there are, and whether more can be generated
+interface Going {
+  /** the two poses now, or null until the body has gone from one to another */
+  between: () => Between | null;
+  /** our own ways from the first exactly to the second, by their seeds; null if others were asked for since */
+  waysOf: () => Promise<((seed?: number) => Way) | null>;
+  /** those of a pack, by who made them, or null where the body keeps to none */
+  waysInPack: () => Made[] | null;
+}
+/** @param takes those that there are, and whether more can be generated
  * @param changed after it is turned on or off, and @param again reads the takes again */
 export function sideBySide(
   body: Body,
-  between: () => Between | null,
-  waysOf: () => Promise<((seed?: number) => Way) | null>,
+  { between, waysOf, waysInPack }: Going,
   takes: () => { takes: readonly Listed[]; generates: boolean },
   changed: () => void,
   again: () => Promise<void>,
@@ -59,8 +65,7 @@ export function sideBySide(
   const longest = (): number => Math.max(0.001, ...shown().map(({ seconds }) => seconds));
 
   async function generated(one: Listed & { generated: Generated }, start: Pose, end: Pose): Promise<Shown> {
-    const url = `take/${encodeURIComponent(one.source)}/${encodeURIComponent(one.file)}`;
-    const take = (await (await get(url)).json()) as Take;
+    const take = await readTake(one);
     const poses = fitted(body, take, start, end);
     const seconds = (take.times.at(-1) as number) - (take.times[0] as number);
     const at = (time: number): Pose =>
@@ -91,6 +96,13 @@ export function sideBySide(
     pair = between();
     if (!pair) {
       ways = [];
+      return;
+    }
+    const inPack = waysInPack();
+    if (inPack) {
+      if (!laid || !same(laid, pair)) gone = 0;
+      [laid, hidden] = [pair, new Set()];
+      ways = inPack.map(({ name, more: also, way }) => ({ name, more: also, seconds: way.seconds, at: way.at }));
       return;
     }
     const wayOf = await waysOf();
@@ -146,7 +158,8 @@ export function sideBySide(
         return button;
       }),
     );
-    const any = ways.some(({ name }) => name.startsWith('Kimodo'));
+    // (a pack has its ways made beforehand)
+    const any = waysInPack() !== null || ways.some(({ name }) => name.startsWith('Kimodo'));
     more.hidden = any || !takes().generates;
     more.disabled = generating;
     more.textContent = generating ? 'Generating three, about half a minute…' : 'Generate with Kimodo';

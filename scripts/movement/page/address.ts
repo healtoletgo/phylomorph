@@ -6,11 +6,13 @@ import { element, say } from './messages.ts';
 
 /** the boxes that an address can tick, by their ids, as Copy lists them */
 const BOXES = ['figure', 'mirror', 'closeups', 'sides', 'wander'] as const;
-const KNOWN = ['pose', 'from', 'take', 'at', 'pace', 'on', 'look'];
+const KNOWN = ['pack', 'pose', 'from', 'take', 'at', 'pace', 'on', 'look'];
 /** how often it is written, ms: a browser stops a page that writes it all the time */
 const EVERY = 600;
 
 export interface Shows {
+  /** the pack that the body keeps to, by its name */
+  pack?: string;
   /** the pose that the body is in or goes to, and the one it came from */
   pose?: Posed;
   from?: Posed;
@@ -32,6 +34,8 @@ export function asked(): Partial<Shows> {
   const out: Partial<Shows> = {};
   for (const [name, value] of all)
     if (!value && KNOWN.includes(name)) wrong(name, 'Nothing is written after it, so it is left out.');
+  const pack = all.get('pack');
+  if (pack) out.pack = pack;
   const [pose, from, take] = [all.get('pose'), all.get('from'), all.get('take')];
   if (take && pose) wrong('pose', 'It has a take as well, and only one can be shown: the take is.');
   if (pose && !take) out.pose = posedOf(pose);
@@ -92,6 +96,7 @@ function partsOf(is: Shows): [string, string][] {
     BOXES.filter((name) => element<HTMLInputElement>(name).checked),
   ];
   return [
+    ...(is.pack ? [['pack', is.pack] as [string, string]] : []),
     ...(is.from ? [['from', named(is.from)] as [string, string]] : []),
     ...(is.pose ? [['pose', named(is.pose)] as [string, string]] : []),
     ...(is.take ? [['take', is.take] as [string, string]] : []),

@@ -1,10 +1,13 @@
 // The library as it is kept: poses, rules and links, not for commercial use (library/LICENSES.md says on what terms).
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { kept } from './kept.ts';
 import { checkedPoses, type Entry, type Links, type Poses } from './library.ts';
+import { checkedPack, type Pack, type Packed } from './packs.ts';
+import { body } from './rig.ts';
 import type { Rules } from './route.ts';
 import type { Between } from './take.ts';
-import type { Told } from './went.ts';
+import { bonesOf, type Told, type Went } from './went.ts';
 
 const HERE = new URL('library/', import.meta.url);
 type File = 'poses.json' | 'rules.json' | 'links.json' | 'generated.json';
@@ -85,6 +88,66 @@ export function withGenerated(links: Links, { format, model, bones, ways }: Gene
 }
 export const wholeLinks = (): Links =>
   withGenerated(recordedLinks(), read('generated.json', 'generate') as GeneratedWays);
+
+const PACKS = new URL('packs/', import.meta.url);
+export const everyPack = (): Pack[] => {
+  const poses = everyPose();
+  return fs
+    .readdirSync(PACKS)
+    .filter((file) => file.endsWith('.json'))
+    .map((file) =>
+      checkedPack(JSON.parse(fs.readFileSync(new URL(file, PACKS), 'utf8')) as Pack, poses, `packs/${file}`),
+    );
+};
+export function packNamed(name: string): Pack {
+  const packs = everyPack();
+  const pack = packs.find((one) => one.name === name);
+  if (!pack) throw new Error(`No pack is called "${name}". They are ${packs.map((one) => one.name).join(', ')}.`);
+  return pack;
+}
+/** the ways that a model generated for a pack's links, which are published */
+const packFile = ({ name }: Pack): URL => new URL(`packs/${name.toLowerCase()}.json`, HERE);
+export function writePackWays(pack: Pack, { ways, ...rest }: GeneratedWays): void {
+  fs.mkdirSync(new URL('.', packFile(pack)), { recursive: true });
+  const head = JSON.stringify(rest).slice(1, -1);
+  fs.writeFileSync(packFile(pack), `{${head},"ways":[\n${ways.map((way) => JSON.stringify(way)).join(',\n')}\n]}\n`);
+}
+/** The ways that one person each was recorded going for a pack's links (passages.ts). They are that person's own, so they stay on this
+ * machine, where git ignores them. */
+export interface Recorded {
+  format: 'recorded 1';
+  ways: { from: string; to: string; of: [from: string, to: string]; take: string; went: Went }[];
+}
+export const recordedFile = ({ name }: Pack): string => kept('packs', `${name.toLowerCase()}.json`);
+/** each pack with every way there is for its links: what a model generated first, then what was recorded */
+export const wholePacks = (): Packed[] => {
+  const poses = new Map(everyPose().map((entry) => [entry.name, digestOf(entry)]));
+  return everyPack().map((pack) => {
+    if (!fs.existsSync(packFile(pack)))
+      throw new Error(`The pack ${pack.name} has no ways yet. Run movement.ts generate ${pack.name}.`);
+    const { model, bones, ways } = JSON.parse(fs.readFileSync(packFile(pack), 'utf8')) as GeneratedWays;
+    if (JSON.stringify(bones) !== JSON.stringify(bonesOf(body)))
+      throw new Error(
+        `The pack ${pack.name} is told by other bones than the body has. Run movement.ts generate ${pack.name}.`,
+      );
+    const file = recordedFile(pack);
+    const recorded = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Recorded).ways : [];
+    const now = (from: string, to: string, of: readonly string[]): boolean =>
+      poses.get(from) === of[0] && poses.get(to) === of[1];
+    const links = pack.links.map(([from, to]) => {
+      const made = ways.find(
+        ({ between, of }) => between.from.pose === from && between.to.pose === to && now(from, to, of),
+      );
+      if (!made)
+        throw new Error(
+          `The pack ${pack.name} has no way ${from} → ${to}, or its poses have changed. Run movement.ts generate ${pack.name}.`,
+        );
+      const theirs = recorded.filter((one) => one.from === from && one.to === to && now(from, to, one.of));
+      return { from, to, ways: [{ model, ...made.went } as Went, ...theirs.map(({ went }) => went)] };
+    });
+    return { name: pack.name, poses: pack.poses, links };
+  });
+};
 
 /** Refuse a source whose terms what is made from it could not be shared: it may not be changed or given on, or is private. One that is not for commercial use may be, as the library is not. */
 export function fits(licence: string, name: string): void {

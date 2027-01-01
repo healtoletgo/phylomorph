@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 import { kept } from './kept.ts';
 import { hasKimodo, makeMoves } from './kimodo.ts';
 import { poseOf, traveller } from './library.ts';
-import { recordedLinks, wholeLibrary, wholeLinks, wholeRules } from './library-files.ts';
+import { recordedLinks, wholeLibrary, wholeLinks, wholePacks, wholeRules } from './library-files.ts';
 import { POINTS, type Point } from './points.ts';
 import { body } from './rig.ts';
 import { bytesOf, stoodOf } from './stood.ts';
@@ -241,6 +241,7 @@ export async function show(words: string[]): Promise<void> {
     '/worker.js': ['text/javascript', () => scripts.worker],
     '/body.bin': ['application/octet-stream', once(fs.readFileSync(here('../phylomorph-body/body.bin')))],
     '/links.json': ['application/json', once(JSON.stringify(wholeLinks()))],
+    '/packs.json': ['application/json', once(JSON.stringify(wholePacks()))],
     '/rules.json': ['application/json', once(JSON.stringify(wholeRules()))],
     '/blendshapes.json': ['application/json', once(fs.readFileSync(here('library/blendshapes.json')))],
     '/poses.json': ['application/json', once(JSON.stringify(wholeLibrary()))],

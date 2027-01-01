@@ -329,6 +329,21 @@ video,
   flex: 1;
   min-width: 0;
 }
+#packs {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+}
+#packs select {
+  flex: 1;
+  min-width: 0;
+}
+/* (a pack is of poses, and its links are for one side of each) */
+aside:has(#takes[aria-pressed="true"]) #packs,
+main[data-pack] #posed {
+  display: none;
+}
 #seeking {
   display: flex;
   gap: 6px;

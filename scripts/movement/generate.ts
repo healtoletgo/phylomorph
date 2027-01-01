@@ -15,12 +15,15 @@ import {
   digestOf,
   everyPose,
   type GeneratedWays,
+  packNamed,
   recordedLinks,
   wholeRules,
   withGenerated,
   writeGenerated,
+  writePackWays,
 } from './library-files.ts';
 import { IN_BETWEEN } from './names.ts';
+import type { Pack } from './packs.ts';
 import { faultsOf, measuringWays } from './review/measures.ts';
 import { body } from './rig.ts';
 import { beside, rollsOf, router } from './route.ts';
@@ -41,6 +44,8 @@ interface Pair {
   id: string;
   from: number;
   to: number;
+  /** it goes to the second as the library has it, and never to its other side */
+  asItIs?: true;
 }
 /** what the model was asked for, and how to bring what it made back to where our body was */
 interface Asked {
@@ -92,6 +97,12 @@ function nearest(entries: readonly Entry[], some: readonly number[]): (readonly 
   });
   return Array.from({ length: NEAREST }, (_, k) => near.map((list) => list[k] as readonly [number, number]));
 }
+function pairOf(entries: readonly Entry[], from: number, to: number, ...more: string[]): Pair {
+  // (of other poses, though they have the same names, or by another model, what was made is another's)
+  const poses = [from, to].map((i) => [entries[i]?.name, digestOf(entries[i] as Entry)]);
+  const said = JSON.stringify([MODEL, SEEDS, ...poses, ...more]);
+  return { id: createHash('sha256').update(said).digest('hex').slice(0, 16), from, to };
+}
 /** What the model is to make, what matters most first: every pose from the one that it is taught from and back, down to the floor and up
  * from it, between those that stand for the others, and from every pose to those of them that are nearest and back. */
 export function pairsOf(entries: readonly Entry[]): Pair[][] {
@@ -99,12 +110,6 @@ export function pairsOf(entries: readonly Entry[]): Pair[][] {
     const i = entries.findIndex((entry) => entry.name === name);
     if (i < 0) throw new Error(`The library has no pose "${name}", which generate.ts or ways-in.ts names.`);
     return i;
-  };
-  const pair = (from: number, to: number): Pair => {
-    // (of other poses, though they have the same names, or by another model, what was made is another's)
-    const poses = [from, to].map((i) => [entries[i]?.name, digestOf(entries[i] as Entry)]);
-    const said = JSON.stringify([MODEL, SEEDS, ...poses]);
-    return { id: createHash('sha256').update(said).digest('hex').slice(0, 16), from, to };
   };
   const both = (some: (readonly [string, string])[]): (readonly [string, string])[] => [
     ...some,
@@ -124,7 +129,7 @@ export function pairsOf(entries: readonly Entry[]): Pair[][] {
   ]);
   return [...placed, ...near].map((some) =>
     some
-      .map(([a, b]) => pair(a, b))
+      .map(([a, b]) => pairOf(entries, a, b))
       .filter(({ id }) => {
         const is = known.has(id);
         known.add(id);
@@ -138,8 +143,35 @@ const working = <T>(work: Work, items: readonly unknown[], data: object = {}): P
   atOnce<T>(import.meta.url, items, { ...data, generates: work });
 
 export async function generateAll(words: string[]): Promise<void> {
-  if (words.length) throw new Error(`generate takes no words, and was given "${words.join(' ')}".`);
+  if (words.length > 1) throw new Error(`generate takes one pack or nothing, and was given "${words.join(' ')}".`);
+  if (words[0]) return generatePack(packNamed(words[0]));
   const parts = pairsOf(everyPose());
+  await make(parts);
+  writeGenerated(await waysFrom(parts.flat()));
+}
+/** the best that the model made for each link of a pack, however good our own way is: the body goes by nothing else there */
+async function generatePack(pack: Pack): Promise<void> {
+  const entries = everyPose();
+  const at = (name: string): number => entries.findIndex((entry) => entry.name === name);
+  const pairs = pack.links.map(([from, to]): Pair => {
+    const pair = pairOf(entries, at(from), at(to));
+    // (what was made for it already serves, if that is not to the other side of the second)
+    const serves = !fs.existsSync(fileOf('asked', pair.id)) || !readOf<Asked>('asked', pair.id).between.to.otherSide;
+    return serves ? { ...pair, asItIs: true } : { ...pairOf(entries, at(from), at(to), 'as it is'), asItIs: true };
+  });
+  await make([pairs]);
+  const ways = await waysFrom(pairs, true);
+  if (ways.ways.length < pairs.length) {
+    const has = new Set(ways.ways.map(({ between }) => `${between.from.pose} → ${between.to.pose}`));
+    const none = pack.links.map(([from, to]) => `${from} → ${to}`).filter((link) => !has.has(link));
+    throw new Error(
+      `The pack ${pack.name} is not written: none of what Kimodo made can be used for ${none.join(', ')}.`,
+    );
+  }
+  writePackWays(pack, ways);
+}
+/** have the model make what there is not yet of some pairs, part after part */
+async function make(parts: readonly Pair[][]): Promise<void> {
   const pairs = parts.flat();
   for (const what of ['asked', 'made']) fs.mkdirSync(kept('kimodo', 'ways', what), { recursive: true });
   const outdated = pairs.filter(isTurned());
@@ -164,7 +196,6 @@ export async function generateAll(words: string[]): Promise<void> {
       kept('kimodo', 'ways', 'made'),
     );
   }
-  writeGenerated(await waysFrom(pairs));
 }
 /** what there is to say against a way as the page shows it */
 interface Against {
@@ -202,7 +233,7 @@ function isTurned(): (pair: Pair) => boolean {
   };
 }
 /** of what was made for each pair, the way with the least wrong, if it is to be gone rather than our own */
-export async function waysFrom(pairs: readonly Pair[]): Promise<GeneratedWays> {
+export async function waysFrom(pairs: readonly Pair[], ofPack = false): Promise<GeneratedWays> {
   const every = await working<{ ways: GeneratedWay[]; failed: string[] }>('tell', pairs);
   for (const line of every.flatMap(({ failed }) => failed)) process.stderr.write(`generate: left out: ${line}\n`);
   const all: GeneratedWays = { format: 'generated 1', model: MODEL, bones: bonesOf(body), ways: [] };
@@ -216,10 +247,10 @@ export async function waysFrom(pairs: readonly Pair[]): Promise<GeneratedWays> {
   for (let turn = 0; pairsMade.some(({ ways }) => ways[turn]); turn++) {
     const some = pairsMade.flatMap(({ ways }, k) => ways.slice(turn, turn + 1).map((way) => ({ k, way })));
     const tried = some.map(({ way }) => way);
-    const found = await working<Against | null>('check', tried, { all: { ...all, ways: tried } });
+    const found = await working<Against | null>('check', tried, { all: { ...all, ways: tried }, itself: ofPack });
     some.forEach(({ k, way }, n) => {
       const is = found[n];
-      if (is && isGone(is, own[k] as Against) && is.wrong < (best[k]?.wrong ?? Infinity))
+      if (is && (ofPack || isGone(is, own[k] as Against)) && is.wrong < (best[k]?.wrong ?? Infinity))
         best[k] = { way, wrong: is.wrong };
     });
   }
@@ -233,13 +264,13 @@ function asking(): (pair: Pair) => null {
   const entries = everyPose();
   const { to: goes } = traveller(body, wholeRules(), entries, recordedLinks());
   const kin = skeleton();
-  return ({ id, from, to }) => {
+  return ({ id, from, to, asItIs }) => {
     const first = poseOf(body, entries[from] as Entry);
     const [one, other] = [false, true].map((side) => goes(first, to, side)) as [
       ReturnType<typeof goes>,
       ReturnType<typeof goes>,
     ];
-    const otherSide = other.seconds < one.seconds;
+    const otherSide = !asItIs && other.seconds < one.seconds;
     const way = otherSide ? other : one;
     // (set down as the straight way would, which is where this one is used: by way of other poses ours may end turned)
     const last = beside(body, first, poseOf(body, entries[to] as Entry, otherSide));
@@ -312,7 +343,7 @@ function telling(): (pair: Pair) => { ways: GeneratedWay[]; failed: string[] } {
 }
 /** what there is to say against our own way between the poses of one that was made, or with `all` against that one itself; null where the
  * links have another way there, as people were recorded going it */
-function against(all?: GeneratedWays): (way: GeneratedWay) => Against | null {
+function against(all?: GeneratedWays, itself = false): (way: GeneratedWay) => Against | null {
   const entries = everyPose();
   const [measure, trouble] = [measuringWays(body), troubling(body)];
   const { by, to: goes } = traveller(
@@ -322,23 +353,30 @@ function against(all?: GeneratedWays): (way: GeneratedWay) => Against | null {
     all ? withGenerated(recordedLinks(), all) : recordedLinks(),
   );
   const at = (name: string): number => entries.findIndex((entry) => entry.name === name);
-  return ({ between: { from, to } }) => {
+  return ({ between: { from, to }, went }) => {
     const first = poseOf(body, entries[at(from.pose)] as Entry);
+    // (in a pack it is that one which is gone, whoever else went there, or between two poses like these)
+    const each = itself && all ? { each: [{ model: all.model, ...went }] } : {};
     const way: Way = all
-      ? by(first, { by: [2 * at(to.pose) + (to.otherSide ? 1 : 0)] })
+      ? by(first, { by: [2 * at(to.pose) + (to.otherSide ? 1 : 0)], ...each })
       : goes(first, at(to.pose), to.otherSide);
-    if (all && !way.models.length) return null;
+    if (all && !itself && !way.models.length) return null;
     const { round, bobs } = measure(way.at, way.seconds);
     return { wrong: trouble(way.at, way.seconds), round, bobs };
   };
 }
 if (!isMainThread) {
-  const { generates, mine, all } = workerData as { generates?: Work; mine: never[]; all: GeneratedWays };
+  const { generates, mine, all, itself } = workerData as {
+    generates?: Work;
+    mine: never[];
+    all: GeneratedWays;
+    itself?: boolean;
+  };
   const works: Record<Work, () => (item: never) => unknown> = {
     ask: asking,
     tell: telling,
     own: () => against(),
-    check: () => against(all),
+    check: () => against(all, itself),
   };
   if (generates) parentPort?.postMessage(mine.length ? mine.map(works[generates]()) : []);
 }

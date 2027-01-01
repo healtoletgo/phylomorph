@@ -9,13 +9,15 @@ import { element } from './messages.ts';
  * @param here the pose or the take that the body is in, if it is in any */
 export function listing(
   body: Body,
-  poses: readonly Entry[],
-  variantsOf: (pose: Entry) => readonly Entry[],
+  /** those there are to pick from, and whether they are a pack's, which has no variants */
+  { poses, pack }: { poses: () => readonly Entry[]; pack: () => string | null },
+  allVariantsOf: (pose: Entry) => readonly Entry[],
   takes: () => readonly Listed[] | null,
   here: () => { pose: Entry | null; take: Listed | null },
   go: (pose: Entry) => void,
   play: (take: Listed) => void,
 ) {
+  const variantsOf = (pose: Entry): readonly Entry[] => (pack() ? [pose] : allVariantsOf(pose));
   const [list, search, count] = [element('list'), element<HTMLInputElement>('search'), element('count')];
   let kind: 'poses' | 'takes' = 'poses';
   const show = (): void => {
@@ -23,16 +25,10 @@ export function listing(
     const now = here();
     count.textContent =
       kind === 'poses'
-        ? showPoses(list, poses, variantsOf, search.value, filters.poses, now.pose, go)
+        ? showPoses(list, poses(), variantsOf, search.value, filters.poses, now.pose, go)
         : showList(list, takes(), search.value, filters.takes.passes, now.take, play);
   };
-  const filters = filtering(
-    body,
-    () => poses,
-    () => takes() ?? [],
-    show,
-    variantsOf,
-  );
+  const filters = filtering(body, poses, () => takes() ?? [], show, variantsOf);
   search.oninput = show;
   element('random').onclick = () => pickRandom(list);
   return {

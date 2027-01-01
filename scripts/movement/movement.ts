@@ -32,11 +32,11 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
     run: learnAll,
   },
   link: {
-    does: 'find which poses go well to which, after index and learn',
+    does: 'find which poses go well to which, after index and learn; or with a pack’s name, who was recorded going its links',
     run: linkAll,
   },
   generate: {
-    does: 'have Kimodo go into each pose that has a way it is taught, and out of it, and keep the ways with nothing wrong',
+    does: 'have Kimodo go into each pose that has a way it is taught, and out of it, and keep the ways with nothing wrong; or with a pack’s name, go its links',
     run: generateAll,
   },
   show: {

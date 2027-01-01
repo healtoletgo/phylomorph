@@ -1,8 +1,9 @@
 // The lists of takes, by source, and of poses, as far as they match what is sought.
+
 import type { Entry } from '../library.ts';
-import type { Generated } from '../take.ts';
+import type { Generated, Take } from '../take.ts';
 import { POSITIONS, type Position } from '../traits.ts';
-import { say } from './messages.ts';
+import { get, say } from './messages.ts';
 
 export interface Listed {
   source: string;
@@ -40,6 +41,10 @@ function fill<T>(
       ...some.map((one) => row(Object.assign(buttonOf(one), { type: 'button' }))),
     ]),
   );
+}
+export async function readTake({ source, file }: Listed): Promise<Take> {
+  const url = `take/${encodeURIComponent(source)}/${encodeURIComponent(file)}`;
+  return (await (await get(url)).json()) as Take;
 }
 /** nothing more is on its way to the list, as what it waited for failed */
 export function endLoading(list: HTMLElement, count: HTMLElement): void {
