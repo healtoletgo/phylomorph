@@ -23,15 +23,17 @@ is named in the messages, never left out silently.
 - **The land** is cut into sheets by distance. A sheet's edge is the highest that the land between two distances rises, at every
   bearing. Near sheets are dark and far ones pale, with other papers laid in: white where the snow lies, blue where there is water,
   and a darker paper on the sides turned from the light.
-- **A tree** is asked for its rough shape: its own program is run with a coarse `finest`, and gives a crown's volume (its reach at 20
-  heights and 24 ways round), its trunks and their largest limbs (`plant-rough.ts`). Its crown is one paper with patches of light on
+- **A tree** is asked for its rough shape: its own program is run with a coarse `finest`, and gives its shoots,
+  its trunks and their largest limbs (`plant-rough.ts`). Its crown is one paper with patches of light on
   it; each trunk with its limbs is another paper, those behind darker. Grass, flowers, reeds, ferns and shrubs are left out, and not worked out
   for any picture.
 - **An illustrated landscape** (Shawn, 31 December, with a picture to aim for): outline, colour, depth and light first, and grain last.
   Smooth shading looked synthetic, straight-sided pieces like a low-poly game, and flat curved patches like a drawn-on swoosh. What he wants
   lies between flat vector art and shaded 3D: natural light on the forms as they are, in broad patches with softly broken edges.
-- **A crown** is one paper (`crownLine`), lit as a round form: which way it faces comes from how far to its side a pixel is and how its
-  outline widens there, with a few broad swellings fixed to the crown (`crown_fs`).
+- **A crown** is the tree's own volume, wrapped and smoothed (Shawn, 1 January). Its shoots fill a small grid of cells; that is let out until the gaps
+  between the boughs close, and taken in again as far; and the face of it toward the Eye is kept as a picture of 80 by 112 (`crown-seen.ts`): whether
+  it is there, which way it is turned, and how far to its side it is, which the strokes go round by. Once a tree, in the worker: a pixel looks it up
+  (`crown_fs`). Outline and light come from the one volume, so nothing about a crown is made up.
 - **Rocks** are cut once into a few planes (`painting-pieces.js`). Each corner has the mean light of the
   planes that meet there, and a plane goes from that to its own in its middle, so no line shows between two.
 - **Hills and mountains** have no pieces: the land's own program washes them (`rangeAt`), by how the land lies there (`facings`, closer up than for near land), under their

@@ -5,7 +5,6 @@
 import { SOLID_PAINTED_WGSL } from './painted.ts';
 import { ENDS, FACE_HIGH, FACE_LOW, FACE_ROUND, FACE_TOP, HILLS, NARROWS, ROUND, SHEETS } from './painting-cut.js';
 import { ACROSS } from './painting-ground.js';
-import { ROWS } from './painting-pieces.js';
 import { TILES, TOOTH } from './painting-tooth.js';
 import { PLACES } from './plant-looks.ts';
 
@@ -352,15 +351,17 @@ fn cornerIn(facet: Facet, id: u32) -> vec3f {
 
 /** Crowns, rocks and trunks: what stands on the land as flat pieces. */
 export const [WOOD_CORNERS, WOOD_NUMBERS, ROCK_NUMBERS] = [2 * PLACES, 12 + 4 * PLACES, 12 + ACROSS];
-export const [CROWN_CORNERS, CROWN_NUMBERS, UNDER_NUMBERS] = [2 * ROWS, 16 + 4 * ROWS, 8];
+/** a crown's sheet bends in the wind at so many places up it */
+const BENDS = 12;
+export const [CROWN_CORNERS, CROWN_NUMBERS, UNDER_NUMBERS] = [2 * (BENDS + 1), 20, 8];
 export const FORM_WGSL = (
   /** @type {any} */ materials,
   /** @type {readonly string[]} */ programs,
 ) => /* wgsl */ `${PAPER(materials)}
 ${SOLID_PAINTED_WGSL(programs)}
 // foot: from the Eye, east, up and north; before: how many of the land's sheets are before it; what it is of, and in autumn
-// each place up it: aside from the foot, up, half its width, and how far up the crown that is, 0 to 1
-struct Crown { foot: vec3f, before: f32, leaf: vec4f, autumn: vec4f, height: f32, chance: f32, a: f32, b: f32, line: array<vec4f, ${ROWS}> }
+// at: which of the pictures is its own; box: where that lies, metres from its foot: left, low, right, high
+struct Crown { foot: vec3f, before: f32, leaf: vec4f, autumn: vec4f, height: f32, chance: f32, at: f32, b: f32, box: vec4f }
 // a trunk or a limb: its colour; each place along it: aside from the foot, up, and half its width
 struct Wood { foot: vec3f, before: f32, colour: vec4f, height: f32, chance: f32, a: f32, b: f32, line: array<vec4f, ${PLACES}> }
 // covers: how high the ground before it comes, at places from its left side to its right, metres over its foot
@@ -371,6 +372,8 @@ struct Rock { foot: vec3f, before: f32, clothes: vec4f, tall: f32, chance: f32, 
 @group(1) @binding(3) var<storage, read> rocks: array<Rock>;
 ${EDGES(5)}
 ${LYING}${PIECES}
+/** each crown as the Eye sees it: whether it is there, how it is turned, and how far to its side it is (crown-seen.ts) */
+@group(1) @binding(6) var seen: texture_2d_array<f32>;
 /** a corner of a tree's paper, from how far aside and how far up it is: the wind bends it from its foot */
 fn standing(on: vec2f, foot: vec3f, height: f32, chance: f32) -> vec3f {
   let away = normalize(foot.xz);
@@ -380,21 +383,16 @@ fn standing(on: vec2f, foot: vec3f, height: f32, chance: f32) -> vec3f {
   let sway = height * up * up * (0.004 * push + 0.006 * sin(1.3 * clock() + 20.0 * chance) * min(abs(push), 6.0) / 6.0);
   return foot + east * (on.x + sway) + vec3f(0.0, on.y, 0.0);
 }
-// on: where one looks; across: how far to the right of its middle line it is, and how far its side is there, metres; up: from 0 at its foot to 1;
-// and how much wider it gets there; met: how much of the light comes from the right, from over it and from the Eye's side, and the crown's chance; what it is painted with in the
-// light, between and in the shade
-struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location(1) across: vec4f, @location(2) @interpolate(flat) met: vec4f,
+// on: where one looks; place: where on the crown's own picture, and before: how many sheets are before it, and which picture is its own; met: how much of the light comes
+// from the right, from over it and from the Eye's side, and the crown's chance; what it is painted with in the light, between and in the shade
+struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location(1) place: vec2f, @location(2) @interpolate(flat) met: vec4f,
   @location(3) @interpolate(flat) lit: vec3f, @location(4) @interpolate(flat) half: vec3f, @location(5) @interpolate(flat) dark: vec3f,
-  @location(6) @interpolate(flat) before: f32 }
+  @location(6) @interpolate(flat) before: vec2f }
 @vertex fn crown_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Leafy {
   let foot = crowns[number].foot;
-  let row = id >> 1u;
-  let here = crowns[number].line[row];
-  // (how much wider it gets with every metre up: so much its side there faces down)
-  let run = crowns[number].line[min(row + 1u, ${ROWS - 1}u)] - crowns[number].line[max(row, 1u) - 1u];
-  let widens = clamp(run.z / max(run.y, 1e-4), -3.0, 3.0);
-  let side = select(-1.0, 1.0, (id & 1u) == 1u);
-  let at = standing(vec2f(here.x + side * here.z, here.y), foot, crowns[number].height, crowns[number].chance);
+  let place = vec2f(f32(id & 1u), f32(id >> 1u) / ${BENDS}.0);
+  let box = crowns[number].box;
+  let at = standing(mix(box.xy, box.zw, place), foot, crowns[number].height, crowns[number].chance);
   let far = length(foot);
   let chance = crowns[number].chance;
   // (an olive paper, not a green one)
@@ -404,27 +402,26 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   let away = normalize(foot.xz);
   let light = lightWay();
   let met = vec4f(dot(light.xz, vec2f(away.y, -away.x)), light.y, -dot(light.xz, away), chance);
-  return Leafy(clip, vec3f(lookedAt(at, foot), far), vec4f(side * here.z, here.z, here.w, widens), met,
-    litSheet(colour * vec3f(0.94, 1.02, 0.88), 1.85, foot), litSheet(colour, 0.85, foot), litSheet(colour * vec3f(0.94, 1.0, 1.0), 0.34, foot), crowns[number].before);
+  return Leafy(clip, vec3f(lookedAt(at, foot), far), place, met,
+    litSheet(colour * vec3f(0.94, 1.02, 0.88), 1.85, foot), litSheet(colour, 0.85, foot), litSheet(colour * vec3f(0.94, 1.0, 1.0), 0.34, foot), vec2f(crowns[number].before, crowns[number].at));
 }
-/** A crown is round, from side to side and from its foot to its tip, with a few broad swellings of its own. The light that falls on that
- * says what it is painted with. */
+/** A crown is the volume that its leaves fill. The light that falls on the face of that says what it is painted with. */
 @fragment fn crown_fs(e: Leafy) -> @location(0) vec4f {
-  let a = clamp(e.across.x / max(e.across.y, 1e-3), -1.0, 1.0);
-  let up = e.across.z;
+  let seen_ = textureSampleLevel(seen, tiled, e.place, u32(e.before.y), 0.0);
+  let up = e.place.y;
   // (its outline is a little ragged, as leaves are)
-  let side = e.across.y * (1.0 - 0.03 * toothAt(e.on.xy).z) - abs(e.across.x);
-  let share = clamp(side / max(length(vec2f(dpdx(side), dpdy(side))), 1e-5), 0.0, 1.0) * overLand(e.clip.xy, e.before);
-  // (its swellings and its strokes are places on the crown itself. They go up it and a little round, as its boughs do, and turn away with it)
-  let round = asin(a);
+  let side = seen_.x - 0.5 - 0.02 * toothAt(e.on.xy).z;
+  let share = clamp(side / max(length(vec2f(dpdx(side), dpdy(side))), 1e-5), 0.0, 1.0) * overLand(e.clip.xy, e.before.x);
+  // (its strokes are places on the crown itself. They go up it and a little round, as its boughs do, and turn away with it)
+  let faces_ = vec3f(2.0 * seen_.yz - 1.0, 0.0);
+  let faces = vec3f(faces_.xy, sqrt(max(1.0 - dot(faces_, faces_), 0.0)));
+  let round = asin(clamp(2.0 * seen_.w - 1.0, -1.0, 1.0));
   let own = fract(e.met.w * vec2f(13.0, 37.0));
-  let swells = textureSampleLevel(tooth, tiled, vec2f(0.26 * (round - 2.6 * up), 0.20 * up) + own, 3.0).zw - 0.5;
-  let laid = vec2f(2.3 * up + 0.10 * round, 0.60 * (round - 1.9 * up) + 0.12 * swells.x) + own;
+  let laid = vec2f(2.3 * up + 0.10 * round, 0.60 * (round - 1.9 * up)) + own;
   let brush = strokesAt(laid, log2(max(length(fwidth(laid)) * ${TOOTH}.0, 1.0)) - 0.9);
   let bristles = bristlesAt(laid) * plainer(e.on.z);
-  let faces_ = normalize(vec3f(a, -e.across.w, sqrt(1.0 - a * a)) + vec3f(5.5 * swells.x, 2.0 * swells.y, 0.0));
   // (under a crown hardly any light comes)
-  let light = dot(faces_, e.met.xyz) + 0.12 * brush.x + 0.16 * brush.y - 0.25 * smoothstep(0.35, 0.0, up);
+  let light = dot(faces, e.met.xyz) + 0.12 * brush.x + 0.16 * brush.y - 0.25 * smoothstep(0.35, 0.0, up);
   let colour = mix(mix(e.dark, e.half, smoothstep(-0.60, 0.10, light)), e.lit, smoothstep(0.0, 0.85, light));
   let lit = colour * (1.0 + 0.06 * bristles) * brushed(e.on.xy, e.on.z, brush);
   if share <= 0.0 { discard; }

@@ -4,6 +4,16 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /painted/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'volumes',
+    'By day: spruces whose painted crowns lean, bulge and narrow as the real ones do, over the meadow with its seated person.',
+    '<b>1 January, 08:35. Each crown has its own tree’s shape.</b> Until now a crown was one width for each height, evened and rounded off, so every tree was a smooth cone or bell. Now it is the volume that the tree’s own boughs fill, wrapped until the gaps close and then smoothed. The light on it comes from that volume too. The brush is as it was.',
+  ],
+  [
+    'volumes-river',
+    'By the river: two umbrella pines with flat spreading crowns, and a broad oak that leans out over the water.',
+    '<b>The same, by the river.</b> The pines spread flat and the oak leans out over the water, as they do in Realistic.',
+  ],
+  [
     'mountains',
     'By day: a mountain was just touched, and honey-coloured light runs out from the place over the snow of the peaks round it.',
     '<b>1 January, 07:07. Mountains and water answer a touch.</b> The ring of light now runs over the hills and mountains, and over the river. Snow is nearly as bright as a screen can be, so there the light was a honey colour. Since 07:27 it is white there, for Painted has no ring of its own any more: one ring lights both looks, by how far off each thing is. From here on this is the Painted look.',

@@ -1,5 +1,5 @@
 // @ts-check
-// The outline of a crown, and a rock as a few planes, each with straight sides and turned one way. They are cut once, when what they
+// A rock as a few planes, each with straight sides and turned one way. They are cut once, when what they
 // are of changes.
 import { chances } from './painting-tooth.js';
 
@@ -86,18 +86,6 @@ function strewn(/** @type {number[]} */ [x0, x1], /** @type {number[]} */ [y0, y
   for (let y = Math.floor(y0); y < y1; y++)
     for (let x = Math.floor(x0); x < x1; x++) out.push([x + 0.14 + 0.72 * next(), y + 0.14 + 0.72 * next()]);
   return out;
-}
-
-/** places up a crown's outline, closest together at its ends, which are round */
-export const ROWS = 56;
-/** A crown's outline, as the program's Crown has it: aside, up, half its width, and how far up it that is.
- * @param {{low: number, high: number, sides: (up: number) => number[]}} crown */
-export function crownLine({ low, high, sides }) {
-  return Array.from({ length: ROWS }, (_, i) => {
-    const up = 0.5 - 0.5 * Math.cos((Math.PI * i) / (ROWS - 1));
-    const [l, r] = sides(up);
-    return [(l + r) / 2, low + (high - low) * up, (r - l) / 2, up];
-  }).flat();
 }
 
 /** the corners of the tightest outline round these places, in turn @param {number[][]} places */

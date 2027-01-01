@@ -9,8 +9,8 @@ import { PAINTED_WGSL, programAt, programsIn } from './painted.ts';
 export const PLANT = 16;
 
 // The rough shape of a tree (plant-rough.ts, and painting.js, which shows it):
-/** a crown's heights, and the ways round it, at each of which it reaches so far */
-export const [HEIGHTS, WAYS] = [20, 24];
+/** how wide and high the picture is that says what a crown looks like from the Eye (crown-seen.ts) */
+export const SEEN = [80, 112] as const;
 /** places along a trunk or a limb */
 export const PLACES = 8;
 

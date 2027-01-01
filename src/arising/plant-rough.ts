@@ -1,37 +1,32 @@
-// The rough shape of a tree, asked of its own form: how far its crown reaches at each height and to each side, and the lines
+// The rough shape of a tree, asked of its own form: what its crown looks like from the Eye (crown-seen.ts), and the lines
 // of its trunks and largest limbs. Its program is told that nothing finer is worth making, so it never makes a twig or a
 // leaf (plant-shapes.ts, build). A worker: the page asks it for the trees that paper shows (painting.js).
 import type { Look } from '../language/eval.ts';
-import { HEIGHTS, PLACES, WAYS } from './plant-looks.ts';
+import { type Ball, crownSeen, type Seen } from './crown-seen.ts';
+import { PLACES } from './plant-looks.ts';
 import { type Piece, type Plant, roughly, type Standing, type V3 } from './plant-shapes.ts';
 import { type Shown, withLooks } from './standing.ts';
 
 /** the finest that is made: a share of the tree's height, and metres at least */
-const [FINE, LEAST] = [0.07, 0.5];
-/** what of a crown's shoots are inside its outline: the few that stick out are not its shape */
-const [MOST, FEW] = [0.9, 0.05];
-/** shoots looked at, about: so many say what a crown's outline is */
-const LOOKED = 700;
+const [FINE, LEAST] = [0.03, 0.2];
+/** what of a crown's shoots hang lower than it does */
+const FEW = 0.05;
+/** one that looks higher than this, a metre out, is worked out in full */
+const NEAR = 0.3;
+/** a shoot is thick with leaves so far along, and so far round it, a share of its width */
+const [ALONG, ABOUT] = [[0.1, 0.35, 0.6, 0.85], 0.55];
 /** a limb is kept if it is so thick beside its trunk, and leaves it so low in the crown (a share of its depth) */
-const [THICK, LOW] = [0.3, 0.4];
+const [THICK, LOW] = [0.42, 0.4];
 /** limbs a trunk at most, the thickest */
 const LIMBS = 6;
 
 /** Lengths from the tree's foot: x east, y up, z south. */
 export interface Rough {
-  /** its crown: the lowest and the highest of it; at each height its middle (x, z), and its reach each way round */
-  crown: { low: number; high: number; middles: [number, number][]; reach: number[][] };
+  crown: Seen;
   /** its trunks and their largest limbs: each place with half the width there, and which trunk it is of */
   wood: { trunk: number; line: [...V3, number][] }[];
   /** the first of its matters: its leaves', and its bark's after it (plant-looks.ts) */
   matters: number;
-}
-
-/** each number the mean of itself and those beside it, itself counted twice; past an end it is the end's, or round again */
-function evened(row: number[], round: boolean): number[] {
-  const at = (i: number): number =>
-    row[round ? (i + row.length) % row.length : Math.min(row.length - 1, Math.max(0, i))] as number;
-  return row.map((x, i) => (at(i - 1) + 2 * x + at(i + 1)) / 4);
 }
 
 /** what a share of these are no more than */
@@ -40,41 +35,19 @@ function within(of: number[], share: number): number {
   return Float64Array.from(of).sort()[Math.round(share * (of.length - 1))] as number;
 }
 
-function crownOf(all: readonly Piece[], [fx, fy, fz]: V3): Rough['crown'] {
-  const every = Math.ceil(all.length / LOOKED);
-  const leaves = all.filter((_, i) => i % every === 0);
-  // (each shoot as two balls along it, where it is thick with leaves)
-  const balls = leaves.flatMap(({ at, way, w0 }) =>
-    [0.1, 0.6].map((s) => [at[0] - fx + s * way[0], at[1] - fy + s * way[1], at[2] - fz + s * way[2], 0.35 * w0]),
-  ) as [number, number, number, number][];
-  const low = within(
-    balls.map(([, y, , r]) => y - r),
-    FEW,
+/** a crown's shoots as balls along them, metres from the tree's foot: x east, y up, z south */
+const ballsOf = (shoots: readonly Piece[], [fx, fy, fz]: V3): Ball[] =>
+  shoots.flatMap(({ at, way, w0 }) =>
+    ALONG.map((s): Ball => [at[0] - fx + s * way[0], at[1] - fy + s * way[1], at[2] - fz + s * way[2], ABOUT * w0]),
   );
-  const high = balls.reduce((most, [, y, , r]) => Math.max(most, y + r), -Infinity);
-  const deep = (high - low) / HEIGHTS;
-  let before: [number, number] = [0, 0];
-  const middles: [number, number][] = [];
-  let reach = Array.from({ length: HEIGHTS }, (_, h) => {
-    const own = balls.filter(([, y, , r]) => y + r > low + h * deep && y - r < low + (h + 1) * deep);
-    // (where there is a gap in it, the crown goes on over that)
-    if (own.length > 0)
-      before = [0, 2].map((k) => own.reduce((sum, b) => sum + (b[k] as number), 0) / own.length) as [number, number];
-    const [mx, mz] = before;
-    middles.push([mx, mz]);
-    return Array.from({ length: WAYS }, (__, w) => {
-      const [x, z] = [Math.cos((2 * Math.PI * w) / WAYS), Math.sin((2 * Math.PI * w) / WAYS)];
-      return within([0, ...own.map(([a, , c, r]) => (a - mx) * x + (c - mz) * z + r)], MOST);
-    });
+/** the same as the Eye sees them, laid flat where the tree stands: what is nearer is larger. `foot`: from the Eye */
+function seenFrom(balls: readonly Ball[], [x, y, z]: V3): Ball[] {
+  const far = Math.hypot(x, z);
+  return balls.map(([a, b, c, r]) => {
+    const beyond = (a * x + c * z) / far;
+    const ahead = Math.max(0.3, 1 + beyond / far);
+    return [(c * x - a * z) / far / ahead, (y + b) / ahead - y, beyond, r / ahead];
   });
-  reach = reach.map((row) => evened(row, true));
-  const upward = Array.from({ length: WAYS }, (_, w) =>
-    evened(
-      reach.map((row) => row[w] as number),
-      false,
-    ),
-  );
-  return { low, high, middles, reach: reach.map((_, h) => upward.map((row) => row[h] as number)) };
 }
 
 type Line = [...V3, number][];
@@ -97,7 +70,7 @@ function sampled(line: Line): Line {
   });
 }
 
-function woodOf(pieces: readonly Piece[], [fx, fy, fz]: V3, { low, high }: Rough['crown']): Rough['wood'] {
+function woodOf(pieces: readonly Piece[], [fx, fy, fz]: V3, [low, high]: [number, number]): Rough['wood'] {
   const strands: Line[] = [];
   for (const { at, way, w0, w1, along } of pieces) {
     const own = (p: V3, half: number): Line[number] => [p[0] - fx, p[1] - fy, p[2] - fz, half];
@@ -128,29 +101,36 @@ function woodOf(pieces: readonly Piece[], [fx, fy, fz]: V3, { low, high }: Rough
   ]);
 }
 
-/** @param t a tree where it stands */
-export function roughOf(t: Standing & { matters: number }): Rough {
+/** @param t a tree where it stands @param grown how far it has grown, 0 to 1 */
+export function roughOf(t: Standing & { matters: number }, grown: number): Rough {
   const pieces = roughly(t, Math.max(LEAST, FINE * t.height));
-  const crown = crownOf(
-    pieces.filter(({ picture }) => picture >= 0),
-    t.foot,
+  const shoots = pieces.filter(({ picture }) => picture >= 0);
+  const balls = ballsOf(shoots, t.foot);
+  const low = within(
+    balls.map(([, y, , r]) => y - r),
+    FEW,
   );
+  const high = balls.reduce((most, [, y, , r]) => Math.max(most, y + r), -Infinity);
   const wood = woodOf(
     pieces.filter(({ picture }) => picture < 0),
     t.foot,
-    crown,
+    [low, high],
   );
+  const detail = t.height * grown > NEAR * Math.hypot(...t.foot) ? 1 : 0.5;
+  // (one that is half as large looks as it would from twice as far)
+  const crown = crownSeen(seenFrom(balls, t.foot.map((n) => n / grown) as V3), detail);
   return { crown, wood, matters: t.matters };
 }
 
-/** what painting.js asks for: these trees, where the feet of each are */
+/** what painting.js asks for: these trees, where the feet of each are, and how far each has grown */
 interface Asked {
   plants: Shown[];
   looks: Look[];
   feet: V3[];
+  grown: number[];
 }
 self.onmessage = (event: MessageEvent<Asked>) => {
-  const { plants, looks, feet } = event.data;
+  const { plants, looks, feet, grown } = event.data;
   const trees = withLooks(plants, looks) as (Plant & { matters: number })[];
-  self.postMessage(trees.map((t, i) => roughOf({ ...t, foot: feet[i] as V3, slope: [0, 0] })));
+  self.postMessage(trees.map((t, i) => roughOf({ ...t, foot: feet[i] as V3, slope: [0, 0] }, grown[i] as number)));
 };
