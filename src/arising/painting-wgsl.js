@@ -141,23 +141,24 @@ fn facingAt(turn: f32, slope: f32, k: i32, b: Bearing) -> vec4f {
   if most <= 0.0 { return vec4f(0.0, 1.0, 0.0, mix(lies.x, lies.y, 0.5)); }
   return vec4f(sum.xyz / most, exp(sum.w / most) - 1.0);
 }
-/** How much of the ring is on a sheet's land or water there. Its distance goes evenly from one cell of the facings to the next, whichever
- * sheet each is of, and is held to where this sheet lies: a jump in it would show as a straight edge in the light. */
+/** How much of the ring is on a sheet's land or water there. Its distance is a mean over the cells of the facings round it, each for less
+ * the further it is from there, and nothing at two and a half: so it has no step from cell to cell. Only what lies about as far off
+ * as this sheet counts: a ridge keeps the light of what is behind it from itself. */
 fn ringOn(way: vec3f, turn: f32, slope: f32, k: i32, b: Bearing) -> f32 {
   if ring.strong <= 0.0 { return 0.0; }
   let p = vec2f(fract(turn / TURN) * FACE_SIZE.x, (rowOf(atan(slope)) - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW)) * FACE_SIZE.y) - 0.5;
-  let f = fract(p);
-  var sum = vec2f(0.0);
-  for (var i = 0; i < 4; i++) {
-    let o = vec2i(i & 1, i >> 1u);
-    let at = vec2i(floor(p)) + o;
-    let one = textureLoad(faces, vec2i((at.x + i32(FACE_SIZE.x)) % i32(FACE_SIZE.x), clamp(at.y, 0, i32(FACE_SIZE.y) - 1)), 0).w;
-    // (the sky is no distance off)
-    sum += vec2f(one, 1.0) * mix(1.0 - f.x, f.x, f32(o.x)) * mix(1.0 - f.y, f.y, f32(o.y)) * step(0.001, one);
-  }
   let lies = vec2f(select(0.0, edgeAt(b, max(k - 1, 0)).y, k > 0), edgeAt(b, k).y);
-  let off = select(lies.y, exp(sum.x / max(sum.y, 1e-6)) - 1.0, sum.y > 1e-6);
-  return ringAt(way / max(length(way.xz), 1e-4) * clamp(off, lies.x, lies.y), ring);
+  let own = log(lies + 1.0);
+  // (where no cell is this sheet's: the middle of it)
+  var sum = vec2f(0.5 * (own.x + own.y), 1.0) * 1e-4;
+  for (var i = 0; i < 36; i++) {
+    let at = vec2i(floor(p)) + vec2i(i % 6, i / 6) - 2;
+    let one = textureLoad(faces, vec2i((at.x + i32(FACE_SIZE.x)) % i32(FACE_SIZE.x), clamp(at.y, 0, i32(FACE_SIZE.y) - 1)), 0).w;
+    let near = max(1.0 - dot(vec2f(at) - p, vec2f(at) - p) / 6.25, 0.0);
+    let beyond = max(max(own.x - one, one - own.y), 0.0);
+    sum += vec2f(one, 1.0) * near * near * (1.0 - smoothstep(0.05, 0.25, beyond));
+  }
+  return ringAt(way / max(length(way.xz), 1e-4) * clamp(exp(sum.x / sum.y) - 1.0, lies.x, lies.y), ring);
 }
 const WAYS = 8.0;
 /** strokes that run one of the eight ways there are (a whole even number of tiles to a round, so that they meet) */
