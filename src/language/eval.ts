@@ -1978,6 +1978,8 @@ export interface World {
   height: Node;
   matter: PlainMatter; // the ground's
   soil: PlainMatter; // where no grass stands
+  /** the color that the soil goes to in patches: its own, where it has one color */
+  soilTo: Rgb;
   pebbles: PlainMatter; // the small stones on it
   sea: number;
   ocean: PlainMatter; // the sea's: colour, roughness, transmission
@@ -2483,10 +2485,10 @@ function plainIn(m: Matter, what: string, at: Span, share?: number): PlainMatter
 const colourIn = (o: Obj, n: string, at: Span): Rgb =>
   ofLight(lookup(o, n)?.span ?? at, () => shown(worldValue(o, n, 'color', at)));
 /** the matter a form gives for a member that takes one colour and a plain transmission */
-const matterIn = (o: Obj, n: string, what: string, at: Span): PlainMatter =>
-  plainIn(worldValue(o, n, 'matter', at), what, o.members.get(n)?.span ?? at);
+const matterIn = (o: Obj, n: string, what: string, at: Span, share?: number): PlainMatter =>
+  plainIn(worldValue(o, n, 'matter', at), what, o.members.get(n)?.span ?? at, share);
 /** one that nothing lies on besides, and nothing shines through */
-function bareIn(o: Obj, n: string, what: string, at: Span): PlainMatter {
+function bareIn(o: Obj, n: string, what: string, at: Span, share?: number): PlainMatter {
   if (!lookup(o, n))
     fail(
       'unbound-input',
@@ -2494,7 +2496,7 @@ function bareIn(o: Obj, n: string, what: string, at: Span): PlainMatter {
       `${what} is not said.`,
       `Write input ${n}: Matter = plain in it, or make it from ground.`,
     );
-  const m = matterIn(o, n, what, at);
+  const m = matterIn(o, n, what, at, share);
   if (m.layers.length || m.transmission !== 0)
     fail(
       'type-mismatch',
@@ -4510,7 +4512,8 @@ export function worldOf(scene: Obj, sceneSpan?: Span): World {
     playing,
     height: get(ground, 'height', 'field').node,
     matter: plain(ground, 'The ground'),
-    soil: bareIn(ground, 'soil', "The ground's soil", at),
+    soil: bareIn(ground, 'soil', "The ground's soil", at, 0),
+    soilTo: bareIn(ground, 'soil', "The ground's soil", at, 1).color,
     pebbles: bareIn(ground, 'pebbles', "The ground's pebbles", at),
     sea: get(ocean, 'level', 'num').v,
     ocean: plain(ocean, 'The sea'),
