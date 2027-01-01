@@ -74,6 +74,12 @@ fn broadAt(on: vec2f) -> vec4f {
 }
 /** the lines that the brush's bristles leave along its strokes: -0.5 to 0.5 */
 fn bristlesAt(p: vec2f) -> f32 { return textureSampleLevel(tooth, tiled, p * vec2f(0.2, 2.2), 0.0).y - 0.5; }
+/** chances of a dab, by which one it is */
+fn chancesOf(cell: vec2f, seed: f32) -> vec4f {
+  var p = fract(vec4f(cell.xyx, seed + cell.y * 0.37) * vec4f(0.1031, 0.1030, 0.0973, 0.1099));
+  p += dot(p, p.wzxy + 33.33);
+  return fract((p.xxyz + p.yzzw) * p.zywx);
+}
 /** strokes that go straight up what stands there */
 fn upward(on: vec2f) -> vec2f { return vec2f(20.0 * on.y, 40.0 * on.x) / TURN; }
 /** a place in the directions one looks in, near another so that it never goes round past it */
@@ -116,6 +122,7 @@ ${EDGES(0)}
 @group(1) @binding(3) var faces: texture_2d<f32>;
 /** what stands on the land, upside down (painting-mirrored.js) */
 @group(1) @binding(4) var standing_: texture_2d<f32>;
+@group(1) @binding(5) var colours: texture_2d<f32>;
 const NEAR = ${HILLS};
 struct Whole { @builtin(position) p: vec4f, @location(0) @interpolate(flat) direct: vec3f, @location(1) @interpolate(flat) fill: vec3f,
   @location(2) @interpolate(flat) light: vec3f }
@@ -247,6 +254,38 @@ fn riverAt(way: vec3f, turn: f32, slope: f32, k: i32, wet: vec3f, lit: Whole, pa
   colour *= mix(1.0, 0.55, smoothstep(0.10, 0.02, meets + 0.3 * max(brush.y + 0.08, 0.0)));
   return shown(weathered(colour * (1.0 + 0.10 * brush.x), way / max(length(way.xz), 1e-4) * out_));
 }
+/** The land's own colour at a place, its grass and flowers in their season: the scene's, which Realistic's water mirrors (mirror.js) */
+fn landColoured(at: vec2f) -> vec3f {
+  let size = vec2f(textureDimensions(colours));
+  if size.x < 2.0 { return MEADOW * view[7].xyz; }
+  let ring = log(1.0 + length(at) / terrainR0) / terrainDu;
+  return textureSampleLevel(colours, tiled, vec2f((0.5 * ring + 0.5) / size.x, atan2(-at.y, at.x) / TURN + 0.5 / size.y), 0.0).rgb;
+}
+/** How much of a colour is flowers: as far as it is from any green */
+fn flowering(c: vec3f) -> f32 { return max(max(c.r - 1.25 * c.g, c.b - 0.55 * c.g), 0.0) / max(c.g, 1e-4); }
+/** The meadow as it is painted: each stroke has the land's own colour a little beside it, its hues clearer than they are, and near by
+ * there are a few marks of one flower each */
+fn meadowAt(turn: f32, out_: f32, brush: vec2f) -> vec3f {
+  let far = out_ * (1.0 + 0.12 * brush.y + 0.06 * brush.x);
+  let round = turn + 0.06 * brush.x;
+  let own = landColoured(vec2f(sin(round), cos(round)) * far);
+  let blooms = flowering(own);
+  let grey = dot(own, vec3f(0.3, 0.6, 0.1));
+  // (grass is pale, a little of it straw, and flowers are paler: paint with white in it)
+  let passes = smoothstep(0.03, 0.30, blooms + 0.5 * brush.y * step(0.02, blooms)) * mix(0.22, 1.0, smoothstep(7.0, 32.0, out_));
+  let pale = grey * mix(vec3f(2.10, 2.00, 1.36), vec3f(2.7, 2.5, 2.8), passes);
+  let clear = mix(pale, max(mix(vec3f(grey), own, 1.0 + 1.2 * passes), vec3f(0.0)) * mix(2.05, 2.9, passes), 0.55);
+  // (the marks: cells as large to the Eye near by as farther off, each with one or none)
+  let p = vec2f(turn * 520.0 / TURN, 15.0 * log(out_ + 1.0));
+  let chance = chancesOf(floor(p), 7.0);
+  let off = fract(p) - 0.3 - 0.4 * chance.xy;
+  // (a short dab, leaning its own way)
+  let lean = 0.9 * (chance.z - 0.5);
+  let on = vec2f(off.x + lean * off.y, off.y - lean * off.x) / (vec2f(0.30, 0.17) * (0.5 + chance.y) * smoothstep(45.0, 12.0, out_));
+  let mark = clamp((1.0 - length(on)) * 0.15 / (pixelSize() * 520.0 / TURN), 0.0, 1.0) * step(chance.w, min(4.0 * blooms, 0.55));
+  let petal = max(mix(vec3f(grey), own, 2.2), vec3f(0.0)) * 2.4 + grey * vec3f(2.4, 2.1, 1.9) * chance.z;
+  return mix(clear, petal, mark);
+}
 /** the colour of a sheet at a place, once its neighbours' shadow on it is known */
 fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit: Whole, land: vec4f) -> vec3f {
   // (level land is one sheet: its tone and its air go by how far off it is there)
@@ -267,10 +306,8 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
   // the near sheets are dark and the far ones pale, each a step from the next
   let sheet = select(f32(k), max(log(out_ / ENDS[0]) / log(ENDS[4] / ENDS[0]) * 4.0, 0.0), whole_);
   let step_ = mix(0.72, 1.10, min(sheet / 4.0, 1.0)) * select(0.92 + 0.16 * f32(k & 1), 1.0, whole_);
-  var tint = mix(vec3f(1.04, 0.96, 0.78), vec3f(0.96, 0.95, 0.86), smoothstep(-0.16, 0.16, patches));
-  tint = mix(tint, vec3f(1.10, 0.99, 0.78), smoothstep(0.0, 0.24, other));
-  tint *= mix(0.90, 1.0, smoothstep(-0.22, 0.0, other));
-  var colour = mix(mix(vec3f(dot(MEADOW, vec3f(0.3, 0.6, 0.1))), MEADOW, 0.84) * view[7].xyz * step_ * tint * vec3f(0.95, 1.0, 1.04), SNOW * step_ * (0.94 + 0.06 * tint.y), snowy);
+  let tint = mix(0.88, 1.06, smoothstep(-0.20, 0.14, other + 0.5 * patches));
+  var colour = mix(meadowAt(turn, out_, brush) * step_ * tint * vec3f(1.0, 0.98, 0.94), SNOW * step_ * (0.94 + 0.06 * tint), snowy);
   // (gentle land leans little, and is shaded as if it leant more; level ground has the same light whatever the hour)
   let leans = 0.43 + 2.1 * (dot(land.xyz, lit.light) - max(lit.light.y, 0.0));
   var share = litShare(eased(leans));
@@ -486,12 +523,6 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
 }
 /** what a crown is at a place of its picture: how thick with leaves, how it is turned, how open to the light (crown-seen.ts) */
 fn leavesAt(on: vec2f, number: u32) -> vec4f { return textureSampleLevel(seen, tiled, on, number, 0.0); }
-/** chances of a dab, by which one it is */
-fn chancesOf(cell: vec2f, seed: f32) -> vec4f {
-  var p = fract(vec4f(cell.xyx, seed + cell.y * 0.37) * vec4f(0.1031, 0.1030, 0.0973, 0.1099));
-  p += dot(p, p.wzxy + 33.33);
-  return fract((p.xxyz + p.yzzw) * p.zywx);
-}
 /** how light a place of a crown is, about -1 to 1 */
 fn lightOn(leaves: vec4f, met: vec3f) -> f32 {
   let aside = 2.0 * leaves.yz - 1.0;

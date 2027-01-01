@@ -263,12 +263,35 @@ export async function createMirror({ device, code, layout, group, stats, picture
       ].map((resource, binding) => ({ binding, resource })),
     });
   let bound = /** @type {GPUBindGroup|null} */ (null);
+  /** whether the land's outline is to be worked out again, and what its colours were worked out for */
   let fresh = true;
   let was = '';
+  /** @param {GPUCommandEncoder} encoder @param {GPUComputePipeline} pipeline */
+  function work(encoder, pipeline) {
+    const pass = encoder.beginComputePass({ label: 'Arising mirror' });
+    pass.setBindGroup(0, group);
+    pass.setBindGroup(1, bound);
+    pass.setPipeline(pipeline);
+    pass.dispatchWorkgroups(Math.ceil(size[0] / 8), Math.ceil(size[1] / 8));
+    pass.end();
+  }
+  /** The land's own colours, which both looks read: worked out again when the land, the season or the snow has changed.
+   * @param {GPUCommandEncoder} encoder */
+  function colours(encoder) {
+    const key = [...seasonIn(pictureValues()), ...snow()].join();
+    if (key === was) return;
+    device.queue.writeBuffer(lies, 0, Float32Array.from([...snow(), 0, 0]));
+    work(encoder, colour);
+    was = key;
+  }
   return {
     texture,
+    colours,
+    /** the land's own colours as one picture: every second ring by the bearings */
+    coloursView: texture.createView({ dimension: '2d', baseArrayLayer: COLOUR, arrayLayerCount: 1 }),
     setLand() {
       fresh = true;
+      was = '';
     },
     /** @param {GPUBuffer} rows */
     setTrees(rows) {
@@ -277,20 +300,9 @@ export async function createMirror({ device, code, layout, group, stats, picture
     },
     /** @param {GPUCommandEncoder} encoder */
     prepare(encoder) {
-      const now = [...seasonIn(pictureValues()), ...snow()];
-      const key = now.join();
-      if (!fresh && key === was) return;
-      device.queue.writeBuffer(lies, 0, Float32Array.from([...snow(), 0, 0]));
-      const pass = encoder.beginComputePass({ label: 'Arising mirror' });
-      pass.setBindGroup(0, group);
-      pass.setBindGroup(1, bound);
-      for (const pipeline of fresh ? [profile, colour] : [colour]) {
-        pass.setPipeline(pipeline);
-        pass.dispatchWorkgroups(Math.ceil(size[0] / 8), Math.ceil(size[1] / 8));
-      }
-      pass.end();
+      if (fresh) work(encoder, profile);
       fresh = false;
-      was = key;
+      colours(encoder);
     },
     destroy() {
       gpu.free(texture);

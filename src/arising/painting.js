@@ -85,7 +85,10 @@ async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, m
   const map = { visibility: FRAGMENT, texture: { sampleType: /** @type {const} */ ('unfilterable-float') } };
   const list = { visibility: both, buffer: { type: /** @type {const} */ ('read-only-storage') } };
   const numbers = { visibility: both, buffer: {} };
-  const land = layoutOf('Arising painting land', [map, map, numbers, map, { visibility: FRAGMENT, texture: {} }]);
+  const land = layoutOf('Arising painting land', [
+    ...[map, map, numbers, map],
+    ...[1, 2].map(() => ({ visibility: FRAGMENT, texture: {} })),
+  ]);
   const form = layoutOf('Arising painting', [
     ...[list, list, list, list, list, map],
     ...[1, 2].map(() => ({ visibility: FRAGMENT, texture: { viewDimension: /** @type {const} */ ('2d-array') } })),
@@ -308,6 +311,7 @@ export const NONE = {
     ...{ matters: () => [], bark: () => null },
     grow() {},
   },
+  water: { landColours: () => null },
   rocks: { forms: () => NONE, programs: () => [], shapes: () => [] },
 };
 const linear = (/** @type {number[]} */ colour) => [...colour.map((x) => x ** 2.2), 1];
@@ -405,6 +409,10 @@ export function createPainting(context, scene, others = Promise.resolve()) {
   const bare = gpu.texture({
     ...{ label: 'Arising painting no bark', format: 'rgba8unorm', size: [1, 1, 1], usage: TEXTURE_BINDING },
   });
+  /** and in the place of the land's colours, until those are made */
+  const noColours = gpu
+    .texture({ label: 'Arising painting no colours', format: 'rgba8unorm', size: [1, 1], usage: TEXTURE_BINDING })
+    .createView();
   const deep = (/** @type {number} */ side) =>
     gpu.texture({ label: 'Arising painting depth', size: [side, side], format: FORMAT, usage: RENDER_ATTACHMENT });
   /** Lays one form flat in its own picture. @param {GPUCommandEncoder} encoder @param {GPUTexture} to @param {number} at which of them */
@@ -636,15 +644,15 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     const held_ = [mirror, unders, seenCrowns, crowns, woods, stoneRows, facets.buffer, ...sheets];
     held_.push(...persons.map(({ buffer }) => buffer));
     const old = laid;
+    const ofLand = drawn.land;
     laid = {
       ...{ from, edges: lines.edges, cards, forms: ofForms, unders, persons, held: held_ },
-      land: bound(drawn.land, [
-        high,
-        sheets[1].createView(),
-        { buffer: paper },
-        sheets[2].createView(),
-        mirror.createView(),
-      ]),
+      // (bound in cut, to the land's colours as they are then)
+      colours: null,
+      landBy: (/** @type {GPUTextureView} */ colours) =>
+        bound(ofLand, [
+          ...[high, sheets[1].createView(), { buffer: paper }, sheets[2].createView(), mirror.createView(), colours],
+        ]),
     };
     bundles.clear();
     if (old) device.queue.onSubmittedWorkDone().finally(() => freed(old));
@@ -746,8 +754,13 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       return laid !== null || (!other && failed === '');
     },
     moving: () => wanted() && (cutting !== '' || !laid),
-    cut() {
+    /** @param {GPUCommandEncoder} encoder */
+    cut(encoder) {
       if (!laid) return;
+      const colours = layer('water').landColours();
+      colours?.prepare(encoder);
+      const view = colours?.view ?? noColours;
+      if (laid.colours !== view) [laid.colours, laid.land] = [view, laid.landBy(view)];
       const { snowLine, snow } = state();
       const ground = /** @type {import('./ground.js').Ground} */ (land);
       const eye = ground.eye - sea;

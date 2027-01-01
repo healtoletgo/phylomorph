@@ -327,6 +327,8 @@ export async function createWater(context, { things: { water, rocks }, river: { 
       pass.draw(3);
     },
     meets: (way, distance) => land && meeting(land, way, distance),
+    /** The land's own colours, which the painting reads too (mirror.js); null until they are made. */
+    landColours: () => mirror && { view: mirror.coloursView, prepare: mirror.colours },
     /** Makes the mirror of the land (mirror.js), which shows from the next picture on; until then the water shows the sky. */
     async mirrorLand(of) {
       const made = await createMirror(context, { river, ...of });

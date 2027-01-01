@@ -4,6 +4,11 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /painted/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'meadow',
+    'By day: the hill across the river has broken passages of rose, lavender and straw over its green, and there is lavender behind the birches.',
+    '<b>1 January, 09:56. The flowers are back, as colour.</b> The hills have long broken passages of rose, lavender and straw, and near by there are a few single dabs. They lie where the scene’s own flowers grow. The land’s colours were already kept for the water of Realistic to mirror. The painting now reads that same picture, so nothing is worked out twice, and the two looks agree.',
+  ],
+  [
     'water',
     'By day: a blue river with broken strokes, in which the trees, the hills and the rocks can be made out upside down; its near bank is a smooth line with grass over it.',
     '<b>1 January, 09:51. The water shows what stands round it.</b> It was a sheet of turquoise. Now it takes its colours from the sky, the hills, the trees and the rocks, broken into strokes that lie along it. One can tell an upside-down tree and not trace it. The sawtooth of the near bank is gone: the water’s edge was looked for in steps, and is now worked out where it is. Grass stands over it, and here and there the bank is bare.',
@@ -306,7 +311,7 @@ export const painted = () =>
 ${pictures.join('\n')}
 <h2 id="stands">Where it stands</h2>
 <h3>Works now</h3>
-<ul><li>The near land in five sheets, one behind another, brushed in olive, sage and ochre, with water laid in them.</li>
+<ul><li>The near land in five sheets, one behind another, brushed in the land’s own colours, its flowers among them, with water laid in them.</li>
 <li>Each tree’s crown as masses of leaves that its own boughs bear, with sky between them, lit by the scene’s own sun or moon. A birch’s trunks have their black marks. Its trunks and largest limbs are shapes of their own too, and the wind sways them a little.</li>
 <li>Hills and mountains as broad washes under their own rugged ridges, lit by how the land really lies there. The farther they are, the paler and plainer.</li>
 <li>The ground hides the foot of a rock, by the curve of a hill before it and by the earth it is sunk in.</li>

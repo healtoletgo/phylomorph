@@ -551,7 +551,7 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     shadow.encode(encoder, layers, true);
     // (the people go on breathing and moving, though it is their sheets that show)
     for (const layer of [...sky, ...drawn.filter(({ name }) => name === 'people'), ...over]) layer.prepare?.(encoder);
-    paper.cut();
+    paper.cut(encoder);
     const depth = depthFor('picture', width, height);
     const { pipeline, sky: bound } = pipelines.get(targetFormat);
     const far = depth.createView();

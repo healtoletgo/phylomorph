@@ -36,6 +36,8 @@ is named in the messages, never left out silently.
   large ones, and shade within. A dab has one tone, from its middle, and may lie over the edge, which is what makes that ragged.
   How far the shoots hang (`droop`) says how dabs fall, how fine they are and how much sky comes through. No kind of tree is named.
 - **A trunk's** bark shows its marks, as far as it is pale, from Realistic's own picture (`wood_fs`).
+- **The meadow** has the land's own colours, flowers and season in them: the picture that Realistic's water mirrors (`mirror.js`, `colours`), which the
+  painting asks for by itself and without the mirror's outline. Strokes take theirs from a little beside them, paler (`meadowAt`).
 - **Water** shows the sky (`skyAt`), before it the land's sheets, by the lines they end in, and before those the trees and rocks, from one picture of every
   direction (`painting-mirrored.js`, 2048 by 128, 13 ms, made once: still water seen by an Eye that stays turns back the same picture whatever the view). `riverAt` takes each stroke's colour from a little
   beside it. What moves the water need only move the strokes, and paints nothing anew.

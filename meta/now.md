@@ -4,7 +4,9 @@
 
 ## First: the Painted look (Shawn, 31 December)
 
-Live, and the default: [`painted.md`](design/painted.md). Crowns follow the real trees; the sky stays realistic (he settled it). The tour still begins Realistic. **He follows it at `/painted/`** (`design/painted.ts`): add pictures. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
+Live, and the default: [`painted.md`](design/painted.md). The sky stays realistic (he settled it). The tour still begins Realistic. **He follows it at `/painted/`** (`design/painted.ts`): add pictures.
+
+**Under way (1 January):** his critique with a picture to aim for. Done: leaves in masses, water that mirrors, the shore, the meadow’s flowers. **Left:** rocks set in water (wet foot, strokes), bare banks, warmer light and cooler shade. Keep it cheap and share with Realistic: the dabs on crowns cost most (0.6 of 3 ms); try Realistic’s mirror from the painting’s one picture.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
