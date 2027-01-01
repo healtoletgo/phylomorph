@@ -4,6 +4,16 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /painted/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'masses',
+    'By day: birches whose white trunks go up through ragged masses of leaves, and a broad tree of rounded clumps, with sky between them.',
+    '<b>1 January, 09:39. Masses of leaves.</b> A crown was one smooth solid with strokes combed down it. Now it is up to sixteen masses, each of them what a few neighbouring boughs bear, one before another. Sky shows where no bough goes. Trunks and limbs go up between the masses behind and those in front. Each mass is laid in short flat dabs, warm in the light over cool, deep shade.',
+  ],
+  [
+    'masses-cedars',
+    'By day: a near cedar in tiers of hanging dabs, with spruces and birches beyond it under pale violet mountains.',
+    '<b>The same, the other way.</b> How far a tree’s own shoots hang says how its dabs fall, how fine they are and how much sky comes through. So cedars and birches look different from broad trees, and nothing in the painting knows their names.',
+  ],
+  [
     'birches',
     'By day: a birch of three white trunks marked with black, each trunk holding up its own green volume, one before another.',
     '<b>1 January, 09:14. A volume for each trunk, and the birch’s black marks.</b> A tree with several trunks had one crown wrapped round all of them. Now each trunk bears its own, and they stand one in another, the nearer before the farther. The marks are in the same places as in Realistic, as both looks read the same picture of the bark. Other barks are too dark for theirs to show.',
@@ -292,7 +302,7 @@ ${pictures.join('\n')}
 <h2 id="stands">Where it stands</h2>
 <h3>Works now</h3>
 <ul><li>The near land in five sheets, one behind another, brushed in olive, sage and ochre, with water laid in them.</li>
-<li>Each tree’s crown as the volume that its own boughs fill, one for each trunk of a large tree, lit by the scene’s own sun or moon. A birch’s trunks have their black marks. Its trunks and largest limbs are shapes of their own too, and the wind sways them a little.</li>
+<li>Each tree’s crown as masses of leaves that its own boughs bear, with sky between them, lit by the scene’s own sun or moon. A birch’s trunks have their black marks. Its trunks and largest limbs are shapes of their own too, and the wind sways them a little.</li>
 <li>Hills and mountains as broad washes under their own rugged ridges, lit by how the land really lies there. The farther they are, the paler and plainer.</li>
 <li>The ground hides the foot of a rock, by the curve of a hill before it and by the earth it is sunk in.</li>
 <li>The light that runs out from a touch, over the mountains and the water too.</li>
@@ -316,7 +326,8 @@ ${pictures.join('\n')}
 <li><b>Rocks and the person use full detail.</b> Each rock is drawn once from its detailed shape, and its pieces are cut from that picture. The strokes are laid on the person’s full shape, which is drawn twice in every picture.</li>
 <li><b>The tufts of grass are the painting’s own.</b> Nothing in the scene says that they are there. They ought to be asked of the scene’s own grass.</li>
 <li><b>Some of the distance is paint.</b> The scene’s own air pales the mountains, and the painting pales them further and takes their colours nearer to one violet.</li>
-<li><b>A small tree with several trunks has one volume,</b> as one that looks larger has one for each.</li>
+<li><b>How many masses a crown has is a fixed number:</b> sixteen for each trunk of a tree that looks large, and seven for a small one. Which boughs go together is the tree’s own.</li>
+<li><b>How light a mass is, is partly chance,</b> so that one stands out from the next.</li>
 <li><b>A crown’s strokes are the painter’s choice.</b> Where each lies is the tree’s own chance. That they go up it is chosen too, where a mountain’s follow the land’s real fall.</li>
 <li><b>Mountain light is made bolder than it is.</b> How the land lies is asked of the scene, and then taken to lean more than it does. By day its light is turned to honey, more than the sun’s own colour is.</li>
 <li><b>The land’s distances and tints are fixed numbers</b> that suit this one scene.</li></ul>

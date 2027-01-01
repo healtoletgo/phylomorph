@@ -192,7 +192,7 @@ function largest({ plants, behind }) {
 
 /** A tree as its papers are cut, in the order of the program's Crown and Wood. @param {Float32Array} row its own of the plants'
  * table (plant-pieces.ts, layPlants) @param {import('./plant-rough.ts').Rough} rough @param {any[]} matters */
-function treeOf(row, { masses, bark: skin, matters: first }, matters) {
+function treeOf(row, { masses, droop, bark: skin, matters: first }, matters) {
   const [x, y, z, height] = row;
   const [grown, chance, ...begins] = row.subarray(11, 15);
   const far = Math.hypot(x, z);
@@ -222,12 +222,15 @@ function treeOf(row, { masses, bark: skin, matters: first }, matters) {
   return {
     wide: 7 * Math.max(...masses.flatMap(({ wood }) => wood.map(({ line }) => line[0][3]))) * grown,
     // (and so is what each trunk bears)
-    masses: masses.map(({ crown, near, wood }) => ({
-      seen: crown.picture,
-      crown: (/** @type {number} */ before, /** @type {number} */ at) => [
-        ...[...foot, before, ...leaf, 0, ...(leaves.turns ? autumn : leaf), 0],
-        ...[height * grown, chance, at, near === null ? 1 : 0.8 + 0.26 * near, ...crown.box.map((n) => n * grown)],
-      ],
+    masses: masses.map(({ back, front, near, wood }) => ({
+      // (the leaves behind its wood, and those before it)
+      crowns: [back, front].map(({ picture, box }) => ({
+        seen: picture,
+        row: (/** @type {number} */ before, /** @type {number} */ at) => [
+          ...[...foot, before, ...leaf, droop, ...(leaves.turns ? autumn : leaf), 0],
+          ...[height * grown, chance, at, near === null ? 1 : 0.8 + 0.26 * near, ...box.map((n) => n * grown)],
+        ],
+      })),
       wood: wood.map(({ near: own, line }) => (/** @type {number} */ before) => [
         ...[...foot, before, ...colourOf(own), skin, height * grown, chance, ...begins],
         ...line.flatMap(([a, b, c, half, along]) => [
@@ -537,12 +540,15 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     const masses = those('trees').flatMap((card) =>
       card.masses.map((/** @type {any} */ mass) => Object.assign(mass, { before: card.before })),
     );
-    const crowns = listed(masses, CROWN_NUMBERS, (mass) => mass.crown(mass.before, mass.at));
+    const halves = masses.flatMap((mass) =>
+      mass.crowns.map((/** @type {any} */ half) => Object.assign(half, { before: mass.before })),
+    );
+    const crowns = listed(halves, CROWN_NUMBERS, (half) => half.row(half.before, half.at));
     const seenCrowns = gpu.texture({
-      ...{ label: 'Arising painting crowns', format: 'rgba8unorm', size: [...SEEN, Math.max(1, masses.length)] },
+      ...{ label: 'Arising painting crowns', format: 'rgba8unorm', size: [...SEEN, Math.max(1, halves.length)] },
       usage: TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
-    for (const { seen: picture, at } of masses)
+    for (const { seen: picture, at } of halves)
       device.queue.writeTexture({ texture: seenCrowns, origin: [0, 0, at] }, picture, { bytesPerRow: 4 * SEEN[0] }, [
         ...SEEN,
       ]);
@@ -668,14 +674,19 @@ export function createPainting(context, scene, others = Promise.resolve()) {
         pass.setPipeline(drawn.get('under', format));
         pass.draw(4, 1, 0, under);
       }
-      // (a trunk goes up into its own volume, and before those behind it)
-      for (const mass of masses) {
-        if (mass.wood.length > 0) {
+      // (a trunk goes up through its own leaves, and before the trunks behind it)
+      for (const { crowns, wood, firstWood } of masses) {
+        const [back, front] = crowns;
+        const leaves = (/** @type {number} */ which) => {
+          pass.setPipeline(drawn.get('crown', format));
+          pass.draw(CROWN_CORNERS, 1, 0, which);
+        };
+        leaves(back.at);
+        if (wood.length > 0) {
           pass.setPipeline(drawn.get('wood', format));
-          pass.draw(WOOD_CORNERS, mass.wood.length, 0, mass.firstWood);
+          pass.draw(WOOD_CORNERS, wood.length, 0, firstWood);
         }
-        pass.setPipeline(drawn.get('crown', format));
-        pass.draw(CROWN_CORNERS, 1, 0, mass.at);
+        leaves(front.at);
       }
       if (from === 'rocks') {
         pass.setPipeline(drawn.get('stone', format));

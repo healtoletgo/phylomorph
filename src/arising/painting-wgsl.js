@@ -415,9 +415,53 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   let light = lightWay();
   let met = vec4f(dot(light.xz, vec2f(away.y, -away.x)), light.y, -dot(light.xz, away), chance);
   return Leafy(clip, vec3f(lookedAt(at, foot), far), crowns[number].height * bentBy(dot(windAt(foot, 2.0).xz, vec2f(away.y, -away.x)), chance), met,
-    litSheet(colour * vec3f(0.94, 1.02, 0.88), 1.85, foot), litSheet(colour, 0.85, foot), litSheet(colour * vec3f(0.94, 1.0, 1.0), 0.34, foot), vec2f(crowns[number].before, crowns[number].at));
+    litSheet(colour * mix(vec3f(1.04, 0.98, 0.80), vec3f(1.16, 1.14, 1.0), 2.0 * crowns[number].leaf.w), 1.95, foot), litSheet(colour, 0.85, foot), litSheet(colour * mix(vec3f(0.36, 0.62, 0.88), vec3f(0.62, 0.84, 1.25), 1.6 * crowns[number].leaf.w), 0.24, foot), vec2f(crowns[number].before, crowns[number].at));
 }
-/** A crown is the volume that its leaves fill. The light that falls on the face of that says what it is painted with. */
+/** what a crown is at a place of its picture: how thick with leaves, how it is turned, how open to the light (crown-seen.ts) */
+fn leavesAt(on: vec2f, number: u32) -> vec4f { return textureSampleLevel(seen, tiled, on, number, 0.0); }
+/** chances of a dab, by which one it is */
+fn chancesOf(cell: vec2f, seed: f32) -> vec4f {
+  var p = fract(vec4f(cell.xyx, seed + cell.y * 0.37) * vec4f(0.1031, 0.1030, 0.0973, 0.1099));
+  p += dot(p, p.wzxy + 33.33);
+  return fract((p.xxyz + p.yzzw) * p.zywx);
+}
+/** how light a place of a crown is, about -1 to 1 */
+fn lightOn(leaves: vec4f, met: vec3f) -> f32 {
+  let aside = 2.0 * leaves.yz - 1.0;
+  return 0.75 * dot(vec3f(aside, sqrt(max(1.0 - dot(aside, aside), 0.0))), met) + 0.9 * (2.0 * leaves.w - 1.0);
+}
+fn leafPaint(light: f32, e: Leafy) -> vec3f {
+  return mix(mix(e.dark, e.half, smoothstep(-0.35, 0.22, light)), e.lit, smoothstep(0.18, 0.72, light));
+}
+/** One layer of a crown's dabs, over what is there already (front to back: colour times share, share). Each dab is a place of the crown, and
+ * is of one tone: that of the leaves in its middle. p: the place, in dabs; size: one dab, as a share of the picture each way; least: how thick
+ * the leaves must be for one */
+fn dabbed(over: vec4f, p: vec2f, size: vec2f, pixel: f32, least: f32, warmer: f32, e: Leafy) -> vec4f {
+  var out = over;
+  let number = u32(e.before.y);
+  let droop = crowns[number].leaf.w;
+  let first = floor(p - 0.5);
+  // (the upper lie over the lower)
+  for (var i = 0u; i < 4u; i++) {
+    if out.a > 0.995 { break; }
+    let cell = first + vec2f(f32(i & 1u), 1.0 - f32(i >> 1u));
+    let own = chancesOf(cell, e.met.w * 61.0 + warmer * 17.0);
+    let middle = cell + 0.5 + 0.44 * (own.xy - 0.5);
+    let leaves = leavesAt(middle * size, number);
+    if leaves.x < least + 0.14 * (own.z - 0.5) { continue; }
+    let way = normalize(vec2f(2.0 * leaves.y - 1.0 + 1.1 * (own.w - 0.5), 0.35 * (2.0 * leaves.z - 1.0) - 1.6 * droop + 0.7 * (own.x - 0.5)) + 1e-3);
+    let off = p - middle;
+    let on = vec2f(dot(off, way), dot(off, vec2f(-way.y, way.x)));
+    // (a flat brush's: it begins and ends square, askew, and its bristles part where it ends. What hangs is finer)
+    let wide = (0.40 - 0.35 * droop) * (0.75 + 0.5 * own.x);
+    let long = 0.74 + 0.14 * (own.y - 0.5) + 0.5 * (own.z - 0.5) * on.y + 0.10 * sin(23.0 * on.y + 40.0 * own.w);
+    let share = clamp(min(wide * (1.0 - 0.3 * on.x) - abs(on.y), long - abs(on.x)) / pixel + 0.5, 0.0, 1.0);
+    let colour = leafPaint(lightOn(leaves, e.met.xyz) + 0.24 * (own.z - 0.5) + warmer, e) * (1.0 + 0.07 * (own.y - 0.5));
+    out += (1.0 - out.a) * share * vec4f(colour, 1.0);
+  }
+  return out;
+}
+/** A crown is painted in dabs: small ones in the light and at its edges, over large ones, over the shade within. */
 @fragment fn crown_fs(e: Leafy) -> @location(0) vec4f {
   // where the line of sight meets the crown's sheet (between its corners the picture itself is no measure of that: the lens is not flat)
   let number = u32(e.before.y);
@@ -428,26 +472,22 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   let high = at.y - foot.y;
   let over = max(high / crowns[number].height, 0.0);
   let box = crowns[number].box;
-  let place = (vec2f(dot(at.xz, vec2f(away.y, -away.x)) - e.bent * over * over, high) - box.xy) / (box.zw - box.xy);
-  let seen_ = textureSampleLevel(seen, tiled, place, number, 0.0);
-  let up = place.y;
-  // (its outline is a little ragged, as leaves are)
-  let side = seen_.x - 0.5 - 0.02 * toothAt(e.on.xy).z;
-  let share = clamp(side / max(length(vec2f(dpdx(side), dpdy(side))), 1e-5), 0.0, 1.0) * overLand(e.clip.xy, e.before.x);
-  // (its strokes are places on the crown itself. They go up it and a little round, as its boughs do, and turn away with it)
-  let faces_ = vec3f(2.0 * seen_.yz - 1.0, 0.0);
-  let faces = vec3f(faces_.xy, sqrt(max(1.0 - dot(faces_, faces_), 0.0)));
-  let round = asin(clamp(2.0 * seen_.w - 1.0, -1.0, 1.0));
-  let own = fract(e.met.w * vec2f(13.0, 37.0) + crowns[number].tone * vec2f(5.0, 11.0));
-  let laid = vec2f(2.3 * up + 0.10 * round, 0.60 * (round - 1.9 * up)) + own;
-  let brush = strokesAt(laid, log2(max(length(fwidth(laid)) * ${TOOTH}.0, 1.0)) - 0.9);
-  let bristles = bristlesAt(laid) * plainer(e.on.z);
-  // (under a crown hardly any light comes)
-  let light = dot(faces, e.met.xyz) + 0.12 * brush.x + 0.16 * brush.y - 0.25 * smoothstep(0.35, 0.0, up);
-  let colour = mix(mix(e.dark, e.half, smoothstep(-0.60, 0.10, light)), e.lit, smoothstep(0.0, 0.85, light));
-  let lit = colour * (1.0 + 0.06 * bristles) * brushed(e.on.xy, e.on.z, brush);
-  if share <= 0.0 || any(place != saturate(place)) { discard; }
-  return vec4f(lit * share, share);
+  let wide = box.zw - box.xy;
+  let place = (vec2f(dot(at.xz, vec2f(away.y, -away.x)) - e.bent * over * over, high) - box.xy) / wide;
+  // (what looks small is painted in fewer)
+  let dab = crowns[number].height / mix(14.0, 46.0, smoothstep(0.05, 0.9, crowns[number].height / length(foot)));
+  let size = vec2f(dab) / wide;
+  let p = place / size;
+  let pixel = max(length(fwidth(p)) * 0.7, 1e-4);
+  if any(place != saturate(place)) { discard; }
+  var paint = dabbed(vec4f(0.0), p * 1.9, size / 1.9, pixel * 1.9, 0.56, 0.16, e);
+  paint = dabbed(paint, p, size, pixel, 0.46, 0.0, e);
+  let within = leavesAt(place, number);
+  let deep = smoothstep(0.60, 0.66, within.x);
+  paint += (1.0 - paint.a) * deep * vec4f(leafPaint(lightOn(within, e.met.xyz) - 0.45, e), 1.0);
+  let share = paint.a * overLand(e.clip.xy, e.before.x);
+  if share <= 0.0 { discard; }
+  return vec4f(paint.rgb * (1.0 + 0.08 * (toothAt(e.on.xy).x - 0.5)) * overLand(e.clip.xy, e.before.x), share);
 }
 
 // what lies close under a form, where the sky's light hardly comes: how its ground leans (east, north), half its width, how dark

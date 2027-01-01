@@ -30,12 +30,12 @@ is named in the messages, never left out silently.
 - **An illustrated landscape** (Shawn, 31 December, with a picture to aim for): outline, colour, depth and light first, and grain last.
   Smooth shading looked synthetic, straight-sided pieces like a low-poly game, and flat curved patches like a drawn-on swoosh. What he wants
   lies between flat vector art and shaded 3D: natural light on the forms as they are, in broad patches with softly broken edges.
-- **A crown** is a volume for each trunk, if the tree looks large (`plant-rough.ts`, `masses`); a trunk's bark shows its marks, as far as
-  it is pale, from Realistic's own picture (`wood_fs`).
-- **Each volume** is the tree's own, wrapped and smoothed (Shawn, 1 January). Its shoots fill a small grid of cells; that is let out until the gaps
-  between the boughs close, and taken in again as far; and the face of it toward the Eye is kept as a picture of 80 by 112 (`crown-seen.ts`): whether
-  it is there, which way it is turned, and how far to its side it is, which the strokes go round by. Once a tree, in the worker: a pixel looks it up
-  (`crown_fs`). Outline and light come from the one volume, so nothing about a crown is made up.
+- **A crown** is masses of leaves (Shawn, 1 January, with a picture to aim for). Shoots that are near each other go together, a shoot never parted,
+  sixteen masses a trunk at most (`crown-seen.ts`). They are kept as two pictures of 80 by 112, those behind the wood and those before it: how thick
+  with leaves a place is, how it is turned, and how open to the light. A pixel lays dabs over that (`crown_fs`, `dabbed`): small ones in the light,
+  large ones, and shade within. A dab has one tone, from its middle, and may lie over the edge, which is what makes that ragged.
+  How far the shoots hang (`droop`) says how dabs fall, how fine they are and how much sky comes through. No kind of tree is named.
+- **A trunk's** bark shows its marks, as far as it is pale, from Realistic's own picture (`wood_fs`).
 - **Rocks** are cut once into a few planes (`painting-pieces.js`). Each corner has the mean light of the
   planes that meet there, and a plane goes from that to its own in its middle, so no line shows between two.
 - **Hills and mountains** have no pieces: the land's own program washes them (`rangeAt`), by how the land lies there (`facings`, closer up than for near land), under their
