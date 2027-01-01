@@ -36,21 +36,27 @@ const fitted = () => {
 };
 fitted();
 let [from, to] = [query.get('from') ?? 'Standing at ease', query.get('pose') ?? 'Lotus'];
+const text = `world {
+  eyeHeight = ${number('eye', 1.7)}m
+  part someone = person { where = @N/${number('far', 4.5)}m; facing = ${number('facing', 200)}°; pose = ${JSON.stringify(to)} }
+  ${query.get('more') ?? ''}
+}`;
 const [scene, pack] = await Promise.all([
-  openLevel(canvas, { eyeHeight: number('eye', 1.7), fail }),
+  openLevel(canvas, text, { fail }),
   bring('packs/index.json')
     .then((answer) => answer.json())
     .then((listed) => openPack([from, to], listed, (name) => unpacked(`packs/${name}`))),
 ]);
 Object.assign(scene.view, { tilt: number('tilt', -19), fov: number('fov', 40) });
+const [someone] = scene.people;
 let way = pack.way(from, to);
 /** when play was pressed, by the page's clock, less how far along it was; null: it stands @type {number | null} */
 let began = null;
 function show() {
   const { p, q } = way.at(Number(slider.value));
   scene.bodies.give(0, {
-    ...{ p, q, facing: number('facing', 20) },
-    where: { x: number('x', 0), z: -number('far', 4.5), up: number('up', 0) },
+    ...{ p, q, facing: someone.facing },
+    where: { x: someone.x, z: someone.z, up: number('up', 0) },
   });
   scene.draw();
 }

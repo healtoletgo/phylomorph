@@ -13,6 +13,8 @@ export interface Compiled {
   land: string;
   /** things.json's text */
   things: string;
+  /** body.json's text: the body that any scene's people have (its numbers are in bins.body) */
+  body: string;
   /** by the name of the file each is, gzipped (GitHub Pages sends a .bin as it is: mountains.js, unpacked) */
   bins: Record<string, Uint8Array>;
 }
@@ -22,7 +24,7 @@ const OUT = 'docs/phylomorph/arising';
 const KEPT = 'node_modules/.cache/arising-scene';
 /** how many compiled scenes are kept, some 3 MB each: a few checkouts share the folder */
 const MOST = 8;
-const FROM = ['scripts/arising-land.ts', 'scripts/arising-things.ts'];
+const FROM = ['scripts/arising-land.ts', 'scripts/arising-things.ts', 'scripts/arising-body.ts'];
 
 /** The code the scene is compiled by, and what else decides it but is no file it reads. */
 async function codeHash(): Promise<string> {
@@ -63,8 +65,15 @@ async function compile(): Promise<Compiled> {
   fs.writeFileSync(LAND, landText);
   const { things } = await import('./arising-things.ts'); // (it reads the land written above)
   const { json, bins } = await things();
-  const packed = Object.entries(bins).map(([name, bin]) => [name, gzipSync(bin)] as const);
-  return { land: landText, things: JSON.stringify(json), bins: Object.fromEntries(packed) };
+  const { body } = await import('./arising-body.ts');
+  const any = body();
+  const packed = Object.entries({ ...bins, body: any.bin }).map(([name, bin]) => [name, gzipSync(bin)] as const);
+  return {
+    land: landText,
+    things: JSON.stringify(json),
+    body: JSON.stringify(any.shown),
+    bins: Object.fromEntries(packed),
+  };
 }
 
 /** The scene, as kept if it was made from the very same things; else compiled now, and kept. */

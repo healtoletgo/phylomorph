@@ -1196,9 +1196,11 @@ let person = object {
   input clothes: Matter<Spot> = clothesMatter
 }
 
+// What a world leaves out it has from here: level ground with no grass on it, as far as one sees, under a fair sky on a
+// summer morning. A part that it writes takes the place of the one here.
 let world = object {
-  input seaLevel: Length
-  input groundAtEye: Length
+  input seaLevel: Length = -10m
+  input groundAtEye: Length = 0m
   // how high the Eye is over the ground it stands on
   input eyeHeight: Length = 1.7m
   input latitude: Angle = 40°
@@ -1207,6 +1209,18 @@ let world = object {
   input scores: List = []
   input playing: List = []
   input matter: Matter = plain
+  part ground = object {
+    output height: Field = flat(groundAtEye)
+    input matter: Matter = grassMatter
+    input soil: Matter = soilMatter
+    input pebbles: Matter = pebbleMatter
+  }
+  part ocean = ocean { level = seaLevel }
+  part sky = sky
+  part weather = weather {
+    cumulus = 0.25; windSpeed = 3m/s; windFrom = 270°; windGust = 0.5; visibility = 60km; aurora = 0; mist = 0
+  }
+  part opening = moment { date = "2026-06-21"; hour = 10 }
 }
 
 // What any world can begin from the page's own menu; a world adds its own with scores = [...].

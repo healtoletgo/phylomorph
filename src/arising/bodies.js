@@ -87,8 +87,8 @@ function surfaceOf(given, { x, z }) {
   const floor = given.height(x, -z);
   return (/** @type {number} */ east, /** @type {number} */ south) => given.height(x + east, -z - south) - floor;
 }
-/** how each joint is turned from the one that carries it, four numbers each, and where the hips are; the bearing (degrees) the whole
- * is turned to, and where it is, metres from the Eye's foot
+/** how each joint is turned from the one that carries it, four numbers each, and where the hips are; the bearing they face
+ * (degrees from north: 180 is toward the Eye, from north of it), and where it is, metres from the Eye's foot
  * @typedef {{p: [number, number, number], q: Float32Array, facing: number, where: {x: number, z: number, up: number}}} Turns */
 /** where their own moves have them, breathing @param {any} one @param {number} breath */
 function moved({ moves, follows, breathed, person: { round, x, z } }, breath) {
@@ -100,7 +100,13 @@ function moved({ moves, follows, breathed, person: { round, x, z } }, breath) {
 function turned({ frame, person: { round } }, { p, q, facing, where }) {
   const standing = round.indexOf('standing');
   const body = /** @type {any} */ ({ rest: frame.rest, h: { bones: frame.parents, parents: frame.parents } });
-  return { from: standing, to: standing, amount: 0, bones: fk(body, { p, q }, (-facing * Math.PI) / 180), where };
+  return {
+    from: standing,
+    to: standing,
+    amount: 0,
+    bones: fk(body, { p, q }, Math.PI - (facing * Math.PI) / 180),
+    where,
+  };
 }
 /** @param {Turns|null} turns @param {number} joints */
 function checkTurns(turns, joints) {
@@ -224,11 +230,17 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     }
     return out;
   }
-  const chakras = people.map(({ within }) => ({
-    pos: Float32Array.from(within.chakras.flatMap((/** @type {any} */ one) => one.at)),
-    skinI: Uint8Array.from(within.chakras.flatMap((/** @type {any} */ one) => one.joints)),
-    skinW: Uint8Array.from(within.chakras.flatMap((/** @type {any} */ one) => one.shares)),
-  }));
+  /** the chakras' places on a body at rest, worked out when they are first asked for @type {any[]} */
+  const chakras = [];
+  const chakrasOf = (/** @type {number} */ i) => {
+    const its = people[i].within.chakras;
+    chakras[i] ??= {
+      pos: Float32Array.from(its.flatMap((/** @type {any} */ one) => one.at)),
+      skinI: Uint8Array.from(its.flatMap((/** @type {any} */ one) => one.joints)),
+      skinW: Uint8Array.from(its.flatMap((/** @type {any} */ one) => one.shares)),
+    };
+    return chakras[i];
+  };
   return {
     layout,
     code: bodyWGSL(joints),
@@ -298,7 +310,7 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     },
     /** Their chakras' places, the lowest first. @param {number} i @returns {number[][]} */
     chakras(i) {
-      const at = carry(i, chakras[i]);
+      const at = carry(i, chakrasOf(i));
       return people[i].within.chakras.map((/** @type {any} */ _, /** @type {number} */ k) => [
         ...at.subarray(3 * k, 3 * k + 3),
       ]);

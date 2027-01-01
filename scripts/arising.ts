@@ -77,6 +77,7 @@ await Promise.all([
   }),
 ]);
 writeFileSync(`${out}/things.json`, scene.things);
+writeFileSync(`${out}/body.json`, scene.body);
 writePacks(out);
 // the moon's face, Landfall's (its moon.ts says where it is from), packed as the scene's own files are
 writeFileSync(`${out}/moon.bin`, gzipSync(readFileSync('src/arising/moon.bin')));

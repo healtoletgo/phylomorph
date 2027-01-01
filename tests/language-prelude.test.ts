@@ -144,3 +144,12 @@ test('a fault in the scene is a diagnostic at its span; a fault in the prelude i
   assert.throws(() => world('world { seaLevel = 1 }', prelude, 'x.form'), /Expected Length|x\.form|type-mismatch/);
   assert.throws(() => world('object { }', 'let a = ??'), /prelude\.form|unexpected/i);
 });
+
+test('a world that says nothing of its ground, sea, sky, weather or opening has the library’s', () => {
+  const small = world('world { part someone = person { where = @N/4m; pose = "Lotus" } }', prelude);
+  assert.deepEqual([small.height.kind, small.height.k, small.meadow], ['flat', [0], undefined]);
+  assert.ok(small.sea < 0 && small.weather && small.opening);
+  assert.equal(small.people[0]?.pose, 'Lotus');
+  const evening = world('world { part opening = moment { date = "2026-06-21"; hour = 19 } }', prelude);
+  assert.equal(evening.opening?.hour, 19);
+});
