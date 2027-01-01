@@ -1,6 +1,7 @@
 // The people's bodies as they are now: their bones, worked out once a picture from the poses they go through (moves.ts),
 // which everything that shows them is laid over: their skin and clothes (people.js), what is within them (within.js),
 // their drops (becoming.js), the light that goes down them (attending.js) and what a press finds (touched.js).
+import { fk } from './body.ts';
 import { createFollowing } from './follows.js';
 import { allocator } from './gpu.js';
 import { breathIn } from './light.js';
@@ -86,6 +87,30 @@ function surfaceOf(given, { x, z }) {
   const floor = given.height(x, -z);
   return (/** @type {number} */ east, /** @type {number} */ south) => given.height(x + east, -z - south) - floor;
 }
+/** how each joint is turned from the one that carries it, four numbers each, and where the hips are; the bearing (degrees) the whole
+ * is turned to, and where it is, metres from the Eye's foot
+ * @typedef {{p: [number, number, number], q: Float32Array, facing: number, where: {x: number, z: number, up: number}}} Turns */
+/** where their own moves have them, breathing @param {any} one @param {number} breath */
+function moved({ moves, follows, breathed, person: { round } }, breath) {
+  const { bones, from, to, amount } = moves.at(follows.at());
+  return { from, to, amount, bones: breathed(bones, breath, round[from], round[to], amount) };
+}
+/** where the turns they are given have them. (Their flesh is as in standing: each pose's own comes with the packs.)
+ * @param {any} one @param {Turns} given */
+function turned({ frame, person: { round } }, { p, q, facing }) {
+  const standing = round.indexOf('standing');
+  const body = /** @type {any} */ ({ rest: frame.rest, h: { bones: frame.parents, parents: frame.parents } });
+  return { from: standing, to: standing, amount: 0, bones: fk(body, { p, q }, (-facing * Math.PI) / 180) };
+}
+/** @param {Turns|null} turns @param {number} joints */
+function checkTurns(turns, joints) {
+  if (!turns) return;
+  if (turns.q.length !== 4 * joints)
+    throw new Error(`Turns of ${turns.q.length} numbers were given; this body has ${joints} joints, 4 numbers each.`);
+  const { x, z, up } = turns.where;
+  if (![...turns.p, ...turns.q, turns.facing, x, z, up].every(Number.isFinite))
+    throw new Error('Turns were given with something that is no number, in p, q, facing or where.');
+}
 /** metres from the Eye past which a person is not moved: they are a few dots there */
 const FAR = 150;
 
@@ -134,6 +159,8 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
       /** how long they have lived, seconds: they are placed again when it has gone on */
       lived: 0,
       hidden: false,
+      /** how each joint is turned, when it is given and not their moves' @type {Turns|null} */
+      given: null,
       now: /** @type {Now|null} */ (null),
     };
   });
@@ -144,27 +171,32 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
   function place(one) {
     if (!land) throw new Error('Bodies: set the land (setLand) before they are drawn.');
     const { person } = one;
-    const { bones: posed, from, to, amount } = one.moves.at(one.follows.at());
+    const { given } = one;
     const breath = breathIn(pictureValues());
-    const bones = one.breathed(posed, breath, person.round[from], person.round[to], amount);
+    const { bones, from, to, amount } = given ? turned(one, given) : moved(one, breath);
+    const stands = given?.where ?? { x: person.x, z: person.z, up: 0 };
     let [w, e, n, s, top, far] = [Infinity, -Infinity, -Infinity, Infinity, -Infinity, 0];
     for (const [x, y, z] of bones.wp) {
       [w, e, s, n] = [Math.min(w, x), Math.max(e, x), Math.min(s, -z), Math.max(n, -z)];
       top = Math.max(top, y);
     }
     const [a, b] = [person.shapes[from], person.shapes[to]];
-    const [east, north] = [person.x + (w + e) / 2, -person.z + (s + n) / 2];
-    const up = land.height(person.x, -person.z) - land.eye;
+    const [east, north] = [stands.x + (w + e) / 2, -stands.z + (s + n) / 2];
+    const up = land.height(stands.x, -stands.z) - land.eye + stands.up;
     const height = top + FLESH;
-    const foot = [person.x, up, -person.z];
+    const foot = [stands.x, up, -stands.z];
     const middle = [east, up + height / 2, north];
     for (const [x, y, z] of bones.wp)
       far = Math.max(far, Math.hypot(foot[0] + x - east, foot[1] + y - middle[1], foot[2] - z - north));
     const old = one.now;
-    const moved = !old || old.breath !== breath || old.dq.some((x, i) => x !== bones.dq[i]);
+    const stirred =
+      !old ||
+      old.foot.some((x, i) => x !== foot[i]) ||
+      old.breath !== breath ||
+      old.dq.some((x, i) => x !== bones.dq[i]);
     one.now = {
       ...{ t: one.lived, foot, middle, reach: far + FLESH, height, width: Math.max(e - w, n - s) + 2 * FLESH },
-      ...{ from: a, to: b, amount, breath, dq: bones.dq, turns: (old?.turns ?? 0) + Number(moved) },
+      ...{ from: a, to: b, amount, breath, dq: bones.dq, turns: (old?.turns ?? 0) + Number(stirred) },
     };
     one.values.set([...foot, breath, ...middle, far + FLESH, amount]);
     one.values.set(bones.dq, 12);
@@ -227,6 +259,14 @@ export function createBodies({ device, stats, pictureValues }, { people, bin, st
     },
     left,
     stopped,
+    /** How one's joints are turned, in place of their own moves; null gives those back. @param {number} i @param {Turns|null} turns */
+    give(i, turns) {
+      const one = all[i];
+      if (!one) throw new Error(`Bodies: there is no person ${i}, of ${all.length}.`);
+      checkTurns(turns, one.frame.parents.length);
+      one.given = turns;
+      place(one);
+    },
     /** The land they stand on. @param {import('./ground.js').Ground} given */
     setLand(given) {
       land = given;
