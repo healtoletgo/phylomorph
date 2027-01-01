@@ -1,7 +1,7 @@
 // The body rests on its skin, not on its joints: a seat gives way and a back is thinner than a thigh, so that joints kept at fixed heights
 // had the body lie 5 cm over the floor, and fold forward 4 cm into it.
 import { type Body, fk, type Pose, type Skeleton, skinned } from '../../src/arising/body.ts';
-import { ease, less, long, plus, type Q, turned, undo, type V } from '../../src/arising/turns.ts';
+import { ease, less, plus, type Q, turned, undo, type V } from '../../src/arising/turns.ts';
 import { handsOver } from './contacts.ts';
 import type { limbsOf } from './reach.ts';
 import { rollsOf } from './route.ts';
@@ -28,8 +28,6 @@ const THICK = 0.02;
 const SEAT = /^(root|upperleg|spine0[45])/;
 /** where skin is as its bone alone would take it, it is this near to where it is, metres */
 const STRETCHES = 0.05;
-/** nor is any part of it looked at that is all higher than this: some other is always lower */
-const FAR_UP = 0.4;
 /** so does a face that looks up by the second of these, as a height of 1, and by the first none of it: nobody hops who is rolling on the back */
 const ON_BACK = [0.3, 0.6] as const;
 /** hips this low, metres, let the whole body down on the floor, and from the second of these up none of it: only there does anyone hop */
@@ -69,7 +67,7 @@ export function endsOf(body: Body) {
     const hangs = outer.map((v) => less(place(pos, v), place(body.rest, bone)));
     const name = bones[bone] as string;
     return {
-      ...{ name, bone, mesh, hangs, deep: Math.max(...hangs.map(long)), placed: new Float32Array(3 * outer.length) },
+      ...{ name, bone, mesh, hangs, placed: new Float32Array(3 * outer.length) },
       ...{ hands: HANDS.test(name), thick: SEAT.test(name) ? THICK : 0, gives: SEAT.test(name) ? GIVES : 0 },
     };
   });
@@ -80,18 +78,20 @@ function lowest(body: Body): (sk: Skeleton) => Lowest {
   return (sk) => {
     const low: Lowest = { hands: Infinity, rest: Infinity, under: 0 };
     // (first about where each part would be if its bone alone moved it, as most are far too high to be looked at closely)
-    const about = parts.map(({ bone, hangs, deep }) => {
+    const about = parts.map(({ bone, hangs }) => {
       const high = (sk.wp[bone] as V)[1];
-      if (high - deep > FAR_UP) return Infinity;
       const [x, y, z] = turned(undo(sk.wq[bone] as Q), [0, 1, 0]);
       let least = Infinity;
       for (const p of hangs) least = Math.min(least, p[0] * x + p[1] * y + p[2] * z);
       return high + least;
     });
-    const near = Math.max(0, Math.min(...about) + STRETCHES) + STRETCHES;
+    // (the hands by themselves: whether the rest is over the floor is asked where they alone are on it)
+    const nearest = (hands: boolean): number =>
+      Math.max(0, Math.min(...about.filter((_, k) => parts[k]?.hands === hands)) + STRETCHES) + STRETCHES;
+    const near = { hands: nearest(true), rest: nearest(false) };
     for (const [k, part] of parts.entries()) {
-      if ((about[k] as number) > near) continue;
       const of = part.hands ? 'hands' : 'rest';
+      if ((about[k] as number) > near[of]) continue;
       skinned(part.mesh, sk, part.placed);
       // (folded up altogether, the skin that is outermost at rest is not, and only the joint says where the body is)
       let lies = (sk.wp[part.bone] as V)[1] - (part.hands ? 0 : part.thick);
@@ -110,15 +110,28 @@ export function over(body: Body, pose: Pose, sk = fk(body, pose)): Lowest {
   return low(sk);
 }
 /** Put a pose on the floor: raised if it would be under it, and let down if it is over it: a pose that is `held` always, and one on
- * the way to another where its hips are low or it is on its back. Hands that would then be under it bend back, and are raised by their arms. */
-export function onFloor(body: Body, pose: Pose, limbs: ReturnType<typeof limbsOf>, held = false): void {
+ * the way to another where its hips are low or it is on its back. Hands that would then be under it bend back, and are raised by their arms.
+ * @param most how high all but the hands may be, metres: a fingertip on the floor holds nobody up (Shawn, 1 January) */
+export function onFloor(
+  body: Body,
+  pose: Pose,
+  limbs: ReturnType<typeof limbsOf>,
+  held = false,
+  most = Infinity,
+): void {
   const sk = fk(body, pose);
   const { hands, rest, under } = over(body, pose, sk);
   const falls = Math.max(1 - ease(...LETS_DOWN, pose.p[1]), ease(...ON_BACK, rollsOf(body).looksUp(sk)));
   const down = held ? 1 : falls;
-  const high = under > 0 ? -under : down * Math.max(0, Math.min(hands, rest));
+  const high = under > 0 ? -under : Math.max(down * Math.max(0, Math.min(hands, rest)), rest - most);
   if (high) pose.p = plus(pose.p, [0, -high, 0]);
   // (that takes long, and most hands are well over it)
   const wrists = WRISTS.map((name) => (sk.wp[body.h.bones.indexOf(name)] as V)[1]);
   if (Math.min(...wrists) - high < NEAR) handsOver(body, pose, limbs);
+  if (rest - most <= 0 || under > 0) return;
+  // (it may have rested on an elbow, which that took away)
+  const still = over(body, pose).rest - most;
+  if (still <= 0) return;
+  pose.p = plus(pose.p, [0, -still, 0]);
+  handsOver(body, pose, limbs);
 }

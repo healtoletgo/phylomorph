@@ -6,6 +6,7 @@ export const BUILT: Record<string, string> = {
   Core: 'The poses that all the others are got to by.',
   'Seated stretches': 'Folds, twists and boats from a seat with the legs long.',
   'Sitting and breath': 'Settled seats, and the breathing that is done in them.',
+  'Warriors and triangles': 'Yoga with the feet wide: lunges, side bends, wide folds. And Tree.',
 };
 
 export interface Proposed {
@@ -231,46 +232,11 @@ export const PROPOSED: readonly Proposed[] = [
     ],
   },
   {
-    name: 'Warriors and triangles',
-    says: 'Yoga with the feet wide: lunges, side bends, wide folds.',
-    requires: ['Core'],
-    tree: [
-      ['Standing at ease', ['Warrior II']],
-      ['Warrior II', ['Reverse warrior', 'Extended side angle', 'Triangle', 'Goddess']],
-      ['Extended side angle', ['Bound side angle']],
-      ['Triangle', ['Extended triangle']],
-      ['Goddess', ['Side lunge', 'Angle']],
-      ['Forward fold', ['Low lunge, hands on the floor', 'Wide-legged forward bend I']],
-      ['Low lunge, hands on the floor', ['High lunge', 'Half splits', 'Revolved triangle']],
-      ['High lunge', ['Humble warrior']],
-      [
-        'Wide-legged forward bend I',
-        [
-          'Wide-legged forward bend II',
-          'Wide-legged forward bend III',
-          'Wide-legged forward bend IV',
-          'Wide-legged forward bend V',
-          'Wide-legged forward bend, revolved',
-          'Wide-legged forward bend, to one side',
-          'Wide-legged forward bend, arms wrapped',
-        ],
-      ],
-    ],
-    more: [
-      ['Downward-facing dog', 'Low lunge, hands on the floor'],
-      ['Warrior II', 'High lunge'],
-      ['Warrior II', 'Wide-legged forward bend I'],
-      ['Reverse warrior', 'Extended side angle'],
-      ['Side lunge', 'Wide-legged forward bend I'],
-    ],
-  },
-  {
     name: 'Balances',
     says: 'One leg, and steady.',
-    requires: ['Core'],
+    requires: ['Core', 'Warriors and triangles'],
     tree: [
       ['Standing at ease', ['Standing knee lift', 'Easy tree', 'Foot held behind, arm out']],
-      ['Easy tree', ['Tree']],
       [
         'Tree',
         [
@@ -300,6 +266,7 @@ export const PROPOSED: readonly Proposed[] = [
     more: [
       ['Standing knee lift', 'Warrior III'],
       ['Standing knee lift', 'Easy tree'],
+      ['Easy tree', 'Tree'],
       ['Dancer', 'Warrior III'],
       ['Eagle', 'One-legged chair II'],
     ],

@@ -1,6 +1,8 @@
 // A pack is gone by its links alone, so each link has to have its way, and each pose to lead to every other.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { over } from '../scripts/movement/floor.ts';
+import { jumping } from '../scripts/movement/jumps.ts';
 import { poseOf, traveller } from '../scripts/movement/library.ts';
 import { everyPose, wholeLinks, wholePacks, wholeRules } from '../scripts/movement/library-files.ts';
 import { bodyDrawn, packsAlone } from '../scripts/movement/opening.ts';
@@ -204,4 +206,28 @@ test('the body that the page draws is the body, without what the page has no use
   for (const part of ['skin', 'clothes', 'triangles', 'clothTriangles', 'rest', 'tail', 'still', 'fits'])
     assert.deepEqual(drawn[part], body[part], part);
   assert.deepEqual(drawn.h.bones, body.h.bones);
+});
+test('who goes from pose to pose rests on the floor all the way, and a hand alone holds nobody up', () => {
+  const { by } = traveller(body, wholeRules(), entries, wholeLinks());
+  // (the hips of the first were half a metre up with the knees and feet 6 cm in the air; an arm of the second changed sides in one frame)
+  for (const [pack, from, to, most] of [
+    ['Core', 'Table', 'Staff', 2],
+    ['Warriors and triangles', 'Wide-legged forward bend V', 'Wide-legged forward bend I', 2],
+  ]) {
+    const way = by(
+      poseOf(body, entries[at(from)]),
+      packing(
+        packs.find(({ name }) => name === pack),
+        entries,
+      ).choose(at(from), at(to)),
+    );
+    for (let i = 0; i <= 30; i++) {
+      const { rest, under } = over(body, way.at((way.seconds * i) / 30));
+      assert.ok(rest < 0.02, `${from} → ${to}: ${(100 * rest).toFixed(1)} cm over the floor`);
+      // (the flesh one sits on gives, and that is not counted)
+      assert.ok(under < 0.01, `${from} → ${to}: ${(100 * under).toFixed(1)} cm under the floor`);
+    }
+    const jump = jumping(body)(way.at, way.seconds);
+    assert.ok(jump < most, `${from} → ${to} jumps ${jump.toFixed(1)} m/s`);
+  }
 });
