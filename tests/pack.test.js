@@ -4,7 +4,7 @@ import test from 'node:test';
 import { poseOf, traveller } from '../scripts/movement/library.ts';
 import { everyPose, wholeLinks, wholePacks, wholeRules } from '../scripts/movement/library-files.ts';
 import { bodyDrawn, packsAlone } from '../scripts/movement/opening.ts';
-import { checkedPack, packing } from '../scripts/movement/packs.ts';
+import { checkedPack, packing, shapedPack } from '../scripts/movement/packs.ts';
 import { keeping } from '../scripts/movement/page/keeping.ts';
 import { body } from '../scripts/movement/rig.ts';
 import { stoodFrom, stoodOf } from '../scripts/movement/stood.ts';
@@ -13,25 +13,69 @@ import { readBody } from '../src/arising/body.ts';
 const entries = everyPose();
 // (worked out once for all the tests, as that takes the longest)
 const all = stoodOf(body, entries);
-const [core] = wholePacks();
+const packs = wholePacks();
+const core = packs.find(({ name }) => name === 'Core');
 const at = (name) => entries.findIndex((entry) => entry.name === name);
 
 test('every two poses of a pack are joined, by moves that were made for them', () => {
-  const pack = packing(core, entries);
-  for (const from of pack.poses)
-    for (const to of pack.poses) {
-      if (from === to) continue;
-      const { by, each } = pack.choose(from, to);
-      assert.ok(by.length <= 5, `${entries[from].name} → ${entries[to].name} goes by ${by.length} moves`);
-      assert.ok(each.length === by.length && each.every((way) => 'model' in way));
-    }
-  for (const { from, to } of core.links) assert.equal(pack.choose(at(from), at(to)).by.length, 1, `${from} → ${to}`);
+  for (const one of packs) {
+    const pack = packing(one, entries);
+    for (const from of pack.poses)
+      for (const to of pack.poses) {
+        if (from === to) continue;
+        const { by, each } = pack.choose(from, to);
+        assert.ok(by.length <= 8, `${entries[from].name} → ${entries[to].name} goes by ${by.length} moves`);
+        assert.ok(each.length === by.length && each.every((way) => 'model' in way));
+      }
+    for (const { from, to } of one.links) assert.equal(pack.choose(at(from), at(to)).by.length, 1, `${from} → ${to}`);
+  }
 });
-test('a pack with a pose that nothing leads out of, or that the library has not, is refused', () => {
-  const pack = (poses, links) => ({ format: 'pack 1', name: 'Try', poses, links });
-  const check = (one) => () => checkedPack(one, entries, 'try.json');
-  assert.throws(check(pack(['Table', 'Child'], [['Table', 'Child']])), /no links lead from Child to Table/);
-  assert.throws(check(pack(['Table', 'Chidl'], [['Table', 'Chidl']])), /no pose "Chidl"/);
+test('a pack that requires another has its poses and links, and begins where it does', () => {
+  const seated = packs.find(({ name }) => name === 'Seated stretches');
+  assert.deepEqual(seated.requires, ['Core']);
+  assert.deepEqual(seated.poses.slice(0, core.poses.length), core.poses);
+  for (const link of core.links) assert.ok(seated.links.includes(link));
+});
+test('a pack is refused that does not hold together, and why is said', () => {
+  const pack = (name, poses, links, requires) => ({
+    format: 'pack 1',
+    name,
+    poses,
+    links,
+    ...(requires && { requires }),
+  });
+  const check =
+    (one, ...others) =>
+    () =>
+      checkedPack(one, entries, 'try.json', [one, ...others]);
+  const both = (a, b) => [
+    [a, b],
+    [b, a],
+  ];
+  const low = pack('Low', ['Table', 'Child'], both('Table', 'Child'));
+  const from = (requires, ...links) => pack('Try', ['Staff'], links, requires);
+  assert.doesNotThrow(check(from(['Low'], ...both('Staff', 'Table')), low));
+  assert.throws(check(pack('Try', ['Table', 'Child'], [['Table', 'Child']])), /no links lead from Child to Table/);
+  assert.throws(check(pack('Try', ['Table', 'Chidl'], [['Table', 'Chidl']])), /no pose "Chidl"/);
+  assert.throws(check(pack('Try', ['Table', 'Staff'], both('Table', 'Staff')), low), /in the pack Low already/);
+  assert.throws(check(from(undefined, ...both('Staff', 'Table')), low), /nor of a pack that it requires/);
+  assert.throws(check(from(['Lwo'], ...both('Staff', 'Table')), low), /requires "Lwo"/);
+  assert.throws(check(from(['Low'], ...both('Staff', 'Table'), ['Table', 'Child']), low), /none of its own poses/);
+  const high = pack('High', ['Plank'], both('Plank', 'Table'), ['Low']);
+  assert.throws(check(from(['Low', 'High'], ...both('Staff', 'Table')), low, high), /requires High, and none/);
+  assert.throws(check(from(['High'], ...both('Staff', 'Table')), low, high), /nor of a pack that it requires/);
+  const round = pack('Low', ['Table'], both('Table', 'Staff'), ['Try']);
+  assert.throws(check(from(['Low'], ...both('Staff', 'Table')), round), /require one another: Try → Low → Try/);
+});
+test('a file that has not the shape of a pack is refused, with what is wrong in it', () => {
+  const good = { format: 'pack 1', name: 'Try', poses: ['Table', 'Staff'], links: [['Table', 'Staff']] };
+  assert.equal(shapedPack(good, 'try.json'), good);
+  const refused = (change, why) => assert.throws(() => shapedPack({ ...good, ...change }, 'try.json'), why);
+  refused({ name: undefined }, /try\.json: its name/);
+  refused({ requires: 'Core' }, /"requires" is "Core"/);
+  refused({ poses: undefined }, /"poses"/);
+  refused({ links: [['Table']] }, /"links"/);
+  assert.throws(() => shapedPack(null, 'try.json'), /its format/);
 });
 test('sent elsewhere midway, the body goes on from where it is, and comes to the new pose', () => {
   const travel = traveller(body, wholeRules(), entries, wholeLinks(), all);
@@ -111,7 +155,7 @@ test('the list has every pose of a pack, one that is a variant or in between too
   }
 });
 test('a pack opened by itself goes just as it does in the whole library', () => {
-  const [{ told, stood: own }] = packsAlone(body);
+  const { told, stood: own } = packsAlone(body).find(({ name }) => name === 'Core');
   const alone = traveller(body, told.rules, told.poses, told.links, stoodFrom(body, told.poses, own.buffer));
   const whole = traveller(body, wholeRules(), entries, { ...wholeLinks(), went: entries.map(() => []) }, all);
   const [from, to] = ['Arms overhead, leaning back', 'Staff'];

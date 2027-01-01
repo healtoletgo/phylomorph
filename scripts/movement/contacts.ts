@@ -2,6 +2,8 @@
 // where they stand, hands on the floor are laid on it, and hands that met meet (meta/design/movement-library.md).
 import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.ts';
 import {
+  cross,
+  dot,
   ease,
   frameTo,
   less,
@@ -9,10 +11,12 @@ import {
   mix,
   plus,
   type Q,
+  qmul,
   slerp,
   times,
   turned,
   UP,
+  undo,
   unit,
   type V,
 } from '../../src/arising/turns.ts';
@@ -33,6 +37,12 @@ const MEET = 0.16;
 /** the shortest time a touch lasts, and over how long it comes and goes, seconds */
 const LASTS = 0.12;
 const COMES = 0.12;
+/** the fingertips of a hand that lies flat are this much of its length lower than its wrist, and so high, metres */
+const [FLAT, TIP] = [0.2, 0.012];
+/** a wrist lower than this, for the length of its hand, has its hand as steep as the floor lets it be */
+const STEADY = 0.7;
+/** a wrist bends back by this at most, radians */
+const BACK = 1.4;
 /** no two frames that belong together are this far apart, seconds */
 const BREAK = 0.5;
 
@@ -106,27 +116,72 @@ export function restsAt(body: Body, pose: Pose): number {
     ...body.h.bones.map((name, i) => (FLESH.find(([which]) => which.test(name))?.[1] ?? -Infinity) - (wp[i] as V)[1]),
   );
 }
-/** how far the hands of a side, or all but the hands, are under where their flesh rests on the floor, metres */
-function under(body: Body, pose: Pose, hands: boolean, side = ''): number {
-  const { wp } = fk(body, pose);
-  return body.h.bones.reduce((most, name, i) => {
-    const need = FLESH.find(([which]) => which.test(name))?.[1];
-    if (need === undefined || /^(wrist|finger|metacarpal)/.test(name) !== hands || !name.endsWith(side)) return most;
-    return Math.max(most, need - (wp[i] as V)[1]);
-  }, 0);
+const HAND = /^(wrist|finger|metacarpal)/;
+/** the bones of the hands of each side, and all the others, with how high the flesh of each rests */
+type Rests = Record<Side | 'rest', readonly (readonly [bone: number, high: number])[]>;
+const RESTS = new WeakMap<Body, Rests>();
+function restsOf(body: Body): Rests {
+  const known = RESTS.get(body);
+  if (known) return known;
+  const all = body.h.bones.flatMap((name, i) => {
+    const high = FLESH.find(([which]) => which.test(name))?.[1];
+    return high === undefined ? [] : [{ name, rests: [i, high] as const }];
+  });
+  const of = (side: Side) =>
+    all.flatMap(({ name, rests }) => (HAND.test(name) && name.endsWith(`.${side}`) ? [rests] : []));
+  const made = { L: of('L'), R: of('R'), rest: all.flatMap(({ name, rests }) => (HAND.test(name) ? [] : [rests])) };
+  RESTS.set(body, made);
+  return made;
 }
-/** hands that would be under the floor are raised by their arms */
+/** how far the hand of a side, or all but the hands, is under where its flesh rests on the floor, metres */
+function under(body: Body, sk: Skeleton, part: Side | 'rest'): number {
+  let most = 0;
+  for (const [i, high] of restsOf(body)[part]) most = Math.max(most, high - (sk.wp[i] as V)[1]);
+  return most;
+}
+/** How steeply a hand may point down, in radians, by how high its wrist is for its length: over a quarter turn it points back under its arm.
+ * By the height of its wrist alone, a hand that hangs straight would bend all at once as its fingertips touch: so it begins a little before. */
+function steepest(high: number): number {
+  if (high < STEADY) return Math.asin(Math.max(FLAT, high));
+  return Math.asin(STEADY) + (high - STEADY) / Math.sqrt(1 - STEADY ** 2);
+}
+/** Bend a hand back at the wrist, about the line across its palm, until it is over the floor or as good as flat on it.
+ * @returns whether it had to be */
+function bentBack(body: Body, pose: Pose, side: Side, sk: Skeleton): boolean {
+  const { bones, parents } = body.h;
+  const at = (name: string): number => bones.indexOf(`${name}.${side}`);
+  const wrist = at('wrist');
+  const place = (name: string): V => sk.wp[at(name)] as V;
+  const hand = less(place('finger3-3'), place('wrist'));
+  const way = unit(hand);
+  const wide = less(place('finger2-1'), place('finger5-1'));
+  const across = times(unit(plus(wide, way, -dot(wide, way))), side === 'R' ? 1 : -1);
+  const back = cross(way, across);
+  const steep = steepest((place('wrist')[1] - TIP) / long(hand));
+  const need = Math.atan2(-way[1], back[1]) - steep;
+  if (need <= 0) return false;
+  // (a hand on its edge, or curled under, is not bent back: its arm raises it)
+  const can = ease(-1, -0.3, back[1]) * (1 - ease(0.2, 0.9, Math.abs(across[1])));
+  const angle = can * Math.max(0, Math.min(BACK, need));
+  const s = Math.sin(angle / 2);
+  const axis = cross(way, back);
+  const turn: Q = [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
+  pose.q.set(qmul(undo(sk.wq[parents[wrist] as number] as Q), qmul(turn, sk.wq[wrist] as Q)), 4 * wrist);
+  return true;
+}
+/** hands that would be under the floor bend back at the wrist, and if that is not enough they are raised by their arms */
 export function handsOver(body: Body, pose: Pose, limbs: ReturnType<typeof limbsOf>): void {
   for (const side of SIDES) {
-    const low = under(body, pose, true, `.${side}`);
-    if (low <= 0) continue;
     const limb = limbs.hand[side];
-    reach(body, pose, limb, plus(fk(body, pose).wp[limb.end] as V, [0, low, 0]), null);
+    const was = fk(body, pose);
+    const sk = bentBack(body, pose, side, was) ? fk(body, pose) : was;
+    const low = under(body, sk, side);
+    if (low > 0) reach(body, pose, limb, plus(sk.wp[limb.end] as V, [0, low, 0]), null);
   }
 }
 /** Nothing is under the floor: hands that would be are raised by their arms, and for the rest the whole body is, smoothly. */
 export function lifted(body: Body, poses: Pose[], limbs: ReturnType<typeof limbsOf>, t: readonly number[]): void {
-  const short = poses.map((pose) => under(body, pose, false));
+  const short = poses.map((pose) => under(body, fk(body, pose), 'rest'));
   poses.forEach((pose, i) => {
     let up = 0;
     for (const way of [-1, 1])

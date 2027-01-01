@@ -16,11 +16,11 @@ export interface PackAlone extends Pick<Poses, 'poses' | 'from'> {
   links: Links;
   packs: Packed[];
   /** every pack there is, to pick from */
-  offers: { name: string; poses: string[] }[];
+  offers: Pick<Packed, 'name' | 'requires' | 'poses'>[];
 }
 export function packsAlone(body: Body): { name: string; told: PackAlone; stood: Uint8Array }[] {
   const [{ poses: all, from }, packs, rules] = [wholeLibrary(), wholePacks(), wholeRules()];
-  const offers = packs.map(({ name, poses }) => ({ name, poses }));
+  const offers = packs.map(({ name, requires, poses }) => ({ name, requires, poses }));
   return packs.map((pack) => {
     const poses = pack.poses.map((name) => {
       const entry = all.find((one) => one.name === name);

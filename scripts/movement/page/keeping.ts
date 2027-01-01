@@ -117,7 +117,7 @@ export function keeping(packs: readonly Packed[], entries: readonly Entry[], tra
 /** the pack that is picked above the list, or none
  * @returns picks one by its name, as the address does, and says if there is none */
 export function packsOn(
-  packs: readonly { name: string; poses: readonly string[] }[],
+  packs: readonly Pick<Packed, 'name' | 'requires' | 'poses'>[],
   keepTo: (name: string | null) => void,
 ): (name: string) => void {
   const select = element<HTMLSelectElement>('pack');
@@ -125,7 +125,9 @@ export function packsOn(
     Object.assign(document.createElement('option'), { value, textContent });
   select.replaceChildren(
     option('', 'All poses'),
-    ...packs.map(({ name, poses }) => option(name, `${name}, ${poses.length} poses`)),
+    ...packs.map(({ name, requires, poses }) =>
+      option(name, `${[name, ...requires].join(' with ')}, ${poses.length} poses`),
+    ),
   );
   select.onchange = () => {
     document.querySelector('main')?.toggleAttribute('data-pack', select.value !== '');

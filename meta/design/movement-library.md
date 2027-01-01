@@ -151,6 +151,17 @@ again counts in the time it takes and not as bobbing: Inverted tortoise → Chai
 **Every pose joined by Kimodo** (asked for 2026-12-31). `generate` also has every pose with a name of its own gone into and out of from the
 three nearest of the 24 that stand for the rest: 1,832 more moves, about 10 hours, the nearest first. It can be stopped and goes on.
 
+## Hands on the floor
+
+Most recordings have no points on the hands, so a hand came straight on from its forearm, and where it went through the floor its whole arm was
+raised until the fingertips touched: a body in Plank stood on ten straight fingers (Shawn, 31 December). Two things lay it down now.
+
+- **A pose is put on the body with its hands laid** (`palms.ts`): palm flat, fingers ahead, the wrist bent back as far as a wrist goes. If an arm is
+  too short, the body tips a little toward its hands. A hand that hangs, holds a foot, or only reaches the floor while the feet carry the weight is
+  left as it was. The stored poses are not changed.
+- **On the way a hand bends back at the wrist as it nears the floor** (`handsOver`), by how high the wrist is, and only what that leaves is made up by
+  the arm. It begins before the fingertips touch, or a straight hand would bend all at once as they do.
+
 ## Packs: a few poses, and the moves between them
 
 With all 352 poses, hardly two picked at random have a move that was made for them: what is shown is one between two others that are like
@@ -159,12 +170,20 @@ better (31 December). So a pack is small, and whole: a few poses and the links b
 going one way, by a move that was made for just that one. A pose that no link leads to is gone to by way of others, the quickest way, and a
 body passes through those without stopping. Nothing is borrowed and nothing is made up there: a link with no move is an error.
 
-Core has 12 poses, from standing to lying on the back, and 39 links. Each was filmed and looked at, and five that Kimodo made badly were
-taken out, as others lead there: rolling over from the back and onto it, and three out of or into Downward-facing dog. Its moves are 110 KB, and
-a way is chosen in 30 ms, not 600. `movement.ts generate Core` has Kimodo make what its links lack; `movement.ts link Core` finds who was
-recorded going them (19 links). Each of those is one person's own, so they stay on this machine, to be compared side by side.
+Core has 13 poses, from standing to lying on the back, and 49 links. Each was filmed and looked at, and those that Kimodo made badly were
+taken out, as others lead there: a hop between Staff and Kneeling, legs that went through each other between Lotus and Table. Kneeling took the
+place of Child (Shawn, 31 December): more opens from it, and Child is reached from Table. A way is chosen in 30 ms, not 600. `movement.ts generate Core` has Kimodo make what its links lack;
+`movement.ts link Core` finds who was recorded going them (19 links). Each of those is one person's own, so they stay on this machine, to be compared
+side by side.
 
-To come: packs that go on from others, so that a page loads only what it uses. Each pose will belong to one pack.
+A pack may go on from others: `"requires": ["Core"]` names the packs whose poses its links may also go to or from. The body given such a pack goes by
+the links of what it requires too, and begins where that begins. Each pose belongs to one pack, and each link has one of its pack's own poses at an end.
+What does not hold together is refused by name: a pack that there is not, one that no link touches, two that require one another, a pose in two packs
+(`checkedPack`; Orin, 31 December). Seated stretches is the first
+such pack: 23 poses and 57 links, hung from Staff, Lotus, Table and Downward-facing dog. Of 72 links tried, 15 were taken out for hops and lurches,
+most of them into Heron, Half pigeon and the twists.
+
+How all the other poses would be packed is a proposal, at `/poses/` (`design/movement/packs.ts`).
 
 ## On a phone at home
 

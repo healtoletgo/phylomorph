@@ -1,11 +1,17 @@
-// A proposal: every pose that the movement library lists, in packs that hang from Core or from one another, as they are taught and as people
-// go. Nothing of it is built but Core. `propose.ts` checks and counts it, and the page at /poses/ shows it.
+// A proposal: the packs that are not built yet, with every pose that the movement library lists and no pack has. They hang from those that
+// are built (scripts/movement/packs/) or from one another. `propose.ts` checks and counts them, and the page at /poses/ shows them.
+
+/** what each pack that is built is for */
+export const BUILT: Record<string, string> = {
+  Core: 'The poses that all the others are got to by.',
+  'Seated stretches': 'Folds, twists and boats from a seat with the legs long.',
+};
 
 export interface Proposed {
   name: string;
   /** one line: what it is for */
   says: string;
-  /** other packs than Core that it hangs from */
+  /** the packs that it hangs from */
   requires: readonly string[];
   /** from a pose that is there already, to each that is got to from it */
   tree: readonly (readonly [from: string, to: readonly string[]])[];
@@ -16,7 +22,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Talking and waiting',
     says: 'How people stand while they talk, listen and wait.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       [
         'Standing at ease',
@@ -50,7 +56,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Feelings',
     says: 'Grief, fear, pain and triumph, as actors showed them.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       [
         'Standing at ease',
@@ -87,7 +93,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Exercise and dance',
     says: 'Swings, stretches, steps and jumps.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       [
         'Standing at ease',
@@ -120,7 +126,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Tai chi',
     says: 'Slow weight from foot to foot. Its moves are best learned from recordings.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       ['Standing at ease', ['Tai chi, weight back, arms rounded', 'Tai chi, sinking, arms open']],
       [
@@ -163,7 +169,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Stances and strikes',
     says: 'Karate guards, blocks, punches and kicks.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       ['Standing at ease', ['Fighting guard', 'Front stance, guard']],
       [
@@ -205,7 +211,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Bends and squats',
     says: 'Yoga with the feet together: folding, arching, sinking.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       ['Standing at ease', ['Revolved chair', 'Tiptoe chair']],
       ['Arms overhead, leaning back', ['Standing crescent', 'Standing back bend']],
@@ -226,7 +232,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Warriors and triangles',
     says: 'Yoga with the feet wide: lunges, side bends, wide folds.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       ['Standing at ease', ['Warrior II']],
       ['Warrior II', ['Reverse warrior', 'Extended side angle', 'Triangle', 'Goddess']],
@@ -260,7 +266,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Balances',
     says: 'One leg, and steady.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       ['Standing at ease', ['Standing knee lift', 'Easy tree', 'Foot held behind, arm out']],
       ['Easy tree', ['Tree']],
@@ -300,7 +306,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Deep balances',
     says: 'One leg, with the other held, bound or split.',
-    requires: ['Balances'],
+    requires: ['Core', 'Balances'],
     tree: [
       ['Standing knee lift', ['Standing hand to big toe', 'Standing knee to chest, hands bound']],
       [
@@ -334,31 +340,30 @@ export const PROPOSED: readonly Proposed[] = [
     ],
   },
   {
-    name: 'Kneeling',
+    name: 'On the knees',
     says: 'On the knees and shins: lunges, backbends, rest.',
-    requires: [],
+    requires: ['Core'],
     tree: [
-      ['Table', ['Kneeling']],
-      ['Kneeling', ['Half camel', 'Camel', 'Gate', 'Horse']],
+      ['Kneeling', ['Hero', 'Half camel', 'Camel', 'Gate', 'Horse', 'Low lunge']],
+      ['Table', ['Child']],
       ['Camel', ['Little thunderbolt', 'Kneeling pigeon backbend']],
-      ['Child', ['Hero', 'Rabbit', 'Revolved child']],
+      ['Child', ['Rabbit', 'Revolved child']],
       ['Hero', ['Revolved hero', 'Kneeling eagle']],
-      ['Downward-facing dog', ['Low lunge']],
       [
         'Low lunge',
         ['Low lunge quad stretch', 'Low lunge, bending sideways', 'Revolved low lunge', 'One-legged king pigeon I'],
       ],
     ],
     more: [
-      ['Kneeling', 'Hero'],
-      ['Kneeling', 'Low lunge'],
+      ['Child', 'Hero'],
+      ['Downward-facing dog', 'Low lunge'],
       ['Half camel', 'Camel'],
     ],
   },
   {
     name: 'Hands and knees',
     says: 'The ground between standing and lying: crawls, planks and their turns.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       ['Table', ['On hands and knees', 'Bird dog', 'Tiger', 'Thread the needle', 'Puppy']],
       ['Tiger', ['Unsupported tiger']],
@@ -376,9 +381,10 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Sitting and breath',
     says: 'Settled seats, and the breathing that is done in them.',
-    requires: [],
+    requires: ['Core'],
     tree: [
-      ['Staff', ['Easy seat', 'Sitting, legs forward, hands behind', 'Bound angle', 'Seated gate']],
+      ['Lotus', ['Half lotus', 'Belly breath', 'Easy seat']],
+      ['Staff', ['Sitting, legs forward, hands behind', 'Bound angle', 'Seated gate']],
       [
         'Sitting, legs forward, hands behind',
         ['Sitting, leaning back on the hands', 'Sitting, one knee up, leaning back'],
@@ -386,8 +392,6 @@ export const PROPOSED: readonly Proposed[] = [
       [
         'Easy seat',
         [
-          'Half lotus',
-          'Belly breath',
           'Revolved easy seat',
           'Easy seat, bending sideways',
           'Cross-legged forward fold',
@@ -403,51 +407,15 @@ export const PROPOSED: readonly Proposed[] = [
     ],
     more: [
       ['Bound angle', 'Easy seat'],
-      ['Half lotus', 'Belly breath'],
+      ['Half lotus', 'Easy seat'],
+      ['Staff', 'Easy seat'],
       ['Sitting, leaning back on the hands', 'Easy seat'],
-    ],
-  },
-  {
-    name: 'Seated stretches',
-    says: 'Folds, twists and boats from a seat with the legs long.',
-    requires: [],
-    tree: [
-      [
-        'Staff',
-        [
-          'Seated forward bend I',
-          'Head to knee I',
-          'Wide-legged seated forward bend',
-          'Seated forward bend, one leg folded back',
-          'Sage Marichi I',
-          'Seated twist',
-          'Half boat',
-          'Baby cradle',
-        ],
-      ],
-      ['Seated forward bend I', ['Archer']],
-      ['Head to knee I', ['Revolved head-to-knee', 'Seated forward bend, half bound lotus']],
-      ['Wide-legged seated forward bend', ['Revolved straddle, half bound']],
-      ['Seated forward bend, one leg folded back', ['Three-limbed forward bend', 'Heron']],
-      ['Heron', ['Revolved heron']],
-      ['Sage Marichi I', ['Sage Marichi II']],
-      ['Seated twist', ['Sage Marichi III', 'Half lord of the fishes II', "Bharadvaja's twist"]],
-      ['Sage Marichi III', ['Sage Marichi IV']],
-      ['Half lord of the fishes II', ['Full lord of the fishes']],
-      ['Half boat', ['Boat']],
-      ['Downward-facing dog', ['Half pigeon']],
-    ],
-    more: [
-      ['Seated forward bend I', 'Head to knee I'],
-      ['Half pigeon', 'Seated forward bend, one leg folded back'],
-      ['Sage Marichi I', 'Sage Marichi III'],
-      ['Seated forward bend I', 'Half boat'],
     ],
   },
   {
     name: 'Deep hips',
     says: 'Splits, pigeons, and feet behind the head.',
-    requires: ['Seated stretches'],
+    requires: ['Core', 'Seated stretches'],
     tree: [
       ['Baby cradle', ['Foot behind the head I', 'Compass', 'Embryo in womb', 'Floating stick']],
       ['Foot behind the head I', ['Foot behind the head II']],
@@ -467,7 +435,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'On the back',
     says: 'Rest, twists, bridges and the wheel.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       [
         'Lying on the back',
@@ -504,7 +472,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'On the belly',
     says: 'Crocodile to cobra to bow.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       [
         'Lying face down, hands by the shoulders',
@@ -536,7 +504,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Upside down',
     says: 'Shoulders, head, forearms and hands.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       ['Lying on the back', ['Plow']],
       ['Plow', ['Shoulder stand', 'Knees to the ears']],
@@ -557,7 +525,7 @@ export const PROPOSED: readonly Proposed[] = [
   {
     name: 'Arm balances',
     says: 'The whole body on the hands.',
-    requires: [],
+    requires: ['Core'],
     tree: [
       ['Crouching, hands to the floor', ['Crow, preparation', 'Shoulder pressing', 'Pendant']],
       ['Crow, preparation', ['Crow', 'Side crow']],

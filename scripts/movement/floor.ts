@@ -10,8 +10,9 @@ import { rollsOf } from './route.ts';
 const WAYS: readonly V[] = [-1, 0, 1].flatMap((x) =>
   [-1, 0, 1].flatMap((y) => [-1, 0, 1].flatMap((z): V[] => (x || y || z ? [[x, y, z]] : []))),
 );
-/** hands whose skin is lower than this, metres, may have joints lower than they rest at */
-const NEAR = 0.02;
+/** a hand whose wrist is lower than this, metres, may be under the floor, or is soon to touch it */
+const NEAR = 0.35;
+const WRISTS = ['wrist.L', 'wrist.R'];
 const HANDS = /^(wrist|finger|metacarpal)/;
 
 interface Lowest {
@@ -105,7 +106,7 @@ export function over(body: Body, pose: Pose, sk = fk(body, pose)): Lowest {
   return low(sk);
 }
 /** Put a pose on the floor: raised if it would be under it, and let down if it is over it: a pose that is `held` always, and one on
- * the way to another where its hips are low or it is on its back. Hands that would then be under it are raised by their arms. */
+ * the way to another where its hips are low or it is on its back. Hands that would then be under it bend back, and are raised by their arms. */
 export function onFloor(body: Body, pose: Pose, limbs: ReturnType<typeof limbsOf>, held = false): void {
   const sk = fk(body, pose);
   const { hands, rest, under } = over(body, pose, sk);
@@ -114,5 +115,6 @@ export function onFloor(body: Body, pose: Pose, limbs: ReturnType<typeof limbsOf
   const high = under > 0 ? -under : down * Math.max(0, Math.min(hands, rest));
   if (high) pose.p = plus(pose.p, [0, -high, 0]);
   // (that takes long, and most hands are well over it)
-  if (hands - high < NEAR) handsOver(body, pose, limbs);
+  const wrists = WRISTS.map((name) => (sk.wp[body.h.bones.indexOf(name)] as V)[1]);
+  if (Math.min(...wrists) - high < NEAR) handsOver(body, pose, limbs);
 }

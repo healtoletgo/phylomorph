@@ -11,8 +11,9 @@
     "Lying face down, hands by the shoulders",
     "Upward dog",
     "Table",
-    "Child",
+    "Kneeling",
     "Staff",
+    "Lotus",
     "Lying on the back"
   ],
   "links": [
@@ -42,18 +43,28 @@
     ["Downward-facing dog", "Table"],
     ["Table", "Plank"],
     ["Plank", "Table"],
-    ["Table", "Child"],
-    ["Child", "Table"],
     ["Table", "Crouching, hands to the floor"],
     ["Crouching, hands to the floor", "Table"],
     ["Table", "Lying face down, hands by the shoulders"],
     ["Lying face down, hands by the shoulders", "Table"],
     ["Table", "Staff"],
     ["Staff", "Table"],
-    ["Child", "Downward-facing dog"],
     ["Staff", "Lying on the back"],
     ["Lying on the back", "Staff"],
     ["Crouching, hands to the floor", "Staff"],
-    ["Staff", "Crouching, hands to the floor"]
+    ["Staff", "Crouching, hands to the floor"],
+    ["Staff", "Lotus"],
+    ["Lotus", "Staff"],
+    ["Crouching, hands to the floor", "Lotus"],
+    ["Lotus", "Crouching, hands to the floor"],
+    ["Table", "Kneeling"],
+    ["Kneeling", "Table"],
+    ["Standing at ease", "Kneeling"],
+    ["Kneeling", "Standing at ease"],
+    ["Crouching, hands to the floor", "Kneeling"],
+    ["Kneeling", "Crouching, hands to the floor"],
+    ["Lotus", "Kneeling"],
+    ["Kneeling", "Lotus"],
+    ["Kneeling", "Downward-facing dog"]
   ]
 }
