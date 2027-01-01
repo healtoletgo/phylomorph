@@ -4,6 +4,26 @@ import { searchTheDesign, shell } from './shore.ts';
 /** The pictures of /paper/, the newest first: the file, its size, what is seen, and what it shows. */
 const PICTURES: [file: string, alt: string, caption: string][] = [
   [
+    'directions',
+    'Evening: olive trees whose strokes sweep up and round them, mountains brushed downhill, and a calm meadow with long low strokes.',
+    '<b>1 January, 06:19. Each material has its own way of being brushed.</b> Until now every stroke went up to the right, on everything, like a filter over the whole picture. Now strokes go up the trees and a little round them, down the mountainsides as each really falls, and along the meadow as its rises go. On rocks they are short, broad and crossing. The trees’ strokes are fainter, over broad folds of light, and the greens are less yellow. Nothing in the scene has moved.',
+  ],
+  [
+    'directions-day',
+    'The same view by day, in softer greens, with cream and lilac mountains.',
+    '<b>06:19. By day.</b>',
+  ],
+  [
+    'directions-side',
+    'Cedars, birches and flat-topped trees on golden hills in low sun, with long strokes along the ground.',
+    '<b>06:19. Turned to the birches and cedars, in the low evening sun.</b>',
+  ],
+  [
+    'directions-night',
+    'The same land by moonlight in blue and grey, with glowing lines on the rocks.',
+    '<b>06:18. At night.</b>',
+  ],
+  [
     'strokes',
     'Evening: olive trees with broad diagonal folds of light, rocks in clear planes, and mountains with cream slopes and violet shaded faces.',
     '<b>22:25. Broader strokes, with a direction.</b> The last version was a little blurry: trees like felt, mountains like cloud. So the brush now lays fewer, broader dabs, each of one tone, with its bristles just showing. On a tree they go up and round the crown. Mountains have lit slopes and shaded faces again. Rocks have distinct planes, and those in shade have tones of their own. Nothing was added to the scene.',
@@ -233,7 +253,7 @@ export const paper = () =>
     landscape: 'low',
     nav: `<span class="label">Cut paper</span><ul><li><a href="#try">Try it</a></li><li><a href="#pictures">Pictures</a></li><li><a href="#stands">Where it stands</a></li><li><a href="#hacks">Shortcuts</a></li></ul>
 <span class="label">Go</span><ul><li><a href="../">Home</a></li><li><a href="../arising/?eye">Open Arising</a></li></ul>`,
-    main: `<article class="doc"><div class="head"><p class="lab">Work in progress · 31 December 2026</p>
+    main: `<article class="doc"><div class="head"><p class="lab">Work in progress · 1 January 2027</p>
 <h1>Cut paper</h1><p>The scene as sheets of coloured paper, each with a little shadow on what lies behind it, under the same real sky.</p></div>
 <h2 id="try">Try it</h2>
 <p><a href="../arising/?eye">Open Arising</a>, type <code>look { style = "paper" }</code> in the bar at the bottom, and press Say. The panel <b>Forms</b> has it too, under <b>Look</b>. It takes some seconds to cut the scene the first time. Then turn, and look up and down.</p>
@@ -247,13 +267,13 @@ ${pictures.join('\n')}
 <li>Rocks in a few planes, each a little warmer or cooler than the next, which run softly into one another.</li>
 <li>A soft shadow close under each rock, tree and person, besides the ones that the sun casts.</li>
 <li>Honey light and violet shade over all of it.</li>
-<li>One brush over all of it: few, broad dabs that go up to the right, each of one tone, fainter far off.</li>
+<li>One brush over all of it, with a direction for each material: up the trees, down the mountainsides, along the meadow, and crossing on rocks. Few dabs, each of one tone, fainter far off.</li>
 <li>The person, who still moves and breathes, shaded in a few values.</li>
 <li>Shadows on the ground. Paper asks the scene’s own map of where its light reaches, which is made again only when the light or what stands there changes. Mountains take none.</li>
 <li>Hills that turn blue with distance. This is the scene’s own air, not something paper adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
 <li>The scene’s own sky: clouds, moon, stars and aurora. By day a thin pale wash lies over it, so that its blue goes with the rest.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.66 ms. The version of 21:52 took 1.55. This morning it took 2.9, and the scene as it is takes 6.4. Some 0.8 ms of the 1.66 is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.3. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 ms, the same as before its strokes had directions. Its first version took 2.9, and the scene as it is takes 6.3. Some 0.7 ms of the 1.6 is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.3. It has not been measured on a phone.</p>
 <p>It is cheap because there is little in it: a pixel asks only which way its form faces there, and how the brush went. The mountains have no geometry of their own at all. The strokes are one small tile, painted once.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. Paper does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and paper then sets nearly all of it aside.</p>
@@ -264,7 +284,7 @@ ${pictures.join('\n')}
 <li><b>Rocks and the person go through full detail.</b> Each rock is drawn once from its detailed shape, and its pieces are cut from that picture. The person is drawn and traced again for every picture.</li>
 <li><b>The tufts of grass are paper’s own.</b> Nothing in the scene says that they are there. They ought to be asked of the scene’s own grass.</li>
 <li><b>Some of the distance is paint.</b> The scene’s own air pales the mountains, and paper pales them further and takes their colours nearer to one violet. The wash over the sky is paint too.</li>
-<li><b>A crown’s swellings are chance.</b> Its outline is asked of the tree, and its light of the scene, but it is taken to be round. Where it swells, and where each dab of paint lies, is the tree’s own chance and not its real boughs.</li>
+<li><b>A crown’s swellings are chance.</b> Its outline is asked of the tree, and its light of the scene, but it is taken to be round. Where it swells, and where each stroke lies, is the tree’s own chance and not its real boughs. That strokes go up it is paper’s choice, where a mountain’s follow the land’s real fall.</li>
 <li><b>Mountain light is made bolder than it is.</b> How the land lies is asked of the scene, and then taken to lean more than it does. By day its light is turned to honey, more than the sun’s own colour is.</li>
 <li><b>The land’s distances and tints are fixed numbers</b> that suit this one scene.</li></ul>
 <p>Three parts already work as they should. <b>Each tree is asked for its own rough shape:</b> its form is told that nothing smaller than about a fifteenth of its height is worth making, and paper takes the outline of what comes back. This was a guess until now. The land is asked only how high it is at certain points. The sky is drawn only where no paper hides it.</p>

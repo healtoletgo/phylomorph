@@ -38,7 +38,10 @@ is named in the messages, never left out silently.
   planes that meet there, and a plane goes from that to its own in its middle, so no line shows between two.
 - **Hills and mountains** have no pieces: the land's own program washes them (`rangeAt`), by how the land lies there (`facings`, closer up than for near land), under their
   own ridges (`ridged` only takes the spikes off).
-- **One brush** (`brushed`) goes over every colour: few, broad, opaque dabs of one tone, all up to the right (`painted` in `paper-tooth.js`). Soft,
+- **One brush** (`brushed`) goes over every colour: few, broad, opaque dabs of one tone (`painted` in `paper-tooth.js`). In the
+  tile they all run along x, and each material says which way that is on it (Shawn, 1 January: one diagonal everywhere looked like a filter): up
+  a crown and a little round it, down a mountain as it falls (`downhill`, the nearest two of eight ways), along the meadow over its rises, short and
+  crossing on rocks. On crowns they stay fainter than the broad folds of light. Soft,
   even strokes looked like felt (Shawn). The same dabs move the edge between light and shade, which is firm. On crowns and rocks they lie
   on the form itself, with the lines of the bristles (`bristlesAt`). They must go a whole number of times round, or a seam shows.
 - **Distance**: the farther, the paler, plainer and nearer to one violet (`rangeAt`), with less grain (`plainer`).

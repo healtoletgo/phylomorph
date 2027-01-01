@@ -41,7 +41,7 @@ function lumpy(to, lumps, much, seed) {
 function stroked(/** @type {Float32Array} */ to) {
   const next = chances(8102);
   for (let n = 0; n < STROKES; n++) {
-    let [x, y, turn] = [next() * TOOTH, next() * TOOTH, 0.62 + 1.0 * (next() - 0.5)];
+    let [x, y, turn] = [next() * TOOTH, next() * TOOTH, next() - 0.5];
     const [bend, long, high] = [0.09 * (next() - 0.5), 4 + 13 * next() ** 2, 0.1 + 0.36 * next()];
     const wide = 0.6 + 0.7 * next();
     for (let s = 0; s < long; s++) {
@@ -61,11 +61,11 @@ function stroked(/** @type {Float32Array} */ to) {
 }
 
 /** Paint, put on thick with a flat brush: few broad dabs, each of one tone with its bristles just showing, over what was there. All of them
- * go up to the right. @param {Float32Array} to */
+ * run along the tile, and each form says which way that goes on it (paper-wgsl.js). @param {Float32Array} to */
 function painted(to) {
   const next = chances(8103);
   for (let n = 0; n < DABS; n++) {
-    const [x0, y0, turn] = [next() * TOOTH, next() * TOOTH, 0.62 + 0.6 * (next() - 0.5)];
+    const [x0, y0, turn] = [next() * TOOTH, next() * TOOTH, 0.36 * (next() - 0.5)];
     const [long, wide, tone] = [34 + 76 * next(), 4 + 7 * next(), next() - 0.5];
     const [dx, dy, bend] = [Math.cos(turn), Math.sin(turn), 0.004 * (next() - 0.5)];
     const bristles = Float32Array.from({ length: 2 * Math.ceil(2 * wide) + 1 }, () => 0.14 * (next() - 0.5));
