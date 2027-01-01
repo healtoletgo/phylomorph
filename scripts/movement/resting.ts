@@ -1,7 +1,20 @@
 // Who sits, sits on the floor, and what of their legs lies on it does. The middle of many holds, or a pose read from a picture, is right in
 // its joints by a few degrees, and at the end of a leg that is a heel a hand's breadth up.
 import { type Body, fk, type Pose, type Skeleton, skinned } from '../../src/arising/body.ts';
-import { cross, dot, less, long, plus, type Q, qmul, turned, undo, unit, type V } from '../../src/arising/turns.ts';
+import {
+  cross,
+  dot,
+  ease,
+  less,
+  long,
+  plus,
+  type Q,
+  qmul,
+  turned,
+  undo,
+  unit,
+  type V,
+} from '../../src/arising/turns.ts';
 import { barsOf, gap } from './clear.ts';
 import { handsOver } from './contacts.ts';
 import { endsOf, over } from './floor.ts';
@@ -23,6 +36,16 @@ const PRESS = 0.8;
 const [KNEELS, EVENS] = [0.07, 0.015];
 /** a hand this near to the floor, metres, is to touch it, where the body bears on its feet or knees */
 const HAND_NEAR = 0.05;
+/** Who stands and reaches the floor has their feet on it, and their arms give: held up by the hands the feet hung this high at most, and
+ * the hips were at least so high, metres. (Who has them otherwise is on their hands.) */
+const [HUNG, STANDS] = [0.065, 0.46];
+/** Feet so far apart along the floor, metres, are both stood on, if the higher is no higher than the second. What was read from a picture can
+ * be tipped over by 25 degrees, and the wider it stands, the surer it is that no leg is held out; whoever was recorded had their feet where
+ * they are, but for a little. */
+const STOOD_ON = { drawn: [[0.9, 0.52] as const, [0.7, 0.15] as const], recorded: [[0.7, 0.06] as const] };
+/** A trunk as upright as the second of these, as how far up it goes, stays so, and the legs alone are turned; one that leans like the first
+ * is turned with them. */
+const UPRIGHT = [0.5, 0.85] as const;
 /** what is no seat goes no further under the floor than this, metres */
 const DEEPEST = 0.008;
 /** and no joint is nearer to it than this, metres: a body folded up has skin that says nothing of where it is */
@@ -36,13 +59,14 @@ const spun = (axis: V, angle: number): Q => {
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
 };
 
-/** @returns lets a pose that sits down on the floor, in place, and then each of its legs, as far as the other lets it */
+/** @returns lets a pose that sits down on the floor, in place, and then each of its legs, as far as the other lets it; and one that stands
+ * on its feet. `drawn` is one that was read from a picture. */
 export function resting(
   body: Body,
   limbs: ReturnType<typeof limbsOf>,
   /** keeps the joints to what they can do */
   range: (pose: Pose) => void,
-): (pose: Pose) => void {
+): (pose: Pose, drawn: boolean) => void {
   const ends = endsOf(body);
   const partsOf = (which: RegExp) => ends.filter(({ name }) => which.test(name));
   const seat = partsOf(/^(root|spine0[45]|upperleg01)/);
@@ -52,10 +76,11 @@ export function resting(
   const foot = { L: partsOf(/^(foot|toe).*\.L$/), R: partsOf(/^(foot|toe).*\.R$/) };
   const hand = { L: partsOf(/^(wrist|finger|metacarpal).*\.L$/), R: partsOf(/^(wrist|finger|metacarpal).*\.R$/) };
   const at = (name: string): number => body.h.bones.indexOf(name);
+  const [hips, chest] = [body.h.parents.indexOf(-1), at('spine01')];
   const knee = { L: at('lowerleg01.L'), R: at('lowerleg01.R') };
   function onFront(sk: Skeleton): boolean {
-    const hips = sk.wq[body.h.parents.indexOf(-1)] as Q;
-    const [ahead, up] = [turned(hips, [0, 0, 1])[1], turned(hips, [0, 1, 0])];
+    const way = sk.wq[hips] as Q;
+    const [ahead, up] = [turned(way, [0, 0, 1])[1], turned(way, [0, 1, 0])];
     const along = SIDES.map((side) => dot(unit(less(sk.wp[knee[side]] as V, sk.wp[limbs.foot[side].upper] as V)), up));
     return ahead < FACE_DOWN || (ahead < STEEPLY && Math.max(...along) < STRAIGHT);
   }
@@ -89,7 +114,8 @@ export function resting(
     const sk = fk(body, pose);
     const parent = body.h.parents[upper] as number;
     const q = pose.q.slice();
-    q.set(qmul(undo(sk.wq[parent] as Q), qmul(spun(axis, angle), sk.wq[upper] as Q)), 4 * upper);
+    const above: Q = parent < 0 ? [0, 0, 0, 1] : (sk.wq[parent] as Q);
+    q.set(qmul(undo(above), qmul(spun(axis, angle), sk.wq[upper] as Q)), 4 * upper);
     return { p: pose.p, q };
   }
   /** swing a leg about its hip, or what is under its knee about that, until the lowest of it is on the floor */
@@ -137,6 +163,54 @@ export function resting(
     }
     range(pose);
   }
+  /** have these hands on the floor, by the wrist and then by the arm: one that is straight down bends */
+  function handsDown(pose: Pose, sides: readonly Side[]): void {
+    handsOver(body, pose, limbs);
+    for (let k = 0; k < 2; k++)
+      for (const side of sides) {
+        const sk = fk(body, pose);
+        const limb = limbs.hand[side];
+        const low = lowestOf(hand[side], sk)[1];
+        if (Math.abs(low) > NEAR)
+          reach(body, pose, limb, plus(sk.wp[limb.end] as V, [0, -low, 0]), sk.wq[limb.end] as Q);
+      }
+  }
+  /** who stands wide stands on both feet */
+  function standWide(pose: Pose, rule: readonly (readonly [wide: number, up: number])[]): void {
+    const touched = SIDES.filter((side) => lowestOf(hand[side], fk(body, pose))[1] < HAND_NEAR);
+    for (let k = 0; k < 4; k++) {
+      const sk = fk(body, pose);
+      const [one, other] = SIDES.map((side) => lowestOf(foot[side], sk)) as [V, V];
+      const [low, high] = one[1] < other[1] ? [one, other] : [other, one];
+      const flat: V = [high[0] - low[0], 0, high[2] - low[2]];
+      const up = high[1] - low[1];
+      if (k === 0 && (low[1] > HAND_NEAR || !rule.some(([wide, most]) => long(flat) > wide && up < most))) return;
+      if (up < NEAR) break;
+      const axis = unit(cross(flat, [0, 1, 0]));
+      const angle = -Math.atan2(up, long(flat));
+      const stays = ease(...UPRIGHT, unit(less(sk.wp[chest] as V, sk.wp[hips] as V))[1]);
+      let next = swung(pose, hips, axis, angle * (1 - stays));
+      for (const side of SIDES) next = swung(next, limbs.foot[side].upper, axis, angle * stays);
+      pose.q.set(next.q);
+      const now = fk(body, pose);
+      pose.p = plus(pose.p, [0, -Math.min(...SIDES.map((side) => lowestOf(foot[side], now)[1])), 0]);
+    }
+    handsDown(pose, touched);
+    range(pose);
+    const now = fk(body, pose);
+    pose.p = plus(pose.p, [0, -Math.min(...SIDES.map((side) => lowestOf(foot[side], now)[1])), 0]);
+    handsDown(pose, touched);
+  }
+  /** who stands with the hands on the floor stands, and does not hang from them */
+  function stand(pose: Pose): void {
+    const sk = fk(body, pose);
+    const [feet, hands] = [foot, hand].map((of) => lowestOf([...of.L, ...of.R], sk)[1]) as [number, number];
+    // (one on a knee hangs from nothing)
+    if (feet < NEAR || feet > HUNG || hands > NEAR || over(body, pose, sk).rest < feet - NEAR) return;
+    const touched = SIDES.filter((side) => lowestOf(hand[side], sk)[1] < HAND_NEAR);
+    pose.p = plus(pose.p, [0, -feet, 0]);
+    handsDown(pose, touched);
+  }
   /** let one who sits down by how high their seat is, and then their legs */
   function sit(pose: Pose, seatHigh: number): void {
     pose.p = plus(pose.p, [0, -seatHigh - PRESSED, 0]);
@@ -149,13 +223,17 @@ export function resting(
     }
     handsOver(body, pose, limbs);
   }
-  return (pose) => {
+  return (pose, drawn) => {
     const was: Pose = { p: pose.p, q: pose.q.slice() };
     const sk = fk(body, pose);
     const high = lowestOf(seat, sk)[1];
     const sits = pose.p[1] <= HIPS && high <= SEAT_NEAR && !onFront(sk);
     if (sits) sit(pose, high);
     else if (!onFront(sk)) kneel(pose);
+    if (pose.p[1] > STANDS) {
+      stand(pose);
+      standWide(pose, drawn ? STOOD_ON.drawn : STOOD_ON.recorded);
+    }
     // (what is still too far under the floor raises it all. Where that leaves it no lower than it was, as with one who lies or squats on
     // their toes, it was on the floor already)
     const now = fk(body, pose);

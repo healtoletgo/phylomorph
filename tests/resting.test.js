@@ -38,3 +38,18 @@ test('a seat, and the legs and knees that lie beside it, are on the floor', () =
 test('a leg that is held up stays up', () => {
   assert.ok(low('Boat', /^foot/) > 0.3);
 });
+test('who stands wide stands on both feet, and a leg that is held out stays out', () => {
+  // (one of Warrior I's was 19 cm up, and of Extended side angle's 48)
+  for (const pose of ['Warrior I', 'Warrior II', 'High lunge', 'Extended side angle', 'Triangle', 'Humble warrior'])
+    for (const side of ['L', 'R']) rests(pose, new RegExp(`^(foot|toe).*\\.${side}$`));
+  // (the hands bore these two, and both feet hung)
+  for (const pose of ['Wide-legged forward bend I', 'Extended triangle']) rests(pose, /^(foot|toe)/);
+  for (const pose of ['Bird dog', 'Warrior III', 'Half moon'])
+    assert.ok(Math.max(...['L', 'R'].map((side) => low(pose, new RegExp(`^(foot|toe).*\\.${side}$`)))) > 0.3, pose);
+});
+test('every pose is somewhere', () => {
+  for (const entry of entries) {
+    const { p, q } = poseOf(body, entry);
+    assert.ok([...p, ...q].every(Number.isFinite), entry.name);
+  }
+});

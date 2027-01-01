@@ -8,6 +8,7 @@ import { fk, type Pose } from '../../src/arising/body.ts';
 import { about, less, plus, turned, type V } from '../../src/arising/turns.ts';
 import { atOnce } from './at-once.ts';
 import { fitted } from './fitted.ts';
+import { jumping } from './jumps.ts';
 import { kept } from './kept.ts';
 import { jointsAs, MADE_OF, type Made, MODEL, moves, pointsMade, RATE, runMany, SEEDS, skeleton } from './kimodo.ts';
 import { type Entry, LIKED, poseOf, traveller, UPWARD, type Way } from './library.ts';
@@ -202,7 +203,11 @@ interface Against {
   wrong: number;
   round: number;
   bobs: number;
+  /** how far it jumps, metres a second (jumps.ts) */
+  jump: number;
 }
+/** what a way jumps less than this is not seen, metres a second; each more is held against it as much as a fault */
+const JUMPS = 2;
 /** A way is round about where it goes this many times as far as our own does, and the hips go up and down this much more, metres: one
  * pushed itself up from the floor to lie down on it again. */
 const ROUNDABOUT = { far: 1.5, bobs: 0.05 };
@@ -243,7 +248,7 @@ export async function waysFrom(pairs: readonly Pair[], ofPack = false): Promise<
     pairsMade.map(({ first }) => first),
   );
   // (each is judged as the body goes by it, with all that is done to a way as it is shown; a pair has one way at a time in the links)
-  const best: { way: GeneratedWay; wrong: number }[] = [];
+  const best: { way: GeneratedWay; wrong: number; jump: number }[] = [];
   for (let turn = 0; pairsMade.some(({ ways }) => ways[turn]); turn++) {
     const some = pairsMade.flatMap(({ ways }, k) => ways.slice(turn, turn + 1).map((way) => ({ k, way })));
     const tried = some.map(({ way }) => way);
@@ -251,10 +256,14 @@ export async function waysFrom(pairs: readonly Pair[], ofPack = false): Promise<
     some.forEach(({ k, way }, n) => {
       const is = found[n];
       if (is && (ofPack || isGone(is, own[k] as Against)) && is.wrong < (best[k]?.wrong ?? Infinity))
-        best[k] = { way, wrong: is.wrong };
+        best[k] = { way, wrong: is.wrong, jump: is.jump };
     });
   }
   const chosen = pairsMade.flatMap((_, k) => (best[k] ? [best[k].way] : []));
+  for (const { way, jump } of best.filter((one) => one && one.jump > JUMPS))
+    process.stderr.write(
+      `generate: jumps ${jump.toFixed(1)} m/s in every making: ${way.between.from.pose} → ${way.between.to.pose}\n`,
+    );
   process.stdout.write(`generated.json: ${chosen.length} of ${pairs.length} are gone rather than our own\n`);
   return { ...all, ways: chosen };
 }
@@ -345,7 +354,7 @@ function telling(): (pair: Pair) => { ways: GeneratedWay[]; failed: string[] } {
  * links have another way there, as people were recorded going it */
 function against(all?: GeneratedWays, itself = false): (way: GeneratedWay) => Against | null {
   const entries = everyPose();
-  const [measure, trouble] = [measuringWays(body), troubling(body)];
+  const [measure, trouble, jumps] = [measuringWays(body), troubling(body), jumping(body)];
   const { by, to: goes } = traveller(
     body,
     wholeRules(),
@@ -362,7 +371,9 @@ function against(all?: GeneratedWays, itself = false): (way: GeneratedWay) => Ag
       : goes(first, at(to.pose), to.otherSide);
     if (all && !itself && !way.models.length) return null;
     const { round, bobs } = measure(way.at, way.seconds);
-    return { wrong: trouble(way.at, way.seconds), round, bobs };
+    // (only a pack's: the others are not chosen again, and theirs were chosen by what is wrong alone)
+    const jump = itself ? jumps(way.at, way.seconds) : 0;
+    return { wrong: trouble(way.at, way.seconds) + Math.max(0, jump - JUMPS), round, bobs, jump };
   };
 }
 if (!isMainThread) {

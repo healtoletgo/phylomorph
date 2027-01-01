@@ -187,6 +187,17 @@ made was kept. The breaths sit as Lotus does and are got to straight from it, so
 A few yoga poses came with an arm inside a leg. `read-yoga.ts` puts them right as it reads them (`PUT_RIGHT`): where the wrist is instead, and
 whether the arm is held as the other one is. So far these are Boat and Skull-shining breath.
 
+Warriors and triangles has 24 poses, from Warrior I to the wide folds, with Tree, and its links join only poses that have the same leg ahead.
+
+**Who stands wide stands on both feet** (`resting.ts`, 1 January). Yoga poses are read from pictures, and many were tipped over: a foot of Warrior I was 19 cm
+up, and of Extended side angle 48. The legs are turned until both feet are down, and a trunk that leans goes with them. Whoever was recorded is moved by 6 cm at most.
+And who stands with the hands on the floor no longer hangs from them: the feet are on it and the arms give.
+
+**On the way too** (Shawn, 1 January: between Table and Staff the body rested on nothing). A fingertip on the floor counted as holding the whole body up.
+Now all but the hands is on the floor at every moment of a model's move, unless one of its two poses stands on the hands (`floor.ts`). In the packs 15 moves were
+more than 2 cm up, by 7 cm at most; none is now. And a move is chosen from Kimodo's three makings by whether it jumps as well (`jumps.ts`): an arm carried round
+the body went to the other side in one frame where the trunk hung head down. Three moves among the Sage Marichi poses and Revolved heron → Heron still jump.
+
 How all the other poses would be packed is a proposal, at `/poses/` (`design/movement/packs.ts`).
 
 ## On a phone at home
@@ -221,11 +232,8 @@ turns from where it is, as the way is chosen from there.
 
 ## Painted
 
-The box Painted (Shawn, 1 January; `on=painted`) paints the page's picture as Arising's painted look does (`painted.md`): its tile of strokes, its honey light
-and violet shade in a few values, white clothes, a meadow and a sky. `page/floor.ts` has that, written again for WebGL2, as this page has no WebGPU.
-Strokes lie on the body as it is at rest, and on the ground, since here the eye moves: in Arising they are fixed to the directions it looks in. The
-body's shadow is its own shape laid on the floor, and shows where a hand or a foot bears. In both looks the floor is worked out for each pixel,
-so it goes on to the horizon; the grid's lines go before they are too close to tell apart.
+The page is drawn by Arising's own library (`library.md`, step 4; Shawn, 1 January), and has no renderer of its own. It opens in the Painted look (`painted.md`);
+with the box off (`off=painted` in the address) it is Realistic. The sky is the real one in both.
 
 ## Side by side, and what a model generates
 

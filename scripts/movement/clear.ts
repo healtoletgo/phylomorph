@@ -61,6 +61,18 @@ const PARTS: readonly V[] = [
   [0, 0, 1],
   [0, 0, -1],
 ];
+/** Which way the body faces all along a way, in looks: it turns no faster than somebody does. Who folds forward until their trunk hangs
+ * head down seems to face about all at once, and an arm that was carried past a leg to the left was carried to the right a frame later. */
+const TURNS = 4 / LOOKS;
+export function steadily(faces: readonly number[]): number[] {
+  const all: number[] = [];
+  for (const face of faces) {
+    const last = all.at(-1) ?? face;
+    const by = Math.atan2(Math.sin(face - last), Math.cos(face - last));
+    all.push(last + Math.max(-TURNS, Math.min(TURNS, by)));
+  }
+  return all;
+}
 /** hips over this, metres, are borne by the feet that are on the floor, those lower than the second */
 const [STANDS, DOWN] = [0.3, 0.05];
 
@@ -155,7 +167,7 @@ export function clearing(body: Body) {
   return (way: (seconds: number) => Pose, seconds: number): ((pose: Pose, time: number) => void) | null => {
     const count = Math.max(6, Math.ceil(seconds * LOOKS));
     const sks = Array.from({ length: count + 1 }, (_, i) => fk(body, way((seconds * i) / count)));
-    const faces = sks.map((sk) => facing(body, sk));
+    const faces = steadily(sks.map((sk) => facing(body, sk)));
     const goes = (dir: V, side: Side, yaw: number): V =>
       turned([0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] as Q, [side === 'L' ? dir[0] : -dir[0], dir[1], dir[2]]);
     const detours = SIDES.flatMap((side) => {
@@ -196,9 +208,10 @@ export function clearing(body: Body) {
       const within = ease(0, rim, time) * ease(0, rim, seconds - time);
       const now = (swell: readonly number[]): number =>
         within * ((swell[i] as number) + ((swell[i + 1] as number) - (swell[i] as number)) * (x - i));
+      const [face, next] = [faces[i], faces[i + 1]] as [number, number];
+      const yaw = face + (next - face) * (x - i);
       if (parted && now(parted.swell) > 1e-4) {
         const sk = fk(body, pose);
-        const yaw = facing(body, sk);
         SIDES.forEach((side, k) => {
           const share = parted.shares[k] as number;
           const { dir } = parted;
@@ -213,8 +226,7 @@ export function clearing(body: Body) {
         if (by < 1e-4) continue;
         const sk = fk(body, pose);
         const limb = limbs.hand[side];
-        const to = plus(sk.wp[limb.end] as V, goes(dir, side, facing(body, sk)), by);
-        reach(body, pose, limb, to, null);
+        reach(body, pose, limb, plus(sk.wp[limb.end] as V, goes(dir, side, yaw), by), null);
       }
     };
   };

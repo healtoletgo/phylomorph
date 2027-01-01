@@ -5,7 +5,7 @@ import { type Body, fk, type Pose, type Skeleton } from '../../src/arising/body.
 import { ease, less, long, type V } from '../../src/arising/turns.ts';
 import { hash3 } from '../../src/language/hash.ts';
 import { clearing } from './clear.ts';
-import { onFloor } from './floor.ts';
+import { onFloor, over as overFloor } from './floor.ts';
 import { kneeing } from './knees.ts';
 import { palms } from './palms.ts';
 import { ranging } from './ranges.ts';
@@ -107,14 +107,14 @@ export function checkedPoses(poses: Poses, name: string): Poses {
 /** Puts right what the middle of many holds can have wrong: a knee read the wrong way round, a joint past where one goes, a toe under
  * the floor. The same is asked of every moment on the way, so that a move begins just as its pose is. */
 const [SETTLES_IN, LAYS_IN] = [6, 3];
-const SETTLES = new WeakMap<Body, (pose: Pose) => void>();
-function settling(body: Body): (pose: Pose) => void {
+const SETTLES = new WeakMap<Body, ReturnType<typeof resting>>();
+function settling(body: Body): ReturnType<typeof resting> {
   const known = SETTLES.get(body);
   if (known) return known;
   const [knees, range, limbs] = [kneeing(body), ranging(body), limbsOf(body, standing(body).wp)];
   const lays = palms(body, limbs, range);
   const rests = resting(body, limbs, range);
-  const settle = (pose: Pose): void => {
+  const settle = (pose: Pose, drawn: boolean): void => {
     knees(pose);
     // (a joint put in its range by one of its turns can be out by another: 434 of 2,109 poses had one after once, 57 after this)
     for (let k = 0; k < SETTLES_IN; k++) range(pose);
@@ -126,7 +126,7 @@ function settling(body: Body): (pose: Pose) => void {
     }
     for (let k = 0; k < SETTLES_IN; k++) range(pose);
     onFloor(body, pose, limbs, true);
-    rests(pose);
+    rests(pose, drawn);
   };
   SETTLES.set(body, settle);
   return settle;
@@ -156,7 +156,8 @@ export function poseOf(body: Body, entry: Entry, mirrored = false): Pose {
     );
   }
   const pose: Pose = { p: [...entry.root], q };
-  settling(body)(pose);
+  // (one with a page of its own was made from a picture, and no one was recorded in it)
+  settling(body)(pose, entry.page !== undefined);
   return mirrored ? mirroredPose(body, pose) : pose;
 }
 /** how far, degrees, one goes in one move: past it people go by way of something, as from standing to lying */
@@ -700,7 +701,20 @@ export function traveller(
       const pose = leg.at(one && 'model' in one ? unresting(share, k > 0, k < legs.length - 1) : share);
       return { ...pose, q: pose.q.slice() };
     };
+    const ends = legs.map((_, k) => legs.slice(0, k + 1).reduce((sum, one) => sum + one.seconds, 0));
     const rise = rises(legAt, seconds);
+    // (a model's moves are no leaps: their body is on the floor, or as far over it as a pose is that it stands on its hands in)
+    const highs = [start, ...way.map((i) => all[i] as Pose)].map((pose) => Math.max(0, overFloor(body, pose).rest));
+    const mostAt = (time: number): number => {
+      const k = Math.max(
+        0,
+        ends.findIndex((end) => time <= end),
+      );
+      const one = went[k];
+      if (!one || !('model' in one)) return Infinity;
+      const share = (time - (ends[k - 1] ?? 0)) / (legs[k] as Route).seconds;
+      return (1 - share) * (highs[k] as number) + share * (highs[k + 1] as number);
+    };
     const going = (time: number): Pose => {
       const pose = legAt(time);
       rise?.(pose, time);
@@ -709,7 +723,7 @@ export function traveller(
     const clears = clear(going, seconds);
     return {
       seconds,
-      ends: legs.map((_, k) => legs.slice(0, k + 1).reduce((sum, one) => sum + one.seconds, 0)),
+      ends,
       models: [...new Set(went.flatMap((one) => (one && 'model' in one ? [one.model] : [])))],
       by: way.map((i) => named({ pose: (entries[i >> 1] as Entry).name, otherSide: i % 2 === 1 })),
       at(time) {
@@ -724,7 +738,7 @@ export function traveller(
           pose.q.set(turnBetween(was, pose.q, k / 4, share), k);
         }
         // (and what that turned may have gone under the floor)
-        onFloor(body, pose, limbs);
+        onFloor(body, pose, limbs, false, mostAt(time));
         return pose;
       },
     };
