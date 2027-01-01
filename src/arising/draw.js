@@ -553,19 +553,22 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     paper.cut(encoder);
     const depth = depthFor('picture', width, height);
     const { pipeline, sky: bound } = pipelines.get(targetFormat);
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
-      depthStencilAttachment: {
-        ...{ view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
-      },
-      timestampWrites: writes && {
-        ...{
+    const far = depth.createView();
+    const reads = over.some((layer) => layer.reads?.());
+    /** a pass: the picture, and then, where a layer reads how far what shows is, one that goes on with it */
+    const begin = (first, last_) =>
+      encoder.beginRenderPass({
+        colorAttachments: [{ view, loadOp: first ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+        depthStencilAttachment: first
+          ? { view: far, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' }
+          : { view: far, depthReadOnly: true },
+        timestampWrites: writes && {
           querySet: writes.querySet,
-          beginningOfPassWriteIndex: writes.index,
-          endOfPassWriteIndex: writes.index + 3,
+          ...(first && { beginningOfPassWriteIndex: writes.index }),
+          ...(last_ && { endOfPassWriteIndex: writes.index + 3 }),
         },
-      },
-    });
+      });
+    let pass = begin(true, !reads);
     paper.ground(pass, targetFormat, 'mask');
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bound);
@@ -574,17 +577,25 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     paper.ground(pass, targetFormat, 'land');
     paper.cards(pass, targetFormat);
     for (const layer of over) layer.solid?.(pass, targetFormat);
+    if (reads) {
+      pass.end();
+      solidDepth = far;
+      pass = begin(false, true);
+      for (const layer of over) layer.onSolids?.(pass, targetFormat);
+    }
     for (const layer of [...sky, ...over]) layer.blended?.(pass, targetFormat);
     pass.end();
-    reach?.encode(encoder, depth.createView(), width, height);
+    solidDepth = null;
+    reach?.encode(encoder, far, width, height);
   }
   /** The whole picture in one piece of work. */
   function encode(values, view, targetFormat, width, height, writes) {
     // (what another picture was being made of is this one's now)
     apart?.drop();
     const encoder = device.createCommandEncoder();
-    isPainted = asPainted();
-    if (isPainted) {
+    const painted = asPainted();
+    isPainted = painted;
+    if (painted) {
       paintedDrawing(values, view, targetFormat, width, height, encoder, writes);
       return encoder;
     }

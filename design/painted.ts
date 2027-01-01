@@ -6,7 +6,7 @@ const PICTURES: [file: string, alt: string, caption: string][] = [
   [
     'mountains',
     'By day: a mountain was just touched, and honey-coloured light runs out from the place over the snow of the peaks round it.',
-    '<b>1 January, 07:07. Mountains and water answer a touch.</b> The ring of light now runs over the hills and mountains, and over the river. Snow is nearly as bright as a screen can be, so there the light is a honey colour in place of a brighter white. From here on this is the Painted look.',
+    '<b>1 January, 07:07. Mountains and water answer a touch.</b> The ring of light now runs over the hills and mountains, and over the river. Snow is nearly as bright as a screen can be, so there the light was a honey colour. Since 07:27 it is white there, for Painted has no ring of its own any more: one ring lights both looks, by how far off each thing is. From here on this is the Painted look.',
   ],
   [
     'behind',

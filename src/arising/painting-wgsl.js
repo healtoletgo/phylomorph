@@ -8,20 +8,11 @@ import { ACROSS } from './painting-ground.js';
 import { ROWS } from './painting-pieces.js';
 import { TILES, TOOTH } from './painting-tooth.js';
 import { PLACES } from './plant-looks.ts';
-import { RING } from './ring.js';
 
 /** what both share @param {typeof import('./shape.js').estuary.materials} materials */
 const PAPER = (materials) => {
   const vec = (/** @type {number[]} */ c) => `vec3f(${c.map((x) => x.toFixed(4)).join(', ')})`;
-  return /* wgsl */ `${RING}
-@group(1) @binding(7) var<uniform> ring: Ring;
-/** The light of the ring that runs out from a touch, on a colour. What is bright already, as snow by day, turns to honey and keeps its strokes */
-fn ringed(colour: vec3f, much: f32) -> vec3f {
-  let lit = colour * (1.0 + ringLight(much, ring));
-  let top = max(lit.r, max(lit.g, lit.b));
-  if top <= 1.0 { return lit; }
-  return mix(lit / top, colour * vec3f(1.06, 0.90, 0.60), min(1.1 * (top - 1.0), 0.85));
-}
+  return /* wgsl */ `
 // the snow line, whether there is any, the Eye's height over the sea; the river's colour
 struct Paper { snow: vec4f, water: vec4f }
 const ROUND = ${ROUND};
@@ -92,8 +83,32 @@ fn lookedAt(at: vec3f, by: vec3f) -> vec2f {
 `;
 };
 
+/** The land's sheets, by the lines that they end in. After them as many lines more: the highest of each sheet and all before it */
+const EDGES = (/** @type {number} */ binding) => /* wgsl */ `
+@group(1) @binding(${binding}) var edges: texture_2d<f32>;
+fn turnOf(way: vec3f) -> f32 { return atan2(way.x, way.z) + select(0.0, TURN, way.x < 0.0); }
+struct Bearing { a: i32, b: i32, share: f32 }
+fn bearingOf(turn: f32) -> Bearing {
+  let c = fract(turn / TURN) * f32(ROUND);
+  let a = i32(floor(c)) % ROUND;
+  return Bearing(a, (a + 1) % ROUND, fract(c));
+}
+fn edgeAt(b: Bearing, k: i32) -> vec4f { return mix(textureLoad(edges, vec2i(b.a, k), 0), textureLoad(edges, vec2i(b.b, k), 0), b.share); }
+/** how much of a sheet covers a place */
+fn covers(slope: f32, edge: vec4f, soft: f32) -> f32 { return clamp((edge.x - slope) / soft + 0.5, 0.0, 1.0); }
+/** how soft an edge is there, a slope */
+fn softAt(level: f32) -> f32 { return pixelSize() / (level * level); }
+/** how much of a form shows at a pixel over the sheets before it, so many: a hill hides what stands behind it */
+fn overLand(pixel: vec2f, before: f32) -> f32 {
+  if before < 0.5 { return 1.0; }
+  let way = rayOf(pixel);
+  let level = max(length(way.xz), 1e-4);
+  return 1.0 - covers(way.y / level, edgeAt(bearingOf(turnOf(way)), SHEETS + i32(before) - 1), softAt(level));
+}
+`;
+
 export const LAND_WGSL = (/** @type {any} */ materials) => /* wgsl */ `${PAPER(materials)}
-@group(1) @binding(0) var edges: texture_2d<f32>;
+${EDGES(0)}
 @group(1) @binding(1) var waters: texture_2d<f32>;
 @group(1) @binding(2) var<uniform> paper: Paper;
 @group(1) @binding(3) var faces: texture_2d<f32>;
@@ -104,16 +119,7 @@ struct Whole { @builtin(position) p: vec4f, @location(0) @interpolate(flat) dire
   let xy = array(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
   return Whole(vec4f(xy[i], 0, 1), direct_(), fill_(), lightWay());
 }
-struct Bearing { a: i32, b: i32, share: f32 }
-fn bearingOf(turn: f32) -> Bearing {
-  let c = fract(turn / TURN) * f32(ROUND);
-  let a = i32(floor(c)) % ROUND;
-  return Bearing(a, (a + 1) % ROUND, fract(c));
-}
-fn edgeAt(b: Bearing, k: i32) -> vec4f { return mix(textureLoad(edges, vec2i(b.a, k), 0), textureLoad(edges, vec2i(b.b, k), 0), b.share); }
 fn waterAt(b: Bearing, k: i32) -> vec2f { return mix(textureLoad(waters, vec2i(b.a, k), 0).xy, textureLoad(waters, vec2i(b.b, k), 0).xy, b.share); }
-/** how much of a sheet covers a place */
-fn covers(slope: f32, edge: vec4f, soft: f32) -> f32 { return clamp((edge.x - slope) / soft + 0.5, 0.0, 1.0); }
 /** which way a sheet's land faces there, broadly (xyz), and how far off it is, metres (w): never that of another before or behind it */
 fn facingAt(turn: f32, slope: f32, k: i32, b: Bearing) -> vec4f {
   let top = edgeAt(b, k).x;
@@ -141,24 +147,22 @@ fn facingAt(turn: f32, slope: f32, k: i32, b: Bearing) -> vec4f {
   if most <= 0.0 { return vec4f(0.0, 1.0, 0.0, mix(lies.x, lies.y, 0.5)); }
   return vec4f(sum.xyz / most, exp(sum.w / most) - 1.0);
 }
-/** How much of the ring is on a sheet's land or water there. Its distance is a mean over the cells of the facings round it, each for less
- * the further it is from there, and nothing at two and a half: so it has no step from cell to cell. Only what lies about as far off
- * as this sheet counts: a ridge keeps the light of what is behind it from itself. */
-fn ringOn(way: vec3f, turn: f32, slope: f32, k: i32, b: Bearing) -> f32 {
-  if ring.strong <= 0.0 { return 0.0; }
+/** How far off a sheet's land or water is there, metres out: a mean over the cells of the facings round it, each for less the further it is
+ * from there, so that it has no step from cell to cell, and for hardly anything where it is of what lies far behind this sheet or before it. */
+fn offAt(turn: f32, slope: f32, k: i32, b: Bearing) -> f32 {
   let p = vec2f(fract(turn / TURN) * FACE_SIZE.x, (rowOf(atan(slope)) - rowOf(FACE_LOW)) / (rowOf(FACE_TOP) - rowOf(FACE_LOW)) * FACE_SIZE.y) - 0.5;
   let lies = vec2f(select(0.0, edgeAt(b, max(k - 1, 0)).y, k > 0), edgeAt(b, k).y);
   let own = log(lies + 1.0);
-  // (where no cell is this sheet's: the middle of it)
-  var sum = vec2f(0.5 * (own.x + own.y), 1.0) * 1e-4;
-  for (var i = 0; i < 36; i++) {
-    let at = vec2i(floor(p)) + vec2i(i % 6, i / 6) - 2;
+  // (all of them the sky's: where the sheet ends)
+  var sum = vec2f(own.y, 1.0) * 1e-9;
+  for (var i = 0; i < 16; i++) {
+    let at = vec2i(floor(p)) + vec2i(i % 4, i / 4) - 1;
     let one = textureLoad(faces, vec2i((at.x + i32(FACE_SIZE.x)) % i32(FACE_SIZE.x), clamp(at.y, 0, i32(FACE_SIZE.y) - 1)), 0).w;
-    let near = max(1.0 - dot(vec2f(at) - p, vec2f(at) - p) / 6.25, 0.0);
-    let beyond = max(max(own.x - one, one - own.y), 0.0);
-    sum += vec2f(one, 1.0) * near * near * (1.0 - smoothstep(0.05, 0.25, beyond));
+    let near = max(1.0 - dot(vec2f(at) - p, vec2f(at) - p) / 4.0, 0.0);
+    let beyond = max(max(own.x - one, one - own.y), 0.0) / 0.08;
+    sum += vec2f(one, 1.0) * near * near * step(0.001, one) / (1.0 + beyond * beyond * beyond * beyond);
   }
-  return ringAt(way / max(length(way.xz), 1e-4) * clamp(exp(sum.x / sum.y) - 1.0, lies.x, lies.y), ring);
+  return exp(sum.x / sum.y) - 1.0;
 }
 const WAYS = 8.0;
 /** strokes that run one of the eight ways there are (a whole even number of tiles to a round, so that they meet) */
@@ -214,7 +218,7 @@ fn sheetAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit
   }
   let light = lit.direct * share * mix(0.26, 1.0, past) + 1.2 * lit.fill;
   let lit_ = shown(weathered(colour * brushed(vec2f(turn * 2.0 / 3.0, 1.6 * slope), out_, 0.85 * brush) * light, way * far));
-  return ringed(lit_, ringOn(way, turn, slope, k, b));
+  return lit_;
 }
 /** Hills and mountains are washes: broad light, by how the land lies there, and the air before them. */
 fn rangeAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, lit: Whole, land: vec4f) -> vec3f {
@@ -255,7 +259,7 @@ fn rangeAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, lit: Whole, la
   let its = mix(light, pale, plain + mix(0.05, 0.14, behind));
   let level = max(length(way.xz), 1e-4);
   let lit_ = shown(weathered(its * brushed(on, far, brush), way / level * (0.6 * far)));
-  return ringed(lit_, ringOn(way, turn, slope, k, b));
+  return lit_;
 }
 fn paintedAt(way: vec3f, turn: f32, slope: f32, b: Bearing, k: i32, soft: f32, lit: Whole) -> vec3f {
   let land = facingAt(turn, slope, k, b);
@@ -278,13 +282,14 @@ fn found(turn: f32, slope: f32, b: Bearing, soft: f32) -> Found {
   return out;
 }
 struct Laid { @location(0) colour: vec4f, @builtin(frag_depth) depth: f32 }
-fn turnOf(way: vec3f) -> f32 { return atan2(way.x, way.z) + select(0.0, TURN, way.x < 0.0); }
+/** the picture's depth, so many metres away (clipOf in light.wgsl says the same) */
+fn depthAt(metres: f32) -> f32 { return metres / (metres + 50.0); }
 /** first, where no sky will show: 0 there and 1 elsewhere, as the picture's own mask has it (depth.js) */
 @fragment fn mask_fs(lit: Whole) -> Laid {
   let way = rayOf(lit.p.xy);
   let level = max(length(way.xz), 1e-4);
-  // (the last row: the highest of all the sheets)
-  let top = edgeAt(bearingOf(turnOf(way)), SHEETS + 1).x;
+  // (the last line: the highest of all the sheets)
+  let top = edgeAt(bearingOf(turnOf(way)), 2 * SHEETS - 1).x;
   return Laid(vec4f(0.0), select(1.0, 0.0, top - way.y / level > 2.0 * pixelSize() / (level * level)));
 }
 @fragment fn land_fs(lit: Whole) -> Laid {
@@ -293,7 +298,7 @@ fn turnOf(way: vec3f) -> f32 { return atan2(way.x, way.z) + select(0.0, TURN, wa
   let slope = way.y / level;
   let turn = turnOf(way);
   let b = bearingOf(turn);
-  let soft = pixelSize() / (level * level);
+  let soft = softAt(level);
   let f = found(turn, slope, b, soft);
   var colour = vec3f(0.0);
   var share = f.share;
@@ -310,41 +315,21 @@ fn turnOf(way: vec3f) -> f32 { return atan2(way.x, way.z) + select(0.0, TURN, wa
       let all = share + much * (1.0 - share);
       let both = colour * share + pale * much * (1.0 - share);
       if f.k < 0 { return Laid(vec4f(both, all), 1.0); }
-      return Laid(vec4f(both, all), select(1.0, ENDS[f.k] / (ENDS[f.k] + 50.0), share > 0.5));
+      return Laid(vec4f(both, all), select(1.0, depthAt(offAt(turn, slope, f.k, b) / level), share > 0.5));
     }
   }
   let k = select(f.k, f.next, f.share < 0.5 && f.next >= 0);
-  // (one depth for the whole sheet: a form is before it or behind it, never half of each)
-  let d = ENDS[k];
-  return Laid(vec4f(colour * share, share), select(1.0, d / (d + 50.0), share > 0.5));
+  return Laid(vec4f(colour * share, share), select(1.0, depthAt(offAt(turn, slope, k, b) / level), share > 0.5));
 }`;
 
-/** where a form lies among the land's sheets */
+/** where a form stands */
 const LYING = /* wgsl */ `
-fn depthAt(metres: f32) -> f32 { return metres / (metres + 50.0); }
-/** How much of a touch's ring is at a place on a form. foot: where it stands; on: to the right of that, and up, as it is laid flat; across: how
- * far to the right of its own middle line that is, and half: how far its side is there, metres. It is laid flat and yet is round, so the
- * ring goes round it: what is near its sides is farther away. */
-fn ringOver(foot: vec3f, on: vec2f, across: f32, half: f32) -> f32 {
-  if ring.strong <= 0.0 { return 0.0; }
-  let far = length(foot.xz);
-  let away = foot.xz / far;
-  let right = vec2f(away.y, -away.x);
-  if ring.over <= 0.0 { return ringAt(foot + vec3f(right.x, 0.0, right.y) * on.x, ring); }
-  let ahead = max(dot(ring.from_.xz, away), 0.05);
-  let began = ring.from_ * far / ahead;
-  let off = on - vec2f(dot(began.xz, right), began.y - foot.y);
-  let round = sqrt(max(half * half - across * across, 0.0)) - sqrt(max(half * half - (across - off.x) * (across - off.x), 0.0));
-  // (and another form is as far from it as it stands)
-  return ringAt(ring.from_ + vec3f(off, abs(round) + max(abs(ahead - far) - half, 0.0)), ring);
-}
 /** a corner's place in the picture. One past the seam of a view all round falls on the sheet's own middle, and never goes
  * across the picture (rocks.js) */
-fn cornerOf(at: vec3f, middle_: vec3f, depth: f32) -> vec4f {
+fn cornerOf(at: vec3f, middle_: vec3f) -> vec4f {
   let middle = clipOf(middle_);
-  var clip = clipOf(at);
-  if clip.z > 1.0 || abs(clip.x - middle.x) * view[3].x * pixelSize() > 3.14159 { clip = middle; }
-  clip.z = depthAt(depth);
+  let clip = clipOf(at);
+  if clip.z > 1.0 || abs(clip.x - middle.x) * view[3].x * pixelSize() > 3.14159 { return middle; }
   return clip;
 }
 /** the light on a form's whole sheet */
@@ -373,17 +358,18 @@ export const FORM_WGSL = (
   /** @type {readonly string[]} */ programs,
 ) => /* wgsl */ `${PAPER(materials)}
 ${SOLID_PAINTED_WGSL(programs)}
-// foot: from the Eye, east, up and north; depth: its place between the land's sheets, metres; what it is of, and in autumn
+// foot: from the Eye, east, up and north; before: how many of the land's sheets are before it; what it is of, and in autumn
 // each place up it: aside from the foot, up, half its width, and how far up the crown that is, 0 to 1
-struct Crown { foot: vec3f, depth: f32, leaf: vec4f, autumn: vec4f, height: f32, chance: f32, a: f32, b: f32, line: array<vec4f, ${ROWS}> }
+struct Crown { foot: vec3f, before: f32, leaf: vec4f, autumn: vec4f, height: f32, chance: f32, a: f32, b: f32, line: array<vec4f, ${ROWS}> }
 // a trunk or a limb: its colour; each place along it: aside from the foot, up, and half its width
-struct Wood { foot: vec3f, depth: f32, colour: vec4f, height: f32, chance: f32, a: f32, b: f32, line: array<vec4f, ${PLACES}> }
+struct Wood { foot: vec3f, before: f32, colour: vec4f, height: f32, chance: f32, a: f32, b: f32, line: array<vec4f, ${PLACES}> }
 // covers: how high the ground before it comes, at places from its left side to its right, metres over its foot
-struct Rock { foot: vec3f, depth: f32, clothes: vec4f, tall: f32, chance: f32, wide: f32, c: f32, covers: array<vec4f, ${ACROSS / 4}> }
+struct Rock { foot: vec3f, before: f32, clothes: vec4f, tall: f32, chance: f32, wide: f32, c: f32, covers: array<vec4f, ${ACROSS / 4}> }
 @group(1) @binding(0) var<storage, read> crowns: array<Crown>;
 @group(1) @binding(1) var<storage, read> facets: array<Facet>;
 @group(1) @binding(2) var<storage, read> woods: array<Wood>;
 @group(1) @binding(3) var<storage, read> rocks: array<Rock>;
+${EDGES(5)}
 ${LYING}${PIECES}
 /** a corner of a tree's paper, from how far aside and how far up it is: the wind bends it from its foot */
 fn standing(on: vec2f, foot: vec3f, height: f32, chance: f32) -> vec3f {
@@ -399,7 +385,7 @@ fn standing(on: vec2f, foot: vec3f, height: f32, chance: f32) -> vec3f {
 // light, between and in the shade
 struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location(1) across: vec4f, @location(2) @interpolate(flat) met: vec4f,
   @location(3) @interpolate(flat) lit: vec3f, @location(4) @interpolate(flat) half: vec3f, @location(5) @interpolate(flat) dark: vec3f,
-  @location(6) place: vec2f, @location(7) @interpolate(flat) foot: vec3f }
+  @location(6) @interpolate(flat) before: f32 }
 @vertex fn crown_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Leafy {
   let foot = crowns[number].foot;
   let row = id >> 1u;
@@ -414,12 +400,12 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   // (an olive paper, not a green one)
   let leaf = mix(crowns[number].leaf.rgb, crowns[number].autumn.rgb, seasonNow().turned);
   let colour = snowedOn(mix(vec3f(dot(leaf, vec3f(0.3, 0.6, 0.1))), leaf, 0.84) * ownPaper(chance) * vec3f(1.00, 0.96, 0.72), 0.75, chance) * toneOf(far);
-  let clip = cornerOf(at, foot + vec3f(0.0, 0.5 * crowns[number].height, 0.0), crowns[number].depth);
+  let clip = cornerOf(at, foot + vec3f(0.0, 0.5 * crowns[number].height, 0.0));
   let away = normalize(foot.xz);
   let light = lightWay();
   let met = vec4f(dot(light.xz, vec2f(away.y, -away.x)), light.y, -dot(light.xz, away), chance);
   return Leafy(clip, vec3f(lookedAt(at, foot), far), vec4f(side * here.z, here.z, here.w, widens), met,
-    litSheet(colour * vec3f(0.94, 1.02, 0.88), 1.85, foot), litSheet(colour, 0.85, foot), litSheet(colour * vec3f(0.94, 1.0, 1.0), 0.34, foot), vec2f(here.x + side * here.z, here.y), foot);
+    litSheet(colour * vec3f(0.94, 1.02, 0.88), 1.85, foot), litSheet(colour, 0.85, foot), litSheet(colour * vec3f(0.94, 1.0, 1.0), 0.34, foot), crowns[number].before);
 }
 /** A crown is round, from side to side and from its foot to its tip, with a few broad swellings of its own. The light that falls on that
  * says what it is painted with. */
@@ -428,7 +414,7 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   let up = e.across.z;
   // (its outline is a little ragged, as leaves are)
   let side = e.across.y * (1.0 - 0.03 * toothAt(e.on.xy).z) - abs(e.across.x);
-  let share = clamp(side / max(length(vec2f(dpdx(side), dpdy(side))), 1e-5), 0.0, 1.0);
+  let share = clamp(side / max(length(vec2f(dpdx(side), dpdy(side))), 1e-5), 0.0, 1.0) * overLand(e.clip.xy, e.before);
   // (its swellings and its strokes are places on the crown itself. They go up it and a little round, as its boughs do, and turn away with it)
   let round = asin(a);
   let own = fract(e.met.w * vec2f(13.0, 37.0));
@@ -440,14 +426,15 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   // (under a crown hardly any light comes)
   let light = dot(faces_, e.met.xyz) + 0.12 * brush.x + 0.16 * brush.y - 0.25 * smoothstep(0.35, 0.0, up);
   let colour = mix(mix(e.dark, e.half, smoothstep(-0.60, 0.10, light)), e.lit, smoothstep(0.0, 0.85, light));
-  let lit = ringed(colour * (1.0 + 0.06 * bristles) * brushed(e.on.xy, e.on.z, brush), ringOver(e.foot, e.place, e.across.x, e.across.y));
+  let lit = colour * (1.0 + 0.06 * bristles) * brushed(e.on.xy, e.on.z, brush);
+  if share <= 0.0 { discard; }
   return vec4f(lit * share, share);
 }
 
 // what lies close under a form, where the sky's light hardly comes: how its ground leans (east, north), half its width, how dark
-struct Under { foot: vec3f, depth: f32, leans: vec2f, half: f32, dark: f32 }
+struct Under { foot: vec3f, before: f32, leans: vec2f, half: f32, dark: f32 }
 @group(1) @binding(4) var<storage, read> unders: array<Under>;
-struct Shade { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location(1) @interpolate(flat) colour: vec4f }
+struct Shade { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location(1) @interpolate(flat) colour: vec4f, @location(2) @interpolate(flat) before: f32 }
 @vertex fn under_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Shade {
   let under = unders[number];
   let on = vec2f(select(-1.0, 1.0, (id & 1u) == 1u), select(-1.0, 1.0, id > 1u));
@@ -455,10 +442,10 @@ struct Shade { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location
   // (it lies a little to the side that the light does not come from)
   let off = (vec2f(away.y, -away.x) * on.x * 1.35 + away * (0.6 * on.y - 0.1) - 0.25 * lightWay().xz) * under.half;
   let at = under.foot + vec3f(off.x, dot(off, under.leans), off.y);
-  return Shade(cornerOf(at, under.foot, under.depth), on, vec4f(shown(fill_() * vec3f(0.060, 0.056, 0.064)), under.dark));
+  return Shade(cornerOf(at, under.foot), on, vec4f(shown(fill_() * vec3f(0.060, 0.056, 0.064)), under.dark), under.before);
 }
 @fragment fn under_fs(e: Shade) -> @location(0) vec4f {
-  let much = e.colour.a * smoothstep(1.0, 0.25, length(e.on));
+  let much = e.colour.a * smoothstep(1.0, 0.25, length(e.on)) * overLand(e.clip.xy, e.before);
   return vec4f(e.colour.rgb * much, much);
 }
 
@@ -472,7 +459,7 @@ struct Stone { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location
   let on = cornerIn(facet, id);
   let away = normalize(rock.foot.xz);
   let at = rock.foot + vec3f(away.y, 0.0, -away.x) * on.x + vec3f(0.0, on.y, 0.0);
-  let clip = cornerOf(at, rock.foot + vec3f(0.0, 0.5 * rock.tall, 0.0), rock.depth);
+  let clip = cornerOf(at, rock.foot + vec3f(0.0, 0.5 * rock.tall, 0.0));
   let ends = array(vec2f(1.0, 0.0), vec2f(0.0, 1.0), vec2f(0.0))[id % 3u];
   return Stone(clip, lookedAt(at, rock.foot), at, stoneLight(facet.faces), stoneLight(facet.first), stoneLight(facet.last),
     vec3f(on.z, ends), facet.lies, on.xy, number);
@@ -497,7 +484,7 @@ fn coveredTo(number: u32, aside: f32) -> f32 {
   // what it is of, asked of its own matter at this spot (painted.ts)
   let its = solidAt(rock.clothes.w, rock.clothes.rgb, rock.tall, vec3f(c.place, 0.0), 0.6, rock.chance, px);
   let colour = snowedOn(its.tint * toneOf(far) * vec3f(0.96, 0.90, 0.96), 0.6, rock.chance) * mix(0.72, 1.0, smoothstep(0.0, 0.6, c.place.y / rock.tall));
-  let share = select(1.0, clamp(c.side.x / px, 0.0, 1.0), c.lies < 0.0) * clamp(over / px + 0.5, 0.0, 1.0);
+  let share = select(1.0, clamp(c.side.x / px, 0.0, 1.0), c.lies < 0.0) * clamp(over / px + 0.5, 0.0, 1.0) * overLand(c.clip.xy, rock.before);
   // A plane is its own colour in the middle, and goes by the brush's strokes into what the planes beside it make with it at its corners
   let strokes = broadAt(c.on);
   let in_ = 1.0 - c.side.y - c.side.z + (0.35 * (strokes.y - 0.5) + 0.2 * (strokes.z - 0.5)) * min(4.0 * (c.side.y + c.side.z) * (1.0 - c.side.y - c.side.z), 1.0);
@@ -511,14 +498,14 @@ fn coveredTo(number: u32, aside: f32) -> f32 {
   let tone = (1.0 + 0.42 * hewn) * mix(vec3f(0.95, 0.98, 1.08), vec3f(1.05, 1.01, 0.92), smoothstep(-0.25, 0.25, hewn));
   let lit = weathered(colour * light * tone * brushed(c.on, far, vec2f(0.3 * hewn)), c.at);
   if share <= 0.0 { discard; }   // (what is under the ground hides nothing)
-  return vec4f(ringed(glowing(lit, its.glow).rgb, ringOver(rock.foot, c.place, c.place.x, 0.5 * rock.wide)) * share, share);
+  return vec4f(glowing(lit, its.glow).rgb * share, share);
 }
 
 // on: where one looks; across: how far to its side it is, and how far that side is, metres (their ratio, from -1 to 1, is
 // straight over the whole of a paper that narrows); its three flat strips' colours
 struct Strip { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location(1) across: vec2f, @location(2) @interpolate(flat) left: vec3f,
   @location(3) @interpolate(flat) middle: vec3f, @location(4) @interpolate(flat) right: vec3f,
-  @location(5) place: vec2f, @location(6) @interpolate(flat) foot: vec3f }
+  @location(5) @interpolate(flat) before: f32 }
 @vertex fn wood_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Strip {
   let foot = woods[number].foot;
   let height = woods[number].height;
@@ -528,10 +515,10 @@ struct Strip { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location
   let side = select(-1.0, 1.0, (id & 1u) == 1u);
   let aside = normalize(vec2f(run.y, -run.x) + vec2f(1e-5, 0.0)) * side;
   let at = standing(here.xy + aside * here.z, foot, height, woods[number].chance);
-  let clip = cornerOf(at, foot + vec3f(0.0, 0.5 * height, 0.0), woods[number].depth);
+  let clip = cornerOf(at, foot + vec3f(0.0, 0.5 * height, 0.0));
   let own = woods[number].colour.rgb * toneOf(length(foot)) * vec3f(1.10, 0.92, 0.88);
   return Strip(clip, lookedAt(at, foot), vec2f(side, 1.0) * max(here.z, 1e-4), stripAt(own, foot, -0.8), stripAt(own, foot, -0.05), stripAt(own, foot, 0.8),
-    here.xy + aside * here.z, foot);
+    woods[number].before);
 }
 /** (a trunk is round: from side to side it faces from one hand to the other, by way of the Eye) */
 fn stripAt(own: vec3f, foot: vec3f, side: f32) -> vec3f {
@@ -542,9 +529,10 @@ fn stripAt(own: vec3f, foot: vec3f, side: f32) -> vec3f {
 @fragment fn wood_fs(e: Strip) -> @location(0) vec4f {
   let across = e.across.x / max(e.across.y, 1e-5);
   let px = max(fwidth(across), 1e-4);
-  let share = clamp((1.0 - abs(across)) / px, 0.0, 1.0);
+  let share = clamp((1.0 - abs(across)) / px, 0.0, 1.0) * overLand(e.clip.xy, e.before);
   let colour = mix(mix(e.left, e.middle, smoothstep(-0.7, -0.1, across)), e.right, smoothstep(0.0, 0.7, across));
-  let lit = ringed(colour * brushed(e.on, 10.0, strokesAt(upward(e.on), levelOf(40.0))), ringOver(e.foot, e.place, e.across.x, e.across.y));
+  let lit = colour * brushed(e.on, 10.0, strokesAt(upward(e.on), levelOf(40.0)));
+  if share <= 0.0 { discard; }
   return vec4f(lit * share, share);
 }`;
 
@@ -558,11 +546,12 @@ export const CARD_WGSL = (
 ) => /* wgsl */ `${PAPER(materials)}
 ${SOLID_PAINTED_WGSL(programs)}
 // foot: from the Eye, east, up and north; half: its picture's half width, tall: its height; layer: which picture;
-// depth: its place between the land's sheets, metres
-struct Card { foot: vec3f, half: f32, tall: f32, layer: f32, d: f32, chance: f32, depth: f32, a: f32, b: f32, c: f32, skin: vec4f, clothes: vec4f }
+// before: how many of the land's sheets are before it
+struct Card { foot: vec3f, half: f32, tall: f32, layer: f32, d: f32, chance: f32, before: f32, a: f32, b: f32, c: f32, skin: vec4f, clothes: vec4f }
 @group(1) @binding(0) var<storage, read> cards: array<Card>;
 @group(1) @binding(2) var cuts: texture_2d_array<f32>;
 @group(1) @binding(3) var smoothly: sampler;
+${EDGES(1)}
 ${LYING}
 struct Corner { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1) at: vec3f, @location(2) @interpolate(flat) number: u32 }
 @vertex fn card_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Corner {
@@ -570,7 +559,7 @@ struct Corner { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @locatio
   let c = vec2f(select(1.0, -1.0, (id & 1u) == 0u), f32(id >> 1u) / ${STEPS}.0);
   let away = normalize(card.foot.xz);
   let at = card.foot + vec3f(away.y, 0.0, -away.x) * (c.x * card.half) + vec3f(0.0, c.y * card.tall, 0.0);
-  let clip = cornerOf(at, card.foot + vec3f(0.0, 0.5 * card.tall, 0.0), card.depth);
+  let clip = cornerOf(at, card.foot + vec3f(0.0, 0.5 * card.tall, 0.0));
   return Corner(clip, vec2f(0.5 + 0.5 * c.x, 1.0 - c.y), at, number);
 }
 fn cut(uv: vec2f, layer: i32, level: f32) -> vec4f {
@@ -584,7 +573,7 @@ fn cut(uv: vec2f, layer: i32, level: f32) -> vec4f {
   let layer = i32(card.layer);
   let marked = cut(c.uv, layer, 0.0);
   let in_ = marked.a - 0.5;
-  let share = clamp(in_ / max(fwidth(in_), 0.003) + 0.5, 0.0, 1.0);
+  let share = clamp(in_ / max(fwidth(in_), 0.003) + 0.5, 0.0, 1.0) * overLand(c.clip.xy, card.before);
   let skin = marked.r / max(marked.a, 0.02) - 0.5;
   let skinSoft = max(fwidth(skin), 0.02);
   if share <= 0.02 { discard; }
@@ -604,5 +593,5 @@ fn cut(uv: vec2f, layer: i32, level: f32) -> vec4f {
   let grain = mix(vec3f(1.0), brushed(lookedAt(c.at, card.foot), far, strokesAt(upward(lookedAt(c.at, card.foot)), levelOf(40.0))), 0.6);
   let lit = weathered(mix(its.tint, bare.tint, part) * grain * (direct_() * litShare(met) + fill_()), c.at);
   let own = glowing(lit, mix(its.glow, bare.glow, part)).rgb;
-  return vec4f(ringed(own, ringOver(card.foot, place.xy, place.x, 0.15)) * share, share);
+  return vec4f(own * share, share);
 }`;

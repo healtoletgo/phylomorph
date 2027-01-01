@@ -6,7 +6,7 @@ import { LAID as BLEND, FORMAT } from './depth.js';
 import { allocator, compileWGSL } from './gpu.js';
 import { message } from './messages.js';
 import { programAt, withMore } from './painted.ts';
-import { cutLand, ENDS, FACE_HIGH, FACE_ROUND, facings, HILLS, isTree, ROUND, SHEETS } from './painting-cut.js';
+import { cutLand, FACE_HIGH, FACE_ROUND, facings, isTree, ROUND, SHEETS } from './painting-cut.js';
 import { coveredTo, linesBefore } from './painting-ground.js';
 import { crownLine, FACET, rockPieces } from './painting-pieces.js';
 import { chances, TOOTH } from './painting-tooth.js';
@@ -89,8 +89,6 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
       // (and the paper itself: painting-tooth.js)
       entries: [
         ...entries.map((entry, binding) => ({ ...entry, binding })),
-        // (and the ring of light that runs out from a touch: ring.js)
-        { binding: 7, visibility: FRAGMENT, buffer: {} },
         { binding: 8, visibility: FRAGMENT, texture: {} },
         { binding: 9, visibility: FRAGMENT, sampler: {} },
       ],
@@ -99,7 +97,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   const list = { visibility: both, buffer: { type: /** @type {const} */ ('read-only-storage') } };
   const numbers = { visibility: both, buffer: {} };
   const land = layoutOf('Arising painting land', [map, map, numbers, map]);
-  const form = layoutOf('Arising painting', [list, list, list, list, list]);
+  const form = layoutOf('Arising painting', [list, list, list, list, list, map]);
   const card = layoutOf('Arising painting people', [
     list,
     map,
@@ -140,10 +138,8 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   ]);
   const always = { depthWriteEnabled: true, depthCompare: /** @type {const} */ ('always') };
   const nearest = { depthWriteEnabled: true, depthCompare: /** @type {const} */ ('less') };
-  // (a crown lies on its own trunk, at one depth with it)
-  const onto = { depthWriteEnabled: true, depthCompare: /** @type {const} */ ('less-equal') };
   // (what lies under a form hides nothing)
-  const over = { ...onto, depthWriteEnabled: false };
+  const lying = { ...always, depthWriteEnabled: false };
   /** @type {Map<string, GPURenderPipeline>} */
   const made = new Map();
   const make = async (name, format, layouts, module, [vs, fs], target, depthStencil, more = {}) => {
@@ -169,11 +165,11 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
     ...formats.flatMap((format) => [
       make('mask', format, [layout, land], landed, ['whole', 'mask_fs'], { writeMask: 0 }, always),
       make('land', format, [layout, land], landed, ['whole', 'land_fs'], { blend: LAY.land }, always),
-      make('crown', format, [layout, form], formed, ['crown_vs', 'crown_fs'], { blend: LAY.form }, onto, strip),
-      make('under', format, [layout, form], formed, ['under_vs', 'under_fs'], { blend: LAY.form }, over, strip),
-      make('stone', format, [layout, form], formed, ['rock_vs', 'rock_fs'], { blend: LAY.form }, onto),
-      make('wood', format, [layout, form], formed, ['wood_vs', 'wood_fs'], { blend: LAY.form }, onto, strip),
-      make('card', format, [layout, card], carded, ['card_vs', 'card_fs'], { blend: LAY.form }, nearest, strip),
+      make('crown', format, [layout, form], formed, ['crown_vs', 'crown_fs'], { blend: LAY.form }, always, strip),
+      make('under', format, [layout, form], formed, ['under_vs', 'under_fs'], { blend: LAY.form }, lying, strip),
+      make('stone', format, [layout, form], formed, ['rock_vs', 'rock_fs'], { blend: LAY.form }, always),
+      make('wood', format, [layout, form], formed, ['wood_vs', 'wood_fs'], { blend: LAY.form }, always, strip),
+      make('card', format, [layout, card], carded, ['card_vs', 'card_fs'], { blend: LAY.form }, always, strip),
     ]),
     make('rock', 'rgba8unorm', [one], rocked, ['cut_vs', 'cut_fs'], {}, nearest, corners),
     make('person', 'rgba8unorm', [one, bodies.layout], bodied, ['cut_vs', 'cut_fs'], {}, nearest, { buffers: BUFFERS }),
@@ -187,18 +183,13 @@ async function pipelinesOf({ device, code, layout, formats, stats }, bodies, pro
   return { get, land, form, card, one };
 }
 
-/** The sheets' edges, and two rows more: how high the near land stands at each bearing, behind which are the mountains,
- * and how high all of it does. */
-function withGround(/** @type {Float32Array} */ edges) {
-  const all = new Float32Array(edges.length + 8 * ROUND).fill(-1e9, edges.length);
+/** The sheets' edges, and as many lines more: at each bearing the highest of a sheet and all before it, over which what stands behind them
+ * shows (painting-wgsl.js, EDGES). */
+function withHighest(/** @type {Float32Array} */ edges) {
+  const all = new Float32Array(2 * edges.length);
   all.set(edges);
-  for (let k = 0; k < SHEETS; k++)
-    for (let c = 0; c < ROUND; c++) {
-      const [near, any] = [edges.length + 4 * c, edges.length + 4 * (ROUND + c)];
-      const top = edges[4 * (k * ROUND + c)];
-      if (k < HILLS) all[near] = Math.max(all[near], top);
-      all[any] = Math.max(all[any], top);
-    }
+  for (let at = 0; at < edges.length; at += 4)
+    all[edges.length + at] = Math.max(edges[at], at < 4 * ROUND ? -Infinity : all[edges.length + at - 4 * ROUND]);
   return all;
 }
 
@@ -218,8 +209,8 @@ function largest({ plants, behind }) {
 }
 
 /** a card's numbers, in the order of the program's Card @param {any} of */
-const numbersOf = ({ foot, half, tall, layer, person = 0, chance = 0, depth, skin = CLEAR, clothes = CLEAR }) => [
-  ...[...foot, half, tall, layer, person, chance, depth, 0, 0, 0],
+const numbersOf = ({ foot, half, tall, layer, person = 0, chance = 0, before, skin = CLEAR, clothes = CLEAR }) => [
+  ...[...foot, half, tall, layer, person, chance, before, 0, 0, 0],
   ...skin,
   ...clothes,
 ];
@@ -298,36 +289,31 @@ function treeOf(row, { crown, wood, matters: first }, matters) {
   const sides = sidesOf(left.map((l, h) => [-l * grown, rest[h] * grown]));
   return {
     wide: 7 * Math.max(...wood.map(({ line }) => line[0][3])) * grown,
-    crown: (/** @type {number} */ depth) => [
-      ...[...foot, depth, ...leaf, 0, ...(leaves.turns ? autumn : leaf), 0],
+    crown: (/** @type {number} */ before) => [
+      ...[...foot, before, ...leaf, 0, ...(leaves.turns ? autumn : leaf), 0],
       ...[height * grown, chance, 0, 0],
       ...crownLine({ low: crown.low * grown, high: crown.high * grown, sides }),
     ],
     wood: trunks.flatMap((trunk) =>
       wood
         .filter((one) => one.trunk === trunk)
-        .map(({ line }) => (/** @type {number} */ depth) => [
-          ...[...foot, depth, ...colourOf(trunk), 0, height * grown, chance, 0, 0],
+        .map(({ line }) => (/** @type {number} */ before) => [
+          ...[...foot, before, ...colourOf(trunk), 0, height * grown, chance, 0, 0],
           ...line.flatMap(([a, b, c, half]) => [...flat([a, Math.max(b, -0.05), c]), half * grown, 0]),
         ]),
     ),
   };
 }
-/** Where a form stands among the land's sheets, metres as the picture's depth has them: before the whole of the sheet it is
- * on, and behind the whole of the one before that. @param {Float32Array} edges @param {number[]} foot */
-function depthOf(edges, [x, , north]) {
-  const far = Math.hypot(x, north);
+/** How many of the land's sheets are before a form: those that end nearer than it stands. @param {Float32Array} edges @param {number[]} foot */
+function sheetsBefore(edges, [x, , north]) {
   const c = Math.round(((Math.atan2(x, north) / (2 * Math.PI) + 1) % 1) * ROUND) % ROUND;
-  const end = (/** @type {number} */ of) => (of < 0 ? 0 : edges[4 * (of * ROUND + c) + 1]);
   let k = 0;
-  while (k < SHEETS - 1 && end(k) < far) k++;
-  const share = Math.min(0.97, Math.max(0.03, (far - end(k - 1)) / (end(k) - end(k - 1))));
-  const from = k > 0 ? ENDS[k - 1] : 0.5;
-  return from + share * (ENDS[k] - from);
+  while (k < SHEETS - 1 && edges[4 * (k * ROUND + c) + 1] < Math.hypot(x, north)) k++;
+  return k;
 }
 /** What lies close under a form, in the order of the program's Under: where its ground is, how that leans, and how wide the form is.
  * @param {any} card @param {import('./ground.js').Ground} ground */
-function underOf({ from, foot: [x, , north], depth, half, wide }, ground) {
+function underOf({ from, foot: [x, , north], before, half, wide }, ground) {
   const at = (/** @type {number} */ e, /** @type {number} */ n) => ground.height(x + e, north + n) - ground.eye;
   const leans = [at(0.5, 0) - at(-0.5, 0), at(0, 0.5) - at(0, -0.5)];
   // (ground that is seen from its side shows none of it)
@@ -337,7 +323,7 @@ function underOf({ from, foot: [x, , north], depth, half, wide }, ground) {
   const hidden = coveredTo(ground, [x, at(0, 0), north], 0, 0.97 * far) > 0.01 * far;
   const seen = hidden ? 0 : Math.min(1, Math.max(0, (up - 0.05) / 0.1));
   const reach = { trees: wide, rocks: 0.8 * half, people: 0.6 * half }[from];
-  return [x, at(0, 0), north, depth, ...leans, reach, (from === 'trees' ? 0.35 : 0.5) * seen];
+  return [x, at(0, 0), north, before, ...leans, reach, (from === 'trees' ? 0.35 : 0.5) * seen];
 }
 /** A few blades of grass beside a rock that is near: one rock in two or so has some. They are paper's own, and nothing in the scene
  * says that they are there. @param {any} card @param {import('./ground.js').Ground} ground */
@@ -369,20 +355,9 @@ function tuftsBy({ from, foot: [x, , north], half, chance }, ground) {
       return [starts + leans * up ** 1.8, high * up - 0.02, 0.06 * tall * (1 - up) ** 0.7, 0];
     }).flat();
     const colour = [0.44, 0.42, 0.16].map((c) => c * (0.8 + 0.4 * next()));
-    return (/** @type {number} */ depth) => [...foot, depth, ...colour, 0, tall, chance, 0, 0, ...line];
+    return (/** @type {number} */ before) => [...foot, before, ...colour, 0, tall, chance, 0, 0, ...line];
   });
   return [{ from: 'tufts', foot, wood }];
-}
-/** How far off what shows really is, metres from the Eye over level ground, of the distance that the picture's depth has for it (depthOf,
- * the other way about), and whether it is a form and not the land. @param {Float32Array} edges @param {number[]} way @param {number} metres */
-function farOf(edges, [x, , north], metres) {
-  const c = Math.round(((Math.atan2(x, north) / (2 * Math.PI) + 1) % 1) * ROUND) % ROUND;
-  const end = (/** @type {number} */ of) => (of < 0 ? 0 : edges[4 * (of * ROUND + c) + 1]);
-  const at = ENDS.findIndex((one) => metres <= 1.001 * one);
-  const k = at < 0 ? SHEETS - 1 : at;
-  const from = k > 0 ? ENDS[k - 1] : 0.5;
-  const share = Math.min(1, Math.max(0, (metres - from) / (ENDS[k] - from)));
-  return { far: end(k - 1) + share * (end(k) - end(k - 1)), form: share < 0.985 };
 }
 const linear = (/** @type {number[]} */ colour) => [...colour.map((x) => x ** 2.2), 1];
 
@@ -589,8 +564,9 @@ export function createPainting(context, { things, bodies, state, layer, fail }) 
       return { person, uniform: uniformOf(card) };
     });
     cards.push(...cards.flatMap((card) => tuftsBy(card, ground)));
-    for (const card of cards) card.depth = depthOf(lines.edges, card.foot);
-    cards.sort((a, b) => b.depth - a.depth);
+    for (const card of cards) card.before = sheetsBefore(lines.edges, card.foot);
+    const far = (/** @type {any} */ { foot }) => Math.hypot(foot[0], foot[2]);
+    cards.sort((a, b) => far(b) - far(a));
     for (const card of cards)
       if (card.from === 'people') {
         const { person } = persons[card.i];
@@ -612,19 +588,19 @@ export function createPainting(context, { things, bodies, state, layer, fail }) 
     const grounded = cards.filter((card) => card.from !== 'tufts');
     const unders = listed(grounded, UNDER_NUMBERS, (card) => underOf(card, ground));
     for (const card of grounded) card.under = card.at;
-    const crowns = listed(those('trees'), CROWN_NUMBERS, (card) => card.crown(card.depth));
+    const crowns = listed(those('trees'), CROWN_NUMBERS, (card) => card.crown(card.before));
     const stoneRows = listed(
       those('rocks'),
       ROCK_NUMBERS,
-      ({ foot, depth: at, clothes, tall, chance, half, covers: line }) => [
-        ...[...foot, at, ...clothes, tall, chance, 2 * half, 0, ...line],
+      ({ foot, before, clothes, tall, chance, half, covers: line }) => [
+        ...[...foot, before, ...clothes, tall, chance, 2 * half, 0, ...line],
       ],
     );
     // (each tree's trunks and limbs, one tree after another)
     const strips = cards
       .filter((card) => card.wood)
       .flatMap((card) => card.wood.map((/** @type {any} */ row) => ({ card, row })));
-    const woods = listed(strips, WOOD_NUMBERS, ({ card, row }) => row(card.depth));
+    const woods = listed(strips, WOOD_NUMBERS, ({ card, row }) => row(card.before));
     for (const { card, at } of strips) card.firstWood ??= at;
     const rows = listed(those('people'), CARD_NUMBERS, numbersOf);
     /** the triangles of these, one form after another, and where each one's are @param {number[][]} lists */
@@ -649,12 +625,11 @@ export function createPainting(context, { things, bodies, state, layer, fail }) 
     const facets = triangles(formed.map((card) => card.pieces));
     for (const [n, card] of formed.entries()) card.drawn = facets.places[n];
     const sheets = [
-      table('Arising painting edges', 'rgba32float', 4, withGround(lines.edges), [ROUND, SHEETS + 2]),
+      table('Arising painting edges', 'rgba32float', 4, withHighest(lines.edges), [ROUND, 2 * SHEETS]),
       table('Arising painting water', 'rg32float', 2, lines.water),
       table('Arising painting facings', 'rgba32float', 4, faces, [FACE_ROUND, FACE_HIGH]),
     ];
     const itself = [
-      { binding: 7, resource: { buffer: context.ring } },
       { binding: 8, resource: tile.createView() },
       { binding: 9, resource: tiled },
     ];
@@ -664,10 +639,10 @@ export function createPainting(context, { things, bodies, state, layer, fail }) 
         entries: [...resources.map((resource, binding) => ({ binding, resource })), ...itself],
       });
     const high = sheets[0].createView();
-    const ofForms = bound(
-      drawn.form,
-      [crowns, facets.buffer, woods, stoneRows, unders].map((buffer) => ({ buffer })),
-    );
+    const ofForms = bound(drawn.form, [
+      ...[crowns, facets.buffer, woods, stoneRows, unders].map((buffer) => ({ buffer })),
+      high,
+    ]);
     const groups = {
       trees: ofForms,
       tufts: ofForms,
@@ -768,16 +743,6 @@ export function createPainting(context, { things, bodies, state, layer, fail }) 
         cutOne(encoder, laid.people, i, laid.depth, person, uniform.group, (pass) => layer('people').lay(pass, i));
       });
       shrink(encoder, laid.people);
-    },
-    /** How far along a way the form is that was pressed there, metres; null: it is the land or the sky. `metres`: what the picture's depth says,
-     * which is only the order of the sheets; `land`: how far the land is that way, 0 for none @param {number[]} way */
-    reached(way, metres, land_) {
-      if (!laid || metres === 0) return null;
-      const { far, form } = farOf(laid.edges, way, metres);
-      if (!form) return null;
-      // (a form is laid flat where its middle is, and its near side is before the ground that it stands on)
-      const along = far / Math.max(0.05, Math.hypot(way[0], way[2]));
-      return land_ > 0 ? Math.min(along, 0.95 * land_) : along;
     },
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format @param {'mask' | 'land'} step */
     ground(pass, format, step) {

@@ -523,11 +523,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       selected++;
       const own = selected;
       owners.act('light');
-      const met_ = target.reach ? await target.reach(x, y, way) : distance;
-      if (met_ === null || own !== selected) return null;
-      // (on paper the picture's depth is the order of the sheets)
-      const { painting } = made;
-      const solid = target.asPainted() ? (painting.reached(way, met_, distance) ?? distance) : met_;
+      const solid = target.reach ? await target.reach(x, y, way) : distance;
+      if (solid === null || own !== selected) return null;
       // (a leaf has no depth in the picture)
       const leaf = leafAlong(way);
       const shows = leaf < (solid || Infinity) ? leaf : solid;
@@ -542,8 +539,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
         }
       }
       const wet = made.water?.meets(way, distance) ?? null;
-      // (real water answers with rings of its own; painted water with light, as all else there does)
-      made.light?.rest(way, wet?.distance || distance, wet === null || target.asPainted());
+      made.light?.rest(way, wet?.distance || distance);
       const there = wet ?? { owner: distance ? 'Land' : 'Sky', distance };
       if (!there.distance) return there;
       const at = way.map((n) => n * there.distance);

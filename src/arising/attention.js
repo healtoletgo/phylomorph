@@ -122,6 +122,11 @@ export async function createAttention(context, { still, clock }) {
   const runOut = (way, distance, far, long, size = 0) => {
     wave = { from: way.map((x) => x * distance), began: clock(), long, far, size };
   };
+  /** (it comes anew in the new place, as a glance does) */
+  const comeTo = (way, distance, wide, solid) => {
+    place = { way, distance };
+    [reach, round, share, led, wanted] = [wide, solid, 0, 1, true];
+  };
   return {
     name: 'light',
     prepare() {
@@ -181,25 +186,16 @@ export async function createAttention(context, { still, clock }) {
     destroy() {
       gpu.free(uniform);
     },
-    /** Rest on a place: the way to it (east, up, north) and how far it is, metres, 0 for the sky. `waves`: whether a ring
-     * of light runs out from it too. */
-    rest(way, distance, waves) {
-      // (it comes anew in the new place, as a glance does)
-      place = { way, distance };
-      reach = 0;
-      round = false;
-      share = 0;
-      wanted = true;
-      led = 1;
-      wave.began = -Infinity;
-      if (waves && distance) runOut(way, distance, WAVE.far * distance, WAVE.long);
+    /** Rest on a place of the land, the water or the sky, and send a ring of light out from it: the way to it (east, up, north) and how far it
+     * is, metres, 0 for the sky. */
+    rest(way, distance) {
+      comeTo(way, distance, 0, false);
+      if (distance) runOut(way, distance, WAVE.far * distance, WAVE.long);
     },
     /** Rest on a place of a thing's surface, and send a ring of light over it. `size`: how large it is, metres; `hand`:
      * whether the light is as wide as a hand laid there, as on a person. */
     feel(way, distance, size, hand) {
-      this.rest(way, distance, false);
-      if (hand) reach = HAND;
-      round = true;
+      comeTo(way, distance, hand ? HAND : 0, true);
       runOut(way, distance, OVER.far * size, OVER.long + OVER.more * size, size);
     },
     /** Be led (attending.js): rest on a place, so strong, 0 to 1, with no coming anew. `wide`: how far

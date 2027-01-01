@@ -52,11 +52,12 @@ is named in the messages, never left out silently.
 - **Rocks and people** have the outline that the scene's own have.
 - **The ground hides the foot of a rock** (`painting-ground.js`, Shawn, 1 January): the land's sheets hide only what is behind a whole sheet, and a hill is often
   the front of one. So each rock has a line, at 32 places across it, under which the ground is before it. Tufts grow where they can be seen.
-- **A touch's ring of light** (`ringOver`): the picture's depth is only the order of the sheets, so each paper lights itself, by where it really is and as
-  round as its form is, mountains and water too; `reached` says how far off a pressed form is.
+- **Its depth is how far off what shows is,** as the realistic picture's is (`offAt`, and `clipOf` for what stands). So whatever reads that works in
+  both looks with no code of this one's: the ring of light from a touch, and what a press finds. The painted water is lit as all else is.
 - Each stands between the land's sheets by its distance. Every shape is closed and flat.
 - **The wind** bends a tree's sheet from its foot.
-- **A sheet has one depth.** A form stands before it or behind it, and is never sliced by it.
+- **A form stands before a sheet or behind it,** and is never sliced by it: the line of the highest sheet before it hides it (`overLand`), and not the
+  picture's depth.
 - **The sky, the clouds, the moon and the stars** are the scene's own, under a thin pale wash by day.
 
 The hour, the season, the snow line and the weather change the papers' colours as they change the scene's.
