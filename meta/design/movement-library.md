@@ -166,6 +166,12 @@ recorded going them (19 links). Each of those is one person's own, so they stay 
 
 To come: packs that go on from others, so that a page loads only what it uses. Each pose will belong to one pack.
 
+## On a phone at home
+
+`movement.ts show 4748 lan` shows the page on the private network this machine is on, by its address there. There it can only be looked at:
+nothing is recorded, kept or generated, and what a webcam recorded is not listed. Anyone on that network can open it. A browser gives no camera to
+such a page.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by

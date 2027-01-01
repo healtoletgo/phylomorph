@@ -1,10 +1,12 @@
-// The movement library's page, served to this machine only (meta/design/movement-library.md). The page asks nothing of any other
+// The movement library's page, served to this machine only, or with `lan` to read on the network it is on (meta/design/movement-library.md). The page asks nothing of any other
 // host: the pose model and its wasm are served from here, and a Content-Security-Policy holds the page to it.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { kept } from './kept.ts';
 import { hasKimodo, makeMoves } from './kimodo.ts';
@@ -224,10 +226,25 @@ export async function pageScripts(): Promise<Record<'main' | 'worker', Uint8Arra
   return { main: made('main'), worker: made('worker') };
 }
 
-export async function show(words: string[]): Promise<void> {
+/** this machine's own address on the network at home or at work */
+function onNetwork(): string {
+  const all = Object.values(networkInterfaces()).flatMap((list) =>
+    (list ?? []).flatMap(({ family, internal, address }) => (family === 'IPv4' && !internal ? [address] : [])),
+  );
+  const at = all.find((one) => /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(one));
+  if (!at) throw new Error('This machine is on no private network, so there is none to show the page on.');
+  return at;
+}
+export async function show(given: string[]): Promise<void> {
+  // (on the network it can only be read: nobody there makes or keeps anything here, or sees what a webcam recorded)
+  const lan = given.includes('lan');
+  const words = given.filter((word) => word !== 'lan');
+  const host = lan ? onNetwork() : '127.0.0.1';
   const asked = words[0] === undefined ? PORT : Number(words[0]);
   if (!Number.isInteger(asked) || asked < 0 || asked > 65535)
-    throw new Error(`"${words[0]}" is no port. Write movement.ts show, or show and a number from 0 to 65535.`);
+    throw new Error(
+      `"${words[0]}" is no port. Write movement.ts show, or show and a number from 0 to 65535, and lan for the network.`,
+    );
   const scripts = await pageScripts();
   // (read once, all of one time: the library may be made anew while the page is open, a file at a time)
   const once =
@@ -246,22 +263,41 @@ export async function show(words: string[]): Promise<void> {
     '/blendshapes.json': ['application/json', once(fs.readFileSync(here('library/blendshapes.json')))],
     '/poses.json': ['application/json', once(JSON.stringify(wholeLibrary()))],
     '/stood.bin': ['application/octet-stream', once(bytesOf(stoodOf(body, wholeLibrary().poses)))],
-    '/takes.json': ['application/json', () => JSON.stringify({ ...takes(), generates: hasKimodo() })],
+    '/takes.json': ['application/json', () => JSON.stringify({ ...seenTakes(), generates: !lan && hasKimodo() })],
   };
   let address = '';
+  const seenTakes = (): ReturnType<typeof takes> => {
+    const all = takes();
+    return lan ? { ...all, takes: all.takes.filter(({ source }) => source !== 'webcam') } : all;
+  };
+  // (the links are 20 MB, and a fifth of it packed; what is fixed is packed once)
+  const packed = new Map<string, Buffer>();
+  const packedOf = (url: string, content: Buffer | string | Uint8Array): Buffer => {
+    const was = packed.get(url) ?? gzipSync(content, { level: 5 });
+    packed.set(url, was);
+    return was;
+  };
 
-  const send = (res: ServerResponse, status: number, type: string, content: Buffer | string | Uint8Array) => {
+  const send = (
+    res: ServerResponse,
+    status: number,
+    type: string,
+    content: Buffer | string | Uint8Array,
+    more: Record<string, string> = {},
+  ) => {
     res.writeHead(status, {
       'content-type': type,
       'content-security-policy': POLICY,
       'x-content-type-options': 'nosniff',
       'cache-control': 'no-store',
+      ...more,
     });
     res.end(content);
   };
   async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.headers.host !== address) throw new Refused(403, `This page is only at http://${address}/.`);
     const url = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
+    if (lan && req.method !== 'GET') throw new Refused(403, 'On the network the page can only be looked at.');
     if (req.method === 'POST' && url === '/take') {
       if (req.headers.origin !== `http://${address}` || req.headers['content-type'] !== 'application/json')
         throw new Refused(403, 'Only this page may save a take.');
@@ -286,6 +322,8 @@ export async function show(words: string[]): Promise<void> {
     }
     if (req.method !== 'GET') throw new Refused(405, `${req.method} is not done here.`);
     const known = fixed[url];
+    if (known && lan && url !== '/takes.json' && /\bgzip\b/.test(String(req.headers['accept-encoding'])))
+      return send(res, 200, known[0], packedOf(url, known[1]()), { 'content-encoding': 'gzip' });
     if (known) return send(res, 200, known[0], known[1]());
     // (a name from the address is only ever looked up among the names there are, never made into a path)
     const [, kind, first, second] = url.split('/');
@@ -294,7 +332,7 @@ export async function show(words: string[]): Promise<void> {
       return send(res, 200, type, fs.readFileSync(path.join(WASM, first as string)));
     }
     if (kind === 'take') {
-      const found = takes().takes.find((t) => t.source === first && t.file === second);
+      const found = seenTakes().takes.find((t) => t.source === first && t.file === second);
       if (found) return send(res, 200, 'application/json', fs.readFileSync(kept('takes', found.source, found.file)));
     }
     const task = MODELS[url];
@@ -319,7 +357,7 @@ export async function show(words: string[]): Promise<void> {
   const listen = (port: number) =>
     new Promise<void>((done, fail) => {
       server.once('error', fail);
-      server.listen(port, '127.0.0.1', () => {
+      server.listen(port, host, () => {
         server.off('error', fail);
         done();
       });
@@ -333,7 +371,7 @@ export async function show(words: string[]): Promise<void> {
   }
   const at = server.address();
   if (!at || typeof at === 'string') throw new Error('The server has no address.');
-  address = `127.0.0.1:${at.port}`;
+  address = `${host}:${at.port}`;
   server.on('error', (error) => process.stderr.write(`show: ${error.stack}\n`));
   process.stdout.write(`The movement library is at http://${address}/ (Ctrl-C ends it)\n`);
 }

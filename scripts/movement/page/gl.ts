@@ -147,15 +147,28 @@ function rowOf(canvas: HTMLCanvasElement): number {
 const AT_FIRST = { yaw: 0.45, pitch: 0.18, far: 3.4 };
 /** how wide it sees: where it is narrow there is still room for a body with its arms out */
 const lensOf = (aspect: number): number => 2.4 * Math.min(1, aspect / 0.8);
-/** where it is looked at from: drag turns, scrolling comes nearer */
+/** where it is looked at from: drag turns, scrolling or two fingers come nearer */
 function lookingOn(canvas: HTMLCanvasElement) {
   let eyeAt = { ...AT_FIRST };
   let [held, mirrored]: [[number, number] | null, boolean] = [null, false];
+  const nearer = (by: number): void => {
+    eyeAt.far = Math.max(0.45, Math.min(12, eyeAt.far * by));
+  };
+  /** the fingers that are down; two come nearer or go further off */
+  const fingers = new Map<number, [number, number]>();
+  const spread = (): number => {
+    const [a, b] = [...fingers.values()];
+    return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
+  };
   canvas.addEventListener('pointerdown', (e) => {
-    held = [e.clientX, e.clientY];
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    held = fingers.size === 1 ? [e.clientX, e.clientY] : null;
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
+    const was = spread();
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (was && spread()) nearer(was / spread());
     if (!held) return;
     // (what is under the finger goes with it, in a mirror too)
     eyeAt.yaw += (e.clientX - held[0]) * (mirrored ? 0.008 : -0.008);
@@ -163,14 +176,16 @@ function lookingOn(canvas: HTMLCanvasElement) {
     held = [e.clientX, e.clientY];
   });
   for (const end of ['pointerup', 'pointercancel'])
-    canvas.addEventListener(end, () => {
-      held = null;
+    canvas.addEventListener(end, (e) => {
+      fingers.delete((e as PointerEvent).pointerId);
+      // (the finger that stays goes on turning it, from where it is)
+      held = fingers.size === 1 ? ([...fingers.values()][0] as [number, number]) : null;
     });
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
-      eyeAt.far = Math.max(0.45, Math.min(12, eyeAt.far * Math.exp(e.deltaY * 0.001)));
+      nearer(Math.exp(e.deltaY * 0.001));
     },
     { passive: false },
   );

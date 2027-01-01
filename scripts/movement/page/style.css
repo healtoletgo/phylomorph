@@ -27,6 +27,11 @@
 [hidden] {
   display: none !important;
 }
+.unseen {
+  position: fixed;
+  top: 0;
+  opacity: 0;
+}
 html,
 body {
   height: 100%;
@@ -645,11 +650,17 @@ main[data-kind="pose"] #bar.waiting #first-name {
 /* (a narrow window has the list under the body) */
 @media (max-width: 640px) {
   body {
+    height: 100dvh;
     grid-template-columns: 100%;
     grid-template-rows: 62% 38%;
   }
   aside {
     order: 1;
+  }
+  /* (a phone comes nearer by itself to anything smaller that is written in) */
+  #search,
+  select {
+    font-size: 16px;
   }
   #title {
     top: 10px;

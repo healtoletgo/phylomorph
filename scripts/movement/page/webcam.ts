@@ -191,6 +191,7 @@ function drawn(
   pen.stroke();
 }
 export async function camera(): Promise<Camera> {
+  if (!isSecureContext) throw new Error('A browser gives a camera only to a page on its own computer. Open it there.');
   if (!navigator.mediaDevices)
     throw new Error('This browser gives this page no camera. Open it in a current Chrome or Safari.');
   const video = element<HTMLVideoElement>('video');

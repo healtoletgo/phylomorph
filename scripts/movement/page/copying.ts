@@ -43,6 +43,22 @@ export interface State {
 }
 /** how long the button says that it is done, ms */
 const SAYS = 1600;
+/** Copy a text. A browser has a clipboard only for a page of this machine or of https, and not for one on the network: there the text
+ * is picked in a box out of sight, and copied as a person would. */
+async function copied(text: string): Promise<void> {
+  if (isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const box = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+  box.className = 'unseen';
+  document.body.append(box);
+  box.select();
+  box.setSelectionRange(0, text.length);
+  const done = document.execCommand('copy');
+  box.remove();
+  if (!done) throw new Error('the browser did not let the page copy. Use the page on the computer for this.');
+}
 export function copying(body: Body, now: () => State): void {
   const button = element('copy');
   const usual = button.getAttribute('aria-label') ?? 'Copy';
@@ -69,7 +85,7 @@ export function copying(body: Body, now: () => State): void {
         null,
         1,
       ).replace(/\[[^[\]{}]*\]/g, (list) => list.replace(/\s+/g, ' '));
-      await navigator.clipboard.writeText(text);
+      await copied(text);
       iconOf(button, 'done', 'Copied');
       clearTimeout(done);
       done = window.setTimeout(() => iconOf(button, 'copy', usual), SAYS);

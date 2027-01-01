@@ -40,7 +40,7 @@ const VERBS: Record<string, { does: string; run: (words: string[]) => Promise<vo
     run: generateAll,
   },
   show: {
-    does: 'serve the library’s page to this machine: show [port]',
+    does: 'serve the library’s page to this machine: show [port] [lan]; with lan to your network, to look at only',
     run: show,
   },
 };
