@@ -60,7 +60,7 @@ const SHOWN = [
  * over what stands on the land, the nearest the Eye last. */
 const AFTER = [
   ...[createWithin, createAttending, createBell, createAttention, createWalking],
-  ...[createFalling, createAirborne, createBecoming, createBreathing, createPainting],
+  ...[createFalling, createAirborne, createBecoming, createBreathing],
 ];
 
 /**
@@ -135,13 +135,17 @@ export function createLayers(target, gone) {
     },
     // Everything of a stage asks for its programs at once, for a browser builds many in about the time of one.
     /** `water` is given the water as soon as it is laid. @param {Scene} scene @param {(water: any) => void} water */
-    shown: (scene, water) =>
-      Promise.all(
+    shown: async (scene, water) => {
+      const others = Promise.all(
         SHOWN.map(async (creates) => {
           await group(creates, scene);
           if (creates[0] === createWater) water(made.water);
         }),
-      ),
+      );
+      // (laid at once, so that no other look shows before it)
+      const painting = group([(context, of) => createPainting(context, of, others)], scene);
+      await Promise.all([painting, others]);
+    },
     /** What a form opens into, made the first time it is touched: it grows from the ground before what was touched. One that has
      * closed grows again where the form is touched next. @param {any} form @param {any} thing @param {Scene} scene */
     async opens(form, thing, scene) {

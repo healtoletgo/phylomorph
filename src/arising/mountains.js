@@ -136,8 +136,8 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
     layers: /** @type {string[]} */ ([]),
     /** the pose each of the people is given */
     poses: estuary.poses,
-    /** how the whole picture is drawn (looks.js) */
-    look: 'realistic',
+    /** how the whole picture is drawn (looks.js): painted ground under a photographic sky */
+    look: 'painted',
     moons: estuary.moons,
     latitude: estuary.latitude,
     haze: 1,

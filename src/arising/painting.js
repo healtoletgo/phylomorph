@@ -338,9 +338,10 @@ export const NONE = {
 };
 const linear = (/** @type {number[]} */ colour) => [...colour.map((x) => x ** 2.2), 1];
 
-/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene */
+/** @param {import('./light.js').LayerContext} context @param {import('./layers.js').Scene} scene
+ * @param {Promise<any>} [others] when what stands on the land is made: it is painted from that */
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the sheets, what cuts them and what lays them are one layer
-export function createPainting(context, scene) {
+export function createPainting(context, scene, others = Promise.resolve()) {
   const { things, bodies, state, layer, fail } = scene;
   const { device, stats } = context;
   const gpu = allocator(device, stats);
@@ -499,15 +500,17 @@ export function createPainting(context, scene) {
     const plants = layer('plants');
     const standing = plants.standing();
     const trees = largest(standing);
-    const lines = await cutLand(ground, standing, new Set(trees), stale);
-    const faces = lines && (await facings(ground, stale));
-    if (!lines || !faces) return;
-    tile ??= await paperItself();
-    if (stale()) return;
     const kinds = plants.matters();
     const places = trees.map((i) => standing.plants.subarray(i * PLANT, (i + 1) * PLANT));
-    const shapes = await roughs(plants.asked(), places);
-    if (stale()) return;
+    // (none of these waits for another: the land is cut here, and the others are workers')
+    const [lines, faces, shapes, itself_] = await Promise.all([
+      cutLand(ground, standing, new Set(trees), stale),
+      facings(ground, stale),
+      roughs(plants.asked(), places),
+      tile ?? paperItself(),
+    ]);
+    tile = itself_;
+    if (!lines || !faces || stale()) return;
     const cards = /** @type {any[]} */ (
       places.map((row, k) => ({ from: 'trees', foot: [row[0], row[1], -row[2]], ...treeOf(row, shapes[k], kinds) }))
     );
@@ -656,8 +659,15 @@ export function createPainting(context, scene) {
     for (const { uniform } of old.persons) gpu.free(uniform.buffer);
   }
   /** Cuts again whatever has changed since. */
+  let stands = false;
+  others.then(
+    () => {
+      stands = true;
+    },
+    () => {}, // (told of by who makes it: layers.js)
+  );
   function keepUp() {
-    if (!land) return;
+    if (!land || !stands) return;
     layer('plants').grow();
     const from = cutFrom();
     if (laid?.from === from || cutting === from || failed === from) return;
@@ -709,19 +719,26 @@ export function createPainting(context, scene) {
     return made;
   }
   let told = false;
+  /** whether the scene has been shown in another look */
+  let other = false;
   return {
     name: 'painting',
-    /** Whether the picture is to be drawn as paper now, and there is some to draw. */
+    /** Whether the picture is to be drawn as paper now. Where no other look has shown yet, the sky shows alone until the ground is
+     * painted; where one has, that goes on till then. */
     instead() {
-      if (!wanted()) return false;
+      if (!wanted()) {
+        other = true;
+        return false;
+      }
       keepUp();
       if (!laid && !told) message('The scene is being painted. Mist and moving water are not in it yet.');
       told = true;
-      return laid !== null;
+      return laid !== null || (!other && failed === '');
     },
     moving: () => wanted() && (cutting !== '' || !laid),
     /** @param {GPUCommandEncoder} encoder */
     cut(encoder) {
+      if (!laid) return;
       const { snowLine, snow } = state();
       const eye = /** @type {any} */ (land).eye - sea;
       const [r, g, b] = things.water.river.colour;
@@ -739,6 +756,7 @@ export function createPainting(context, scene) {
     },
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format @param {'mask' | 'land'} step */
     ground(pass, format, step) {
+      if (!laid) return;
       pass.setBindGroup(0, context.group);
       pass.setPipeline(drawn.get(step, format));
       pass.setBindGroup(1, laid.land);
@@ -746,7 +764,7 @@ export function createPainting(context, scene) {
     },
     /** @param {GPURenderPassEncoder} pass @param {GPUTextureFormat} format */
     cards(pass, format) {
-      pass.executeBundles([standingOnes(format)]);
+      if (laid) pass.executeBundles([standingOnes(format)]);
     },
     setLand(/** @type {import('./ground.js').Ground} */ given) {
       land = given;

@@ -169,7 +169,8 @@ function sized(canvas, [width, height], whole) {
  * moves once a millisecond. */
 function drawn(runtime, view) {
   runtime.target.redraw();
-  check(runtime.draw({ ...runtime.opening, ...view }), 'Missing benchmark frame');
+  // (its rows are switches of the grass and of what stands on the land, which Painted draws none of)
+  check(runtime.draw({ ...runtime.opening, look: 'realistic', ...view }), 'Missing benchmark frame');
 }
 
 /** What one frame takes, waited for, ms. */

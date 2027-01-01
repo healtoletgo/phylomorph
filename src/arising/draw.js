@@ -169,10 +169,11 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
       if (shadow) resources.push(...shadow.people.entries, ...stirs.entries);
       if (cover) resources.push({ binding: 4, resource: cover.map }, { binding: 5, resource: cover.table });
       if (parts) resources.push({ binding: 6, resource: { buffer: parts.top } });
-      if (nowhere && view)
+      // (Painted has the sky alone of it, and may be the first look there is: before any way has met the land)
+      if (nowhere)
         entry.sky = device.createBindGroup({
           layout: entry.pipeline.getBindGroupLayout(0),
-          entries: resources.map((one) => (one.binding === 1 ? { binding: 1, resource: nowhere } : one)),
+          entries: [...resources.filter(({ binding }) => binding !== 1), { binding: 1, resource: nowhere }],
         });
       entry.bindings =
         landSpec && !view
