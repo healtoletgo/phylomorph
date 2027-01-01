@@ -25,6 +25,7 @@ import { cameraPanel, type Live, unseen } from './panel.ts';
 import { player } from './player.ts';
 import { poseFrom, takeFrom } from './provenance.ts';
 import { sideBySide } from './sides.ts';
+import { sheets } from './small.ts';
 import type { Sight } from './webcam.ts';
 
 addEventListener('error', (e) => say(`The page failed: ${e.message}. Load it again.`));
@@ -86,20 +87,9 @@ function staying(now: boolean): void {
 function controls(of: 'pose' | 'take' | 'webcam'): void {
   element('scene').parentElement?.setAttribute('data-kind', of);
 }
-/** the sources open over the stage, and close with their button, or Escape; Space plays, where nothing else has the use of it */
-function keysAndSources(): void {
-  const [open, sources] = [element('sources'), element('caption')];
-  const show = (now: boolean): void => {
-    sources.hidden = !now;
-    open.setAttribute('aria-expanded', String(now));
-  };
-  open.onclick = () => show(sources.hasAttribute('hidden'));
-  element('sources-close').onclick = () => {
-    show(false);
-    open.focus();
-  };
+/** Space plays, where nothing else has the use of it */
+function spacePlays(): void {
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') show(false);
     const on = e.target as HTMLElement;
     // (the camera has nothing to play)
     if (e.key !== ' ' || !element('play').offsetParent || on.closest('button, input, select, a, summary, video'))
@@ -317,7 +307,6 @@ async function start(): Promise<void> {
   const packs = packsOn(all.packs, trip.keepTo);
   const ways = () => (sides.on() ? sides : trip);
   const showEnds = endsOn(body, stage, ways);
-  keysAndSources();
   const sayTime = clocking(() => (playing ? takeTimed(playing) : ways()));
 
   // the camera
@@ -419,6 +408,8 @@ async function start(): Promise<void> {
   });
   if (ask.take) await open(ask);
 }
+sheets();
+spacePlays();
 start().catch((error: unknown) => {
   endLoading(element('list'), element('count'));
   say(`The page could not start: ${words(error)}`);

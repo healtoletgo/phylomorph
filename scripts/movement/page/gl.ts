@@ -135,13 +135,19 @@ const raised = (view: Float32Array, by: number): Float32Array => {
   for (let r = 0; r < 4; r++) m[12 + r] = (m[12 + r] as number) + (view[4 + r] as number) * by;
   return m;
 };
-/** how high the close-ups stand, where they fill the stage from side to side: the body is drawn over them there. In corners they
- * are not in its way. */
+/** how high what is before the stage stands, where it fills it from side to side: the body is drawn over it there. It is the close-ups, which
+ * in corners are not in its way, or what a small window opens from below (small.ts). */
 function rowOf(canvas: HTMLCanvasElement): number {
   const [stage, face, hands] = [canvas, element('near-face'), element('near-hands')].map((one) =>
     one.getBoundingClientRect(),
   ) as [DOMRect, DOMRect, DOMRect];
-  return face.width + hands.width > 0.8 * stage.width ? stage.bottom - face.top : 0;
+  const near = face.width + hands.width > 0.8 * stage.width ? stage.bottom - face.top : 0;
+  const sheets = [element('side'), element('rest')]
+    .map((one) => one.getBoundingClientRect())
+    .map(({ width, height, top }) => (height && width > 0.8 * stage.width ? stage.bottom - top : 0));
+  const over = Math.max(near, ...sheets);
+  // (what leaves the body no room is over it)
+  return over < 0.7 * stage.height ? over : 0;
 }
 /** where the stage is looked at from at first, and a still always: a little to the side and from above */
 const AT_FIRST = { yaw: 0.45, pitch: 0.18, far: 3.4 };

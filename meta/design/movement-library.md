@@ -172,6 +172,9 @@ To come: packs that go on from others, so that a page loads only what it uses. E
 nothing is recorded, kept or generated, and what a webcam recorded is not listed. Anyone on that network can open it. A browser gives no camera to
 such a page.
 
+In a small window the body has all of it but a bar: the slider, Library, back, play, random and More. Library and More open over the body from
+below, one at a time, and the body stands in what is left. Each control is there once, and `small.ts` moves it to its place.
+
 ## Side by side, and what a model generates
 
 The way to a pose has a beginning, a middle and an end, so the page shows it with the same button, slider and clock as a take. *Side by
