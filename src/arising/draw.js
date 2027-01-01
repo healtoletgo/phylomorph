@@ -9,7 +9,7 @@ import { clockIn, createLight } from './light.js';
 import { message } from './messages.js';
 import { createParts, PARTS } from './parts.js';
 import { createPiece } from './piece.js';
-import { clearance, columns, rings } from './radial.js';
+import { columns, eyeAt, rings } from './radial.js';
 import { createShadow } from './shadow.js';
 import { createStirs } from './stirs.js';
 import { createSwayed } from './swayed.js';
@@ -613,11 +613,12 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
   /** the heights now in the grid, the river's levels once they are known, and the land they make (ground.js), one for
    * every layer and kept for a layer added later */
   let heights = /** @type {Float32Array | null} */ (null);
+  let eye = 0;
   let levels = /** @type {Float32Array | undefined} */ (undefined);
   let land = /** @type {import('./ground.js').Ground | null} */ (null);
   function setLand() {
     if (!heights) throw new Error('setLevels: set the grid (setGrid) before the water that lies on it.');
-    const made = ground(heights, heights[0] + clearance, levels);
+    const made = ground(heights, eye, levels);
     land = made;
     for (const layer of layers) layer.setLand?.(made);
     return made;
@@ -885,7 +886,8 @@ async function setup(device, info, canvas, code, uniforms, landSpec, fail) {
     setGrid(data) {
       apart?.drop();
       hits.setGrid(data);
-      shadow?.setTerrain(hits.grid);
+      eye = data[eyeAt];
+      shadow?.setTerrain(hits.grid, eye - data[0]);
       laid = data;
       blades?.setTerrain(data);
       heights = data.subarray(0, columns * (rings + 1));

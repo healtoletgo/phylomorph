@@ -7,16 +7,15 @@ pub(crate) const R0: f64 = 2.0;
 const NEAR: f64 = 0.3;
 const FAR: f64 = 60_000.0;
 const SEA: f64 = -13.65;
-const CLEARANCE: f64 = 1.7;
 
 /// The layout as WGSL constants, for the shaders that read a map over the terrain's grid.
 pub(crate) fn constants() -> String {
     format!("const MAP_COLUMNS = {COLUMNS}.0;\nconst MAP_RINGS = {RINGS}.0;\nconst MAP_DU = {DU};\nconst MAP_R0 = {R0:?};\n")
 }
-/// The terrain's layout, which radial.js packs and its shaders read: columns, rings, R0, sea level, the Eye's clearance.
+/// The terrain's layout, which radial.js packs and its shaders read: columns, rings, R0, sea level.
 #[wasm_bindgen(js_name=terrainLayout)]
 pub fn terrain_layout() -> Vec<f64> {
-    vec![COLUMNS as f64, RINGS as f64, R0, SEA, CLEARANCE]
+    vec![COLUMNS as f64, RINGS as f64, R0, SEA]
 }
 
 #[derive(Clone, Copy)]
@@ -118,8 +117,9 @@ pub struct Terrain {
 
 #[wasm_bindgen]
 impl Terrain {
+    /// `eye_height`: metres the Eye is over the ground it stands on.
     #[wasm_bindgen(constructor)]
-    pub fn new(heights: &[f32]) -> Result<Self, JsError> {
+    pub fn new(heights: &[f32], eye_height: f64) -> Result<Self, JsError> {
         let count = COLUMNS * (RINGS + 1);
         if heights.len() != count {
             return Err(crate::input::length(
@@ -137,7 +137,7 @@ impl Terrain {
         Ok(Self {
             heights: heights.to_vec(),
             radii: (0..=RINGS).map(|i| R0 * (i as f64 * DU).exp_m1()).collect(),
-            eye: heights[0] as f64 + CLEARANCE,
+            eye: heights[0] as f64 + eye_height,
         })
     }
 
@@ -278,7 +278,7 @@ mod tests {
         for i in 101..=RINGS {
             heights[i * COLUMNS..(i + 1) * COLUMNS].fill(3.4);
         }
-        let terrain = Terrain::new(&heights).unwrap();
+        let terrain = Terrain::new(&heights, 1.7).unwrap();
         let log = terrain.hit(&[1.0, 0.0, 0.0]).unwrap();
         let ri = terrain.radii[100];
         let ro = terrain.radii[101];
@@ -320,7 +320,7 @@ mod tests {
             row[1] = -1.0;
             row[COLUMNS - 1] = 1.0;
         }
-        let terrain = Terrain::new(&heights).unwrap();
+        let terrain = Terrain::new(&heights, 1.7).unwrap();
         assert_eq!(terrain.height(1.0, 0.0), 0.0);
         let hits = [-0.00001, 0.00001].map(|z| terrain.hit(&[1.0, -1.0, z]).unwrap());
         assert!(hits[0][1] < 0.0 && hits[1][1] > 0.0);
@@ -330,7 +330,7 @@ mod tests {
     #[test]
     fn handles_clips_vertical_rays_and_sea_ties() {
         let mut heights = flat(0.0);
-        let terrain = Terrain::new(&heights).unwrap();
+        let terrain = Terrain::new(&heights, 1.7).unwrap();
         assert_eq!(
             terrain.hit(&[0.0, -3.0, 0.0]).unwrap(),
             [-1.7, 0.0, 0.0, 0.0]
@@ -341,13 +341,13 @@ mod tests {
         assert!(hit[0] < -(terrain.radii[RINGS] as f32) && hit[0] > -(FAR as f32));
 
         heights[COLUMNS..].fill(SEA as f32);
-        let terrain = Terrain::new(&heights).unwrap();
+        let terrain = Terrain::new(&heights, 1.7).unwrap();
         let hit = terrain.hit(&[1.0, -0.1, 0.0]).unwrap();
         assert!(hit[0] > 150.0);
         assert_eq!(hit[1..], [SEA as f32, 0.0, 0.0]);
 
         heights[COLUMNS..].fill(2.0);
-        let terrain = Terrain::new(&heights).unwrap();
+        let terrain = Terrain::new(&heights, 1.7).unwrap();
         assert_eq!(
             terrain.hit(&[1.0, 0.0, 0.0]).unwrap(),
             [-0.3, 2.0, 0.0, 0.0]

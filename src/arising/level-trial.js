@@ -34,6 +34,11 @@ function show() {
 }
 slider.oninput = show;
 show();
+// (raised after it has opened: the same picture as of one that opened there)
+if (query.has('then')) {
+  scene.stand(number('then', 1.7));
+  show();
+}
 await scene.target.idle();
 const { began, kernel, renderer, person } = scene.times;
 const ms = {

@@ -16,7 +16,7 @@ import { message, waitFor } from './messages.js';
 import { Mistake } from './mistake.ts';
 import { NOISE } from './noise.js';
 import { createOwners } from './owners.js';
-import { clearance, columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
+import { columns, du, gridBytes, packGrid, r0, radial, rings, sea } from './radial.js';
 import { ROCK_SKIN } from './rocks.js';
 import { createRoom, wideOf } from './room.js';
 import { createShape, estuary } from './shape.js';
@@ -98,10 +98,6 @@ const stateOf = (view) =>
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Experimental scene orchestration
 export async function createMountains(canvas, fail, { view = {}, still = () => Boolean(false) } = {}) {
-  if (estuary.eyeHeight !== clearance)
-    throw new Error(
-      `bellstone-estuary.form says eyeHeight = ${estuary.eyeHeight}m; the kernel has CLEARANCE = ${clearance} (radial.rs). Make them one.`,
-    );
   // Downloads overlap compilation. Observe rejection immediately even if the land is still being made.
   const coming = loadThings().then(
     (things) => ({ things }),
@@ -238,9 +234,9 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
   async function rebuild(lift) {
     if (stats.lift === lift) return;
     const heights = await shape.bake(lift);
-    const next = new Terrain(heights);
+    const next = new Terrain(heights, estuary.eyeHeight);
     const startPack = performance.now();
-    target.setGrid(packGrid(heights));
+    target.setGrid(packGrid(heights, estuary.eyeHeight));
     stats.packAndQueueMs = performance.now() - startPack;
     terrain?.free();
     terrain = next;
@@ -531,7 +527,7 @@ export async function createMountains(canvas, fail, { view = {}, still = () => B
       // (a blade of grass is as good as the land it stands on)
       if (world && bodies && shows > 0 && (distance === 0 || shows < distance - 0.02)) {
         const [east, up, north] = way.map((n) => n * shows);
-        const land = terrain.height(east, north) - terrain.height(0, 0) - clearance;
+        const land = terrain.height(east, north) - terrain.height(0, 0) - estuary.eyeHeight;
         const met = touched({ ...world, people: peopleNow() }, [east, up - land, north]);
         if (met) {
           made.light?.feel(way, shows, met.size, met.person);

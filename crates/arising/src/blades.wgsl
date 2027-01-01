@@ -163,7 +163,7 @@ fn standingAt(blade: u32, cell: vec4f) -> Standing {
     let radius = max(dist, 1e-3);
     it.surface = terrainSurface(radius, xz / radius, terrainAzimuth(xz));
     if it.surface.x <= terrainSea { return it; }
-    let hg = it.surface.x - (grid[0] + terrainClearance);
+    let hg = it.surface.x - grid[terrainEyeAt];
     it.root = vec3f(xz.x, hg, xz.y);
     let grown = view[4].w / MEADOW_HIGH;
     if !mayBeSeen(it.root, it.footprint, max(max(view[4].w, grown * grassTexel(4, 0).y) * SEED_STALK, 0.8)) { return it; }

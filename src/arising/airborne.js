@@ -64,7 +64,7 @@ struct Speck {
   height += select(0.35 * sin(3.14159265 * life) - 0.32 * life, 0.18 * sin(2.0 * turn), fly);
   let reach = length(ground);
   let way = ground / max(reach, 1e-4);
-  let level = terrainSurface(reach, way, terrainAzimuth(way)).x - grid[0] - terrainClearance;
+  let level = terrainSurface(reach, way, terrainAzimuth(way)).x - grid[terrainEyeAt];
   let p = root + drift;
   let to = vec3f(p.x, level + height, -p.y);
   let far = length(to);

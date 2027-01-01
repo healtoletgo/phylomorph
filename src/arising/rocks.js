@@ -143,7 +143,7 @@ fn groundH(w: vec2f) -> f32 {
   let over = floor((y - gv) / a.z * 4096.0);
   let edge = clamp(0.5 + (y - waterH(w)) / a.z * 0.25, 0.0, 0.99);
   let at = 2u * (mesh.first + id.y * mesh.corners + id.x);
-  forms[at] = vec4f(w.x, y - grid[0] - terrainClearance, w.y, over + edge);
+  forms[at] = vec4f(w.x, y - grid[terrainEyeAt], w.y, over + edge);
   // which way it faces: from its shape toward two ways close by
   let t1 = normalize(select(vec3f(0.0, -d.z, d.y), vec3f(d.z, 0.0, -d.x), abs(d.y) < 0.9));
   let t2 = cross(d, t1);
@@ -272,7 +272,7 @@ fn pixel(at: vec3f) -> f32 { return pixelSize() * length(at); }
   // Larger outcrops show broad seams at the same scale as the ridges in their baked shape.
   out.grain = 1.0 / max(1.0, size.w * 0.4);
   // the skin's place is Landfall's: metres from the Eye, its height above the sea's zero
-  out.skin = (place.xyz + vec3f(0.0, grid[0] + terrainClearance, 0.0)) * out.grain;
+  out.skin = (place.xyz + vec3f(0.0, grid[terrainEyeAt], 0.0)) * out.grain;
   // a corner the lens cannot show, or shows past the seam of a view all round, falls on the rock's middle: a triangle
   // never reaches across the screen
   let middle = clipOf(vec3f(size.x, place.y, -size.y));

@@ -1,10 +1,11 @@
 // The terrain's layout is the kernel's (radial.rs terrainLayout): readLayout(terrainLayout()) sets these once the kernel has
 // loaded, before any use.
-export let columns, rings, du, r0, sea, clearance;
+export let columns, rings, du, r0, sea, eyeAt;
 const blockSize = 16;
+const bins = 512;
 let blocks, heightCount, radiusStart, blockStart, sectorStart, gradientStart, horizonStart;
 export function readLayout(layout) {
-  [columns, rings, r0, sea, clearance] = layout;
+  [columns, rings, r0, sea] = layout;
   du = (2 * Math.PI) / columns;
   blocks = Math.ceil(rings / blockSize);
   heightCount = columns * (rings + 1);
@@ -14,10 +15,11 @@ export function readLayout(layout) {
   // the ground's gradient at every stored point, (radial height per metre, angular height per radian), for the shading slope
   gradientStart = sectorStart + columns;
   horizonStart = gradientStart + 2 * heightCount;
+  // the Eye's own level, last of all
+  eyeAt = horizonStart + columns * bins;
 }
 
-const bins = 512;
-export const gridBytes = () => 4 * (horizonStart + columns * bins);
+export const gridBytes = () => 4 * (eyeAt + 1);
 // Map all sightline slopes to a finite interval. More bands near level.
 // Each band starts at the earliest radial cell that could reach its lower edge.
 const thresholds = Float64Array.from({ length: bins }, (_, i) => {
@@ -30,8 +32,11 @@ const thresholds = Float64Array.from({ length: bins }, (_, i) => {
 // radius. This covers the log interpolant even when its steepest sightline
 // is inside the cell. Interpolating two running maxima gives an upper bound
 // on the maximum of the angular interpolation, even across occlusions.
-export function packGrid(heights) {
+/** @param {Float32Array} heights @param {number} eyeHeight metres the Eye is over the ground it stands on */
+export function packGrid(heights, eyeHeight) {
   if (heights.length !== heightCount) throw new Error('Unexpected terrain grid dimensions');
+  if (!(Number.isFinite(eyeHeight) && eyeHeight > 0))
+    throw new RangeError(`The Eye is ${eyeHeight} m over the ground. Give eyeHeight in metres, over 0.`);
   const packed = new Float32Array(gridBytes() / Float32Array.BYTES_PER_ELEMENT);
   packed.set(heights);
   for (let i = 0; i <= rings; i++) packed[radiusStart + i] = r0 * Math.expm1(i * du);
@@ -51,7 +56,8 @@ export function packGrid(heights) {
 
   // Both interpolants stay below the largest of the four corner heights.
   // Use the nearer radius for a positive rise and the farther one for a drop.
-  const eye = packed[0] + clearance;
+  packed[eyeAt] = packed[0] + Math.fround(eyeHeight);
+  const eye = packed[eyeAt];
   function upperSlope(i, height) {
     const rise = height - eye;
     const radius = packed[radiusStart + i + Number(rise < 0)];
@@ -94,7 +100,7 @@ const terrainColumns = ${columns}u;
 const terrainRings = ${rings}u;
 const terrainDu = ${du};
 const terrainR0 = ${r0}.0;
-const terrainClearance = ${clearance};
+const terrainEyeAt = ${eyeAt}u;
 const terrainSea = ${sea};
 const terrainNear = 0.3;
 const terrainFar = 60000.0;
@@ -258,7 +264,7 @@ fn terrainHit(d: vec3f) -> vec4f {
   let norm = length(d);
   if (norm == 0.0) { return vec4f(0); }
   let ray = d / norm;
-  let eye = grid[0] + terrainClearance;
+  let eye = grid[terrainEyeAt];
   let horizontal = length(ray.xz);
   if (horizontal == 0.0) {
     let h = max(grid[0], terrainSea);

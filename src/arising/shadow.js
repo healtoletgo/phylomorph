@@ -1,7 +1,7 @@
 // The Eye's shadows: Landfall's shadow map (src/landfall/shadow.ts), one texel to a point of the terrain's grid, made
 // whole each time the sun or the land changes. What it holds, and how it is read: crates/arising/src/shadow.wgsl.
 import { allocator, compileWGSL } from './gpu.js';
-import { clearance, columns, du, r0, rings, sea } from './radial.js';
+import { columns, du, r0, rings, sea } from './radial.js';
 
 const SHADOW = 'rgba16float';
 const HEIGHT = 'r16float';
@@ -39,10 +39,11 @@ const R0 = ${r0}.0;
 @group(0) @binding(0) var<uniform> sun: vec4f;
 @group(0) @binding(1) var heights: texture_2d<f32>;   // the surface's (the land's or the sea's), over the ground at the Eye
 @group(0) @binding(2) var between: sampler;
+@group(0) @binding(4) var<uniform> eyeHeight: vec4f;  // x: metres the Eye is over the ground it stands on
 fn groundOf(texel: vec2f) -> vec3f {
   let r = R0 * (exp(texel.x * DU) - 1.0);
   let a = texel.y * DU;
-  return vec3f(r * cos(a), textureLoad(heights, vec2i(texel), 0).x - ${clearance}, -r * sin(a));
+  return vec3f(r * cos(a), textureLoad(heights, vec2i(texel), 0).x - eyeHeight.x, -r * sin(a));
 }
 fn texelAt(texel: vec2f) -> f32 { return R0 * exp(texel.x * DU) * DU; }
 fn onMap(texel: vec2f) -> vec4f {
@@ -220,7 +221,9 @@ export async function createShadow(device, stats) {
   const map = texture('Arising shadows', SHADOW);
   const order = texture('Arising shadow casters', ORDER);
   const height = texture('Arising shadow heights', HEIGHT);
-  const sunBuffer = gpu.buffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const [sunBuffer, eyeBuffer] = [0, 1].map(() =>
+    gpu.buffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+  );
   const filter = device.createSampler({ minFilter: 'linear', magFilter: 'linear', addressModeV: 'repeat' });
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const layout = device.createBindGroupLayout({
@@ -229,6 +232,7 @@ export async function createShadow(device, stats) {
       { binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} },
       { binding: 1, visibility: VERTEX | FRAGMENT, texture: {} },
       { binding: 2, visibility: FRAGMENT, sampler: {} },
+      { binding: 4, visibility: VERTEX | FRAGMENT, buffer: {} },
     ],
   });
   const group = device.createBindGroup({
@@ -237,6 +241,7 @@ export async function createShadow(device, stats) {
       { binding: 0, resource: { buffer: sunBuffer } },
       { binding: 1, resource: height.createView() },
       { binding: 2, resource: filter },
+      { binding: 4, resource: { buffer: eyeBuffer } },
     ],
   });
   const highest = { format: ORDER, depthWriteEnabled: true, depthCompare: 'greater' };
@@ -334,8 +339,9 @@ export async function createShadow(device, stats) {
         depthStencil: { format: ORDER, depthWriteEnabled: false, depthCompare: 'always' },
       },
     },
-    /** the land's heights changed: `grid` is the terrain's buffer */
-    setTerrain(grid) {
+    /** the land's heights changed: `grid` is the terrain's buffer @param {GPUBuffer} grid @param {number} eyeHeight */
+    setTerrain(grid, eyeHeight) {
+      device.queue.writeBuffer(eyeBuffer, 0, Float32Array.of(eyeHeight, 0, 0, 0));
       fresh = grid;
       made = false;
     },
