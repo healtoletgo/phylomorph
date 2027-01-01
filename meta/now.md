@@ -29,7 +29,7 @@ The person: stop there unless asked. **Paused:** the standing loop.
 
 ## Waiting for Shawn
 
-- Packs (`/poses/`): does Kneeling stay in Core for Child, and which comes next?
+- Packs (`/poses/`): which comes next? Mudra suggests On the knees.
 - Paper: paint the clouds too?
 - Not judged yet: the glowing stone, and glowing rocks' light by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).

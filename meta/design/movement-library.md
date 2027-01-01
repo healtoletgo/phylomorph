@@ -181,7 +181,11 @@ the links of what it requires too, and begins where that begins. Each pose belon
 What does not hold together is refused by name: a pack that there is not, one that no link touches, two that require one another, a pose in two packs
 (`checkedPack`; Orin, 31 December). Seated stretches is the first
 such pack: 23 poses and 57 links, hung from Staff, Lotus, Table and Downward-facing dog. Of 72 links tried, 15 were taken out for hops and lurches,
-most of them into Heron, Half pigeon and the twists.
+most of them into Heron, Half pigeon and the twists. Sitting and breath has 19 poses and 54 links, and every one Kimodo
+made was kept. The breaths sit as Lotus does and are got to straight from it, so that no legs are uncrossed for a change of the hands.
+
+A few yoga poses came with an arm inside a leg. `read-yoga.ts` puts them right as it reads them (`PUT_RIGHT`): where the wrist is instead, and
+whether the arm is held as the other one is. So far these are Boat and Skull-shining breath.
 
 How all the other poses would be packed is a proposal, at `/poses/` (`design/movement/packs.ts`).
 

@@ -1,13 +1,14 @@
 // Open Yoga Poses on our body: they are made on the same rig, each bone's turn given in the world (its docs/pose-format.md).
 import fs from 'node:fs';
 import { type Body, fk, type Pose } from '../../src/arising/body.ts';
-import { less, type Q, qmul, turnTo, undo, unit, type V } from '../../src/arising/turns.ts';
+import { less, plus, type Q, qmul, turnTo, undo, unit, type V } from '../../src/arising/turns.ts';
 import { restsAt } from './contacts.ts';
 import { onWhat } from './index-poses.ts';
 import { kept } from './kept.ts';
 import type { Entry } from './library.ts';
 import { YOGA_NAMES } from './names.ts';
-import { type Points, pointsOf } from './points.ts';
+import { type Points, pointsOf, type Side } from './points.ts';
+import { limbsOf, reach, standing } from './reach.ts';
 import { moved } from './route.ts';
 import { facing } from './shape.ts';
 import { YOGA_PAGE } from './sources.ts';
@@ -91,6 +92,34 @@ function alsoCalled(id: string, name: string, sanskrit?: string): string[] {
   }
   return sanskrit ? [name, sanskrit] : [name];
 }
+/** Poses of theirs with an arm that goes through a leg, by their ids: where its wrist is instead, in metres from the hips. One that is held
+ * `asOther` is bent and turned as the other arm is, mirrored (Shawn, 31 December). */
+const PUT_RIGHT: Record<string, { side: Side; wrist: V; asOther?: true }[]> = {
+  boat: [{ side: 'L', wrist: [0.28, 0.42, 0.14], asOther: true }],
+  // (the hands were inside the thighs that they rest on)
+  'breath-kapalabhati': [
+    { side: 'L', wrist: [0.12, 0.215, 0.34] },
+    { side: 'R', wrist: [-0.2, 0.215, 0.33] },
+  ],
+};
+const ARM = /^(clavicle|shoulder|upperarm|lowerarm|wrist|finger|metacarpal)/;
+function armsPutRight(body: Body, id: string, pose: Pose): void {
+  const limbs = limbsOf(body, standing(body).wp);
+  const mirrored = ([x, y, z, w]: Q): Q => [x, -y, -z, w];
+  for (const { side, wrist, asOther } of PUT_RIGHT[id] ?? []) {
+    const across = side === 'L' ? 'R' : 'L';
+    if (asOther)
+      body.h.bones.forEach((bone, i) => {
+        if (!ARM.test(bone) || !bone.endsWith(`.${side}`)) return;
+        const other = body.h.bones.indexOf(`${bone.slice(0, -1)}${across}`);
+        if (other < 0)
+          throw new Error(`The body has no other side of "${bone}", by which the yoga pose "${id}" is put right.`);
+        pose.q.set(mirrored(pose.q.slice(4 * other, 4 * other + 4) as unknown as Q), 4 * i);
+      });
+    const turn = asOther ? mirrored(fk(body, pose).wq[limbs.hand[across].end] as Q) : null;
+    reach(body, pose, limbs.hand[side], plus(pose.p, wrist), turn);
+  }
+}
 /** every pose of theirs that needs nothing but a floor */
 export function yogaEntries(body: Body): Entry[] {
   const list = JSON.parse(fs.readFileSync(kept('yoga', 'catalog.json'), 'utf8')) as Listed[];
@@ -98,6 +127,7 @@ export function yogaEntries(body: Body): Entry[] {
     .filter(({ id }) => !LEANS.test(id))
     .flatMap(({ id, name, sanskrit, category }) => {
       const pose = drawnOn(body, id, JSON.parse(fs.readFileSync(kept('yoga', `${id}.json`), 'utf8')) as Drawn);
+      armsPutRight(body, id, pose);
       // (one that sits higher than a floor lets it sits on a chair)
       if (id.startsWith('seated-') && pose.p[1] > SITS) return [];
       const turns: Entry['turns'] = {};
