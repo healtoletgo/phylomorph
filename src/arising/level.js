@@ -121,6 +121,21 @@ export async function openLevel(canvas, { eyeHeight: opensAt = 1.7, fail }) {
   bodies.setLand(land);
   times.person = performance.now();
   await target.ready;
+  let next = 0;
+  function draw() {
+    const values = observe(canvas.width, canvas.height);
+    target.setHits(model.hits());
+    target.setBlades?.(model.bladeValues(), model.bladeLengths());
+    target.setLight?.(model.lightValues());
+    target.setStirs?.([], 0, []);
+    target.draw(values);
+    // (till nothing in it changes by itself)
+    if (!next && target.moving())
+      next = requestAnimationFrame(() => {
+        next = 0;
+        draw();
+      });
+  }
   return {
     ...{ view, bodies, target, times },
     /** Have the Eye stand so many metres over the ground. (All of the grid is made again, 12 ms on a Mac: too slow for every picture
@@ -130,13 +145,6 @@ export async function openLevel(canvas, { eyeHeight: opensAt = 1.7, fail }) {
       target.setGrid(packGrid(heights, metres));
       eyeHeight = metres;
     },
-    draw() {
-      const values = observe(canvas.width, canvas.height);
-      target.setHits(model.hits());
-      target.setBlades?.(model.bladeValues(), model.bladeLengths());
-      target.setLight?.(model.lightValues());
-      target.setStirs?.([], 0, []);
-      target.draw(values);
-    },
+    draw,
   };
 }
