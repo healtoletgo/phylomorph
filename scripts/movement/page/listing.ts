@@ -17,7 +17,9 @@ export function listing(
   go: (pose: Entry) => void,
   play: (take: Listed) => void,
 ) {
-  const variantsOf = (pose: Entry): readonly Entry[] => (pack() ? [pose] : allVariantsOf(pose));
+  // (a pack's poses were picked one by one: each has a row of its own, and none is left out)
+  const alone = new Map(poses().map((pose) => [pose, [pose]]));
+  const variantsOf = (pose: Entry): readonly Entry[] => (pack() ? alone.get(pose) : undefined) ?? allVariantsOf(pose);
   const [list, search, count] = [element('list'), element<HTMLInputElement>('search'), element('count')];
   let kind: 'poses' | 'takes' = 'poses';
   const show = (): void => {
@@ -28,7 +30,14 @@ export function listing(
         ? showPoses(list, poses(), variantsOf, search.value, filters.poses, now.pose, go)
         : showList(list, takes(), search.value, filters.takes.passes, now.take, play);
   };
-  const filters = filtering(body, poses, () => takes() ?? [], show, variantsOf);
+  const filters = filtering(
+    body,
+    poses,
+    () => takes() ?? [],
+    show,
+    variantsOf,
+    () => pack() !== null,
+  );
   search.oninput = show;
   element('random').onclick = () => pickRandom(list);
   return {

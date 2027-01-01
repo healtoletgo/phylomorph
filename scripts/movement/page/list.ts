@@ -120,7 +120,7 @@ export function showPoses(
     const words = [name, ...synonyms, description, ...seen, ...sources, filter.saysOf(pose)].join(' ').toLowerCase();
     return sought.every((word) => words.includes(word));
   };
-  const own = poses.filter((pose) => !pose.variantOf);
+  const own = poses.filter((pose) => variantsOf(pose)[0] === pose);
   const position = (pose: Entry): string => filter.isOf(pose, 'Position');
   const place = (pose: Entry): number => POSITIONS.indexOf(position(pose) as Position);
   const all = own

@@ -49,3 +49,59 @@ test('sent elsewhere midway, the body goes on from where it is, and comes to the
   const far = body.h.bones.filter((_, i) => i !== root && near(i) < 0.99);
   assert.deepEqual(far, []);
 });
+test('the list has every pose of a pack, one that is a variant or in between too, and marks the one that the body is in', async () => {
+  const { listing } = await import('../scripts/movement/page/listing.ts');
+  const { variantsIn } = await import('../scripts/movement/variants.ts');
+  const made = () => {
+    const attributes = new Map();
+    const one = { children: [], value: '', hidden: false, style: {} };
+    one.setAttribute = (name, value) => attributes.set(name, value);
+    one.getAttribute = (name) => attributes.get(name) ?? null;
+    one.append = (...more) => one.children.push(...more);
+    one.replaceChildren = (...more) => {
+      one.children = more;
+    };
+    return one;
+  };
+  const elements = new Map();
+  const before = globalThis.document;
+  globalThis.document = {
+    createElement: made,
+    getElementById: (id) => elements.get(id) ?? elements.set(id, made()).get(id),
+  };
+  try {
+    let pack = null;
+    const some = core.poses.map((name) => entries[at(name)]);
+    const shown = () =>
+      elements
+        .get('list')
+        .children.flatMap(({ children }) => children.filter((one) => one.getAttribute('aria-current')));
+    const list = listing(
+      body,
+      { poses: () => (pack ? some : entries), pack: () => pack },
+      variantsIn(entries),
+      () => [],
+      () => ({ pose: entries[at('Plank')], take: null }),
+      () => {},
+      () => {},
+    );
+    pack = 'Core';
+    list.show();
+    assert.deepEqual(
+      shown()
+        .map((one) => one.textContent)
+        .sort(),
+      [...core.poses].sort(),
+    );
+    const current = shown().filter((one) => one.getAttribute('aria-current') === 'true');
+    assert.deepEqual(
+      current.map((one) => one.textContent),
+      ['Plank'],
+    );
+    pack = null;
+    list.show();
+    assert.ok(shown().length > 200 && !shown().some((one) => one.textContent === 'Plank'));
+  } finally {
+    globalThis.document = before;
+  }
+});

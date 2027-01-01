@@ -104,6 +104,7 @@ function filterOf<T>(
   function restButton(): HTMLElement[] {
     if (!rest) return [];
     const rows = new Set(all().filter(rest.is).map(rowOf));
+    if (!rows.size) return [];
     const button = Object.assign(document.createElement('button'), {
       ...{ type: 'button', textContent: `${rest.says} ${rows.size}` },
     });
@@ -171,6 +172,8 @@ export function filtering(
   takes: () => readonly Listed[],
   changed: () => void,
   variantsOf: (pose: Entry) => readonly Entry[],
+  /** whether none is left out, as all were picked */
+  isWhole: () => boolean,
 ) {
   checkPlaced(poses());
   const [button, box] = [element('filter'), element('filters')];
@@ -181,7 +184,7 @@ export function filtering(
   const filters = {
     poses: filterOf(poses, ofPoses(body), changed, variantsOf, {
       says: 'In-between poses',
-      is: ({ name, variantOf }) => IN_BETWEEN.has(variantOf?.pose ?? name),
+      is: ({ name, variantOf }) => !isWhole() && IN_BETWEEN.has(variantOf?.pose ?? name),
     }),
     takes: filterOf(takes, OF_TAKES, changed, (take) => take),
   };
