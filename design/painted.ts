@@ -290,7 +290,7 @@ ${pictures.join('\n')}
 <li>Hills that turn blue with distance. This is the scene’s own air, not something the painting adds: the weather now says one can see 60 km, where it said 300. The detailed scene is hazier too.</li>
 <li>The scene’s own sky: clouds, moon, stars and aurora. By day a thin pale wash lies over it, so that its blue goes with the rest.</li></ul>
 <h3>What it costs</h3>
-<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.6 to 1.8 ms. Its first version took 2.9, and the scene as it is takes 6.3. Some 0.7 to 0.8 ms of it is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.3. It has not been measured on a phone.</p>
+<p>On this Mac, at 1400 × 900 and turning all the time, a picture takes 1.8 to 2.1 ms. Its first version took 2.9, and Realistic takes 6.5. Some 0.7 to 0.8 ms of it is there even when nothing is drawn. All the trees, rocks, tufts and the person together are about 0.3. It has not been measured on a phone.</p>
 <p>It is cheap because there is little in it: a pixel asks only which way its form faces there, and how the brush went. The mountains have no geometry of their own at all. The strokes are one small tile, painted once.</p>
 <h3 id="hacks">Shortcuts, and what should replace them</h3>
 <p><b>The idea of Phylomorph is that a look asks the scene questions, and only what is asked gets worked out. The painting does not work that way yet.</b> While it draws, it is close: no grass, leaf, reed or flower is worked out for any picture. Opening the page is not: the whole detailed scene is built first, and the painting then sets nearly all of it aside.</p>

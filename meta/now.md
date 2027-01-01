@@ -4,7 +4,7 @@
 
 ## First: the Painted look (Shawn, 31 December)
 
-Live prototype: [`painted.md`](design/painted.md). **He follows it at `/painted/`** (`design/painted.ts`): add pictures. Each material has its own stroke direction. 1.6 ms, against 6.3. The scene's `visibility` is 60 km, for every look. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
+Live prototype: [`painted.md`](design/painted.md). **He follows it at `/painted/`** (`design/painted.ts`): add pictures. Each material has its own stroke direction. 1.9 ms, against 6.5. The scene's `visibility` is 60 km, for every look. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
