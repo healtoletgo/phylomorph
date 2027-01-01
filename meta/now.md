@@ -29,7 +29,7 @@ The person: stop there unless asked. **Paused:** the standing loop.
 
 ## Waiting for Shawn
 
-- `/poses/` proposes packs. Build none but Core before he says so.
+- `/poses/` proposes packs. He chose lotus in Core, then Seated stretches: no others yet.
 - Paper: paint the clouds too?
 - Not judged yet: the glowing stone, and glowing rocks' light by night; the opening's composition; the tour's third cut, with sound, on his iPhone; the person's rest, breath and movement;
   Now and Here; Chrome's back swipe; the zoom, compass and view sliders; the text box over the bar (`orientation.md`).
@@ -52,7 +52,7 @@ None.
 
 ## Traps
 
-- `npm run quick` takes 9 of its 10 s, nearly all tests: each file that reads the scene takes a second first. Next to mend.
+- `npm run quick` takes 9 of its 10 s, nearly all tests; over it when Kimodo runs. Next to mend.
 - A failed `npm run build` leaves the site without `host.js`: run `npm run arising`, then build, before a picture.
 - **Don't wake Codex** (Shawn, 2026-12-25). `npm run lead -- codex` refuses while `alone` is in `.lead.json`.
 - No check opens an older demo (Shawn, 28 December); `land.html` can hang the graphics chip.

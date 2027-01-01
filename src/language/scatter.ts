@@ -35,8 +35,26 @@ export interface Masses {
   height: readonly [number, number];
 }
 
+interface Cone {
+  readonly x: number;
+  readonly z: number;
+  readonly height: number;
+  readonly radius: number;
+}
+/** the last scatters laid, by what was asked: a line said to a scene has all of it read again, with the same ranges */
+const laid = new Map<string, readonly Cone[]>();
+const KEPT = 8;
 /** the cones (x, z, height, radius) of a scatter */
-export function scatterCones(m: Masses): { x: number; z: number; height: number; radius: number }[] {
+export function scatterCones(m: Masses): readonly Cone[] {
+  const key = JSON.stringify(m);
+  const had = laid.get(key);
+  if (had) return had;
+  const cones = scattered(m);
+  if (laid.size >= KEPT) laid.delete(laid.keys().next().value as string);
+  laid.set(key, cones);
+  return cones;
+}
+function scattered(m: Masses): Cone[] {
   const seed = m.number * 1000003 + 99;
   const cs = m.spacing;
   const [d0, d1] = [m.near, m.far];

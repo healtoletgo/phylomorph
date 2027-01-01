@@ -728,15 +728,25 @@ export const natives: Record<Kind, Native> = {
     cpu: ([x, z], k) => {
       const at = (j: number, c: number): number => k[WITHIN_HEAD + WITHIN_STRIDE * j + c] as number;
       const n = (k.length - WITHIN_HEAD) / WITHIN_STRIDE;
-      let [best, half] = [Math.hypot(x - at(0, 0), z - at(0, 1)), at(0, 2)];
+      let [offX, offZ, half] = [x - at(0, 0), z - at(0, 1), at(0, 2)];
+      let best = offX * offX + offZ * offZ;
+      // (squares are compared, and only the nearest has its root taken: a world asks this a great many times)
       for (let j = 0; j + 1 < n; j++) {
-        const [ax, az, bx, bz] = [at(j, 0), at(j, 1), at(j + 1, 0), at(j + 1, 1)];
-        const [dx, dz] = [bx - ax, bz - az];
+        const ax = at(j, 0);
+        const az = at(j, 1);
+        const dx = at(j + 1, 0) - ax;
+        const dz = at(j + 1, 1) - az;
         const f = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / Math.max(dx * dx + dz * dz, 1e-9)));
-        const d = Math.hypot(x - ax - f * dx, z - az - f * dz);
-        if (d < best) [best, half] = [d, at(j, 2) + (at(j + 1, 2) - at(j, 2)) * f];
+        const ox = x - ax - f * dx;
+        const oz = z - az - f * dz;
+        const d = ox * ox + oz * oz;
+        if (d >= best) continue;
+        best = d;
+        offX = ox;
+        offZ = oz;
+        half = at(j, 2) + (at(j + 1, 2) - at(j, 2)) * f;
       }
-      return (k[0] as number) - Math.abs(best - half);
+      return (k[0] as number) - Math.abs(Math.hypot(offX, offZ) - half);
     },
   },
   // The pointwise natives of the shares (a grass stand's `where`, `damping` and `lean`): computed on the CPU and
