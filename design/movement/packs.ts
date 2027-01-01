@@ -5,6 +5,7 @@
 export const BUILT: Record<string, string> = {
   Core: 'The poses that all the others are got to by.',
   'Seated stretches': 'Folds, twists and boats from a seat with the legs long.',
+  'Sitting and breath': 'Settled seats, and the breathing that is done in them.',
 };
 
 export interface Proposed {
@@ -376,40 +377,6 @@ export const PROPOSED: readonly Proposed[] = [
       ['Forearm plank', 'Dolphin'],
       ['Reverse tabletop', 'Upward plank'],
       ['Eight-point', 'Puppy'],
-    ],
-  },
-  {
-    name: 'Sitting and breath',
-    says: 'Settled seats, and the breathing that is done in them.',
-    requires: ['Core'],
-    tree: [
-      ['Lotus', ['Half lotus', 'Belly breath', 'Easy seat']],
-      ['Staff', ['Sitting, legs forward, hands behind', 'Bound angle', 'Seated gate']],
-      [
-        'Sitting, legs forward, hands behind',
-        ['Sitting, leaning back on the hands', 'Sitting, one knee up, leaning back'],
-      ],
-      [
-        'Easy seat',
-        [
-          'Revolved easy seat',
-          'Easy seat, bending sideways',
-          'Cross-legged forward fold',
-          'Seated cactus arms',
-          'Cow face',
-        ],
-      ],
-      [
-        'Belly breath',
-        ['Ocean breath', 'Alternate nostril breath', 'Humming bee breath', 'Bellows breath', 'Skull-shining breath'],
-      ],
-      ['Revolved easy seat', ['Revolved easy seat, bound']],
-    ],
-    more: [
-      ['Bound angle', 'Easy seat'],
-      ['Half lotus', 'Easy seat'],
-      ['Staff', 'Easy seat'],
-      ['Sitting, leaning back on the hands', 'Easy seat'],
     ],
   },
   {

@@ -241,3 +241,27 @@ test('a hand that bears the body lies flat, and one that only touches the floor 
   const [wrist, , tip] = heights('Crouching, hands to the floor', 'L');
   assert.ok(wrist - tip > 0.1, 'who squats only reaches down to the floor');
 });
+test('the arms of Boat and the hands of Skull-shining breath are beside or on the legs, not in them', async () => {
+  const { everyPose } = await import('../scripts/movement/library-files.ts');
+  const { poseOf } = await import('../scripts/movement/library.ts');
+  const entries = everyPose();
+  const mix = (a, b, share) => a.map((x, i) => x + (b[i] - x) * share);
+  const steps = Array.from({ length: 21 }, (_, i) => i / 20);
+  for (const name of ['Boat', 'Skull-shining breath']) {
+    const { wp } = fk(
+      body,
+      poseOf(
+        body,
+        entries.find((entry) => entry.name === name),
+      ),
+    );
+    const at = (bone) => wp[body.h.bones.indexOf(bone)];
+    const line = (from, to) => steps.map((share) => mix(at(from), at(to), share));
+    for (const side of ['L', 'R']) {
+      const arm = [...line(`lowerarm01.${side}`, `wrist.${side}`), ...line(`wrist.${side}`, `finger3-1.${side}`)];
+      const leg = [...line(`upperleg01.${side}`, `lowerleg01.${side}`), ...line(`lowerleg01.${side}`, `foot.${side}`)];
+      const gap = Math.min(...arm.flatMap((a) => leg.map((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))));
+      assert.ok(gap > 0.06, `${name}, ${side}: the arm is ${gap.toFixed(3)} m from the middle of the leg`);
+    }
+  }
+});
