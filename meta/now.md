@@ -4,7 +4,7 @@
 
 ## First: the Painted look (Shawn, 31 December)
 
-Live, and the default: [`painted.md`](design/painted.md). Crowns follow the real trees; the sky stays realistic (he settled it). The tour still begins Realistic. **He follows it at `/painted/`** (`design/painted.ts`): add pictures. 1.9 ms, against 6.5. The scene's `visibility` is 60 km, for every look. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
+Live, and the default: [`painted.md`](design/painted.md). Crowns follow the real trees; the sky stays realistic (he settled it). The tour still begins Realistic. **He follows it at `/painted/`** (`design/painted.ts`): add pictures. **Next, on his word:** ask only for what it needs at opening; mist, moving water.
 
 ## Then: smooth on Shawn's Android, a Galaxy A14 5G (Shawn, 28 December)
 
