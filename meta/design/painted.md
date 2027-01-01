@@ -30,7 +30,9 @@ is named in the messages, never left out silently.
 - **An illustrated landscape** (Shawn, 31 December, with a picture to aim for): outline, colour, depth and light first, and grain last.
   Smooth shading looked synthetic, straight-sided pieces like a low-poly game, and flat curved patches like a drawn-on swoosh. What he wants
   lies between flat vector art and shaded 3D: natural light on the forms as they are, in broad patches with softly broken edges.
-- **A crown** is the tree's own volume, wrapped and smoothed (Shawn, 1 January). Its shoots fill a small grid of cells; that is let out until the gaps
+- **A crown** is a volume for each trunk, if the tree looks large (`plant-rough.ts`, `masses`); a trunk's bark shows its marks, as far as
+  it is pale, from Realistic's own picture (`wood_fs`).
+- **Each volume** is the tree's own, wrapped and smoothed (Shawn, 1 January). Its shoots fill a small grid of cells; that is let out until the gaps
   between the boughs close, and taken in again as far; and the face of it toward the Eye is kept as a picture of 80 by 112 (`crown-seen.ts`): whether
   it is there, which way it is turned, and how far to its side it is, which the strokes go round by. Once a tree, in the worker: a pixel looks it up
   (`crown_fs`). Outline and light come from the one volume, so nothing about a crown is made up.

@@ -2,10 +2,13 @@
 // of its trunks and largest limbs. Its program is told that nothing finer is worth making, so it never makes a twig or a
 // leaf (plant-shapes.ts, build). A worker: the page asks it for the trees that paper shows (painting.js).
 import type { Look } from '../language/eval.ts';
-import { type Ball, crownSeen, type Seen } from './crown-seen.ts';
+import { type Ball, cellOf, crownSeen, type Seen } from './crown-seen.ts';
 import { PLACES } from './plant-looks.ts';
 import { type Piece, type Plant, roughly, type Standing, type V3 } from './plant-shapes.ts';
 import { type Shown, withLooks } from './standing.ts';
+
+/** places along wood: where, half its width, and how far along it */
+export type Line = [...V3, number, number][];
 
 /** the finest that is made: a share of the tree's height, and metres at least */
 const [FINE, LEAST] = [0.03, 0.2];
@@ -22,9 +25,12 @@ const LIMBS = 6;
 
 /** Lengths from the tree's foot: x east, y up, z south. */
 export interface Rough {
-  crown: Seen;
-  /** its trunks and their largest limbs: each place with half the width there, and which trunk it is of */
-  wood: { trunk: number; line: [...V3, number][] }[];
+  /** What its crown is of, the farthest first: each trunk fills a volume of its own, and they stand one in another. (One that looks small is
+   * all one.) With each are its trunks and their largest limbs: at each place half the width there, and how far along the bark it is; and how near
+   * that trunk is beside the others, 0 to 1 (null: there is one) */
+  masses: { crown: Seen; near: number | null; wood: { near: number | null; line: Line }[] }[];
+  /** which picture its bark is (plant-shapes.ts, BARK_PICTURES) */
+  bark: number;
   /** the first of its matters: its leaves', and its bark's after it (plant-looks.ts) */
   matters: number;
 }
@@ -50,7 +56,6 @@ function seenFrom(balls: readonly Ball[], [x, y, z]: V3): Ball[] {
   });
 }
 
-type Line = [...V3, number][];
 /** so many places along a line, evenly by its length */
 function sampled(line: Line): Line {
   const along = [0];
@@ -70,56 +75,88 @@ function sampled(line: Line): Line {
   });
 }
 
-function woodOf(pieces: readonly Piece[], [fx, fy, fz]: V3, [low, high]: [number, number]): Rough['wood'] {
-  const strands: Line[] = [];
-  for (const { at, way, w0, w1, along } of pieces) {
-    const own = (p: V3, half: number): Line[number] => [p[0] - fx, p[1] - fy, p[2] - fz, half];
-    if (along === 0) strands.push([own(at, w0)]);
-    (strands.at(-1) as Line).push(own([at[0] + way[0], at[1] + way[1], at[2] + way[2]], w1));
+/** a trunk, and what grows from it */
+interface Stem {
+  strands: Line[];
+  shoots: Piece[];
+}
+const isTrunk = (line: Line): boolean => (line[0] as Line[number])[1] <= 0;
+/** A tree's trunks, each with its own. (A tree's form draws a trunk and then all that it bears: prelude.form, tree.) */
+function stemsOf(pieces: readonly Piece[], [fx, fy, fz]: V3): Stem[] {
+  const stems: Stem[] = [];
+  const last = (): Stem => {
+    const stem = stems.at(-1);
+    if (!stem) throw new Error('A tree’s form draws a limb or a shoot before any trunk.');
+    return stem;
+  };
+  for (const piece of pieces) {
+    if (piece.picture >= 0) {
+      last().shoots.push(piece);
+      continue;
+    }
+    const { at, way, w0, w1, along } = piece;
+    const own = (p: V3, half: number, on: number): Line[number] => [p[0] - fx, p[1] - fy, p[2] - fz, half, on];
+    if (along === 0) {
+      const line: Line = [own(at, w0, 0)];
+      if (isTrunk(line)) stems.push({ strands: [], shoots: [] });
+      last().strands.push(line);
+    }
+    const end: V3 = [at[0] + way[0], at[1] + way[1], at[2] + way[2]];
+    (last().strands.at(-1) as Line).push(own(end, w1, along + Math.hypot(...way)));
   }
-  const isTrunk = (line: Line): boolean => (line[0] as Line[number])[1] <= 0;
+  return stems;
+}
+/** a trunk's largest limbs, and then itself, in a crown that goes from so low to so high */
+function woodOf(strands: readonly Line[], [low, high]: [number, number]): Line[] {
   // (what is high in the crown is behind its leaves)
   const top = low + 0.7 * (high - low);
   const trunks = strands.filter(isTrunk).map((line) => line.filter(([, y], i) => i < 2 || y < top));
-  const thickOf = (line: Line): number =>
-    line.reduce((most, [, y, , half]) => (y > 1 ? Math.max(most, half) : most), 0);
-  const limbs = trunks.map((): Line[] => []);
-  for (const line of strands) {
-    const [x, y, z, half] = line[0] as Line[number];
-    if (isTrunk(line) || y > low + LOW * (high - low)) continue;
-    // whose it is: the trunk that comes nearest to where it starts
-    const off = trunks.map((trunk) => Math.min(...trunk.map((p) => Math.hypot(p[0] - x, 0.3 * (p[1] - y), p[2] - z))));
-    const own = off.indexOf(Math.min(...off));
-    if (own >= 0 && half >= THICK * thickOf(trunks[own] as Line)) (limbs[own] as Line[]).push(line);
-  }
-  return trunks.flatMap((line, trunk) => [
-    ...(limbs[trunk] as Line[])
-      .sort((a, b) => (b[0] as Line[number])[3] - (a[0] as Line[number])[3])
-      .slice(0, LIMBS)
-      .map((limb) => ({ trunk, line: sampled(limb) })),
-    { trunk, line: sampled(line) },
-  ]);
+  const thick = Math.max(...trunks.flat().map(([, y, , half]) => (y > 1 ? half : 0)));
+  const begins = (line: Line): Line[number] => line[0] as Line[number];
+  const limbs = strands.filter(
+    (line) => !isTrunk(line) && begins(line)[1] <= low + LOW * (high - low) && begins(line)[3] >= THICK * thick,
+  );
+  limbs.sort((a, b) => begins(b)[3] - begins(a)[3]);
+  return [...limbs.slice(0, LIMBS), ...trunks].map(sampled);
 }
 
 /** @param t a tree where it stands @param grown how far it has grown, 0 to 1 */
 export function roughOf(t: Standing & { matters: number }, grown: number): Rough {
+  const [fx, , fz] = t.foot;
+  // (by where a trunk is between its foot and its crown)
+  const away = ({ strands: [trunk = []] }: Stem): number => {
+    const [x, , z] = trunk[trunk.length >> 1] ?? [0, 0, 0];
+    return x * fx + z * fz;
+  };
   const pieces = roughly(t, Math.max(LEAST, FINE * t.height));
-  const shoots = pieces.filter(({ picture }) => picture >= 0);
-  const balls = ballsOf(shoots, t.foot);
-  const low = within(
-    balls.map(([, y, , r]) => y - r),
-    FEW,
-  );
-  const high = balls.reduce((most, [, y, , r]) => Math.max(most, y + r), -Infinity);
-  const wood = woodOf(
-    pieces.filter(({ picture }) => picture < 0),
-    t.foot,
-    [low, high],
-  );
-  const detail = t.height * grown > NEAR * Math.hypot(...t.foot) ? 1 : 0.5;
+  const stems = stemsOf(pieces, t.foot).sort((a, b) => away(b) - away(a));
+  const nearOf = (stem: Stem) => (stems.length > 1 ? stems.indexOf(stem) / (stems.length - 1) : null);
   // (one that is half as large looks as it would from twice as far)
-  const crown = crownSeen(seenFrom(balls, t.foot.map((n) => n / grown) as V3), detail);
-  return { crown, wood, matters: t.matters };
+  const at = t.foot.map((n) => n / grown) as V3;
+  const large = t.height * grown > NEAR * Math.hypot(...t.foot);
+  const detail = large ? 1 : 0.5;
+  const borne = stems.flatMap(({ shoots }) => shoots);
+  const cell = cellOf(seenFrom(ballsOf(borne, t.foot), at), detail);
+  const massOf = (of: readonly Stem[], near: number | null): Rough['masses'][number] => {
+    const balls = ballsOf(
+      of.flatMap(({ shoots }) => shoots),
+      t.foot,
+    );
+    const low = within(
+      balls.map(([, y, , r]) => y - r),
+      FEW,
+    );
+    const high = balls.reduce((most, [, y, , r]) => Math.max(most, y + r), -Infinity);
+    const crown = crownSeen(seenFrom(balls, at), cell, detail);
+    const wood = of.flatMap((stem) => woodOf(stem.strands, [low, high]).map((line) => ({ near: nearOf(stem), line })));
+    return { crown, near, wood };
+  };
+  const apart = large && stems.length > 1 && stems.every(({ shoots }) => shoots.length > 0);
+  return {
+    masses: apart ? stems.map((stem) => massOf([stem], nearOf(stem))) : [massOf(stems, null)],
+    bark: pieces.find(({ picture }) => picture < 0)?.bark ?? 0,
+    matters: t.matters,
+  };
 }
 
 /** what painting.js asks for: these trees, where the feet of each are, and how far each has grown */

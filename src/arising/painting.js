@@ -87,7 +87,7 @@ async function pipelinesOf({ device, code, layout, formats, stats }, { bodies, m
   const land = layoutOf('Arising painting land', [map, map, numbers, map]);
   const form = layoutOf('Arising painting', [
     ...[list, list, list, list, list, map],
-    { visibility: FRAGMENT, texture: { viewDimension: '2d-array' } },
+    ...[1, 2].map(() => ({ visibility: FRAGMENT, texture: { viewDimension: /** @type {const} */ ('2d-array') } })),
   ]);
   const person = layoutOf('Arising painting people', [numbers, map]);
   const one = device.createBindGroupLayout({
@@ -192,9 +192,9 @@ function largest({ plants, behind }) {
 
 /** A tree as its papers are cut, in the order of the program's Crown and Wood. @param {Float32Array} row its own of the plants'
  * table (plant-pieces.ts, layPlants) @param {import('./plant-rough.ts').Rough} rough @param {any[]} matters */
-function treeOf(row, { crown, wood, matters: first }, matters) {
+function treeOf(row, { masses, bark: skin, matters: first }, matters) {
   const [x, y, z, height] = row;
-  const [grown, chance] = [row[11], row[12]];
+  const [grown, chance, ...begins] = row.subarray(11, 15);
   const far = Math.hypot(x, z);
   // (to the right of who looks at it)
   const [right, south] = [-z / far, x / far];
@@ -212,34 +212,30 @@ function treeOf(row, { crown, wood, matters: first }, matters) {
     });
   const [leaf, autumn] = leaves.paints.map((/** @type {any} */ one) => between(one));
   // each trunk is a paper of its own: the nearest is the lightest, and those behind it darker
-  const trunks = [...new Set(wood.map(({ trunk }) => trunk))];
-  const nearer = (/** @type {number} */ trunk) => {
-    const [a, , c] = wood.findLast((one) => one.trunk === trunk).line[3];
-    return a * x + c * z;
-  };
-  trunks.sort((a, b) => nearer(b) - nearer(a));
-  const colourOf = (/** @type {number} */ trunk) => {
-    const place = trunks.length > 1 ? trunks.indexOf(trunk) / (trunks.length - 1) : (chance * 7) % 1;
+  const colourOf = (/** @type {number | null} */ near) => {
+    const place = near ?? (chance * 7) % 1;
     return between(bark.paints[0], place).map(
       (c, k) => c * (0.72 + 0.4 * place) * [1.06, 1, 0.92][k] ** (2 * place - 1),
     );
   };
   const foot = [x, y, -z];
   return {
-    wide: 7 * Math.max(...wood.map(({ line }) => line[0][3])) * grown,
-    seen: crown.picture,
-    crown: (/** @type {number} */ before, /** @type {number} */ at) => [
-      ...[...foot, before, ...leaf, 0, ...(leaves.turns ? autumn : leaf), 0],
-      ...[height * grown, chance, at, 0, ...crown.box.map((n) => n * grown)],
-    ],
-    wood: trunks.flatMap((trunk) =>
-      wood
-        .filter((one) => one.trunk === trunk)
-        .map(({ line }) => (/** @type {number} */ before) => [
-          ...[...foot, before, ...colourOf(trunk), 0, height * grown, chance, 0, 0],
-          ...line.flatMap(([a, b, c, half]) => [...flat([a, Math.max(b, -0.05), c]), half * grown, 0]),
+    wide: 7 * Math.max(...masses.flatMap(({ wood }) => wood.map(({ line }) => line[0][3]))) * grown,
+    // (and so is what each trunk bears)
+    masses: masses.map(({ crown, near, wood }) => ({
+      seen: crown.picture,
+      crown: (/** @type {number} */ before, /** @type {number} */ at) => [
+        ...[...foot, before, ...leaf, 0, ...(leaves.turns ? autumn : leaf), 0],
+        ...[height * grown, chance, at, near === null ? 1 : 0.8 + 0.26 * near, ...crown.box.map((n) => n * grown)],
+      ],
+      wood: wood.map(({ near: own, line }) => (/** @type {number} */ before) => [
+        ...[...foot, before, ...colourOf(own), skin, height * grown, chance, ...begins],
+        ...line.flatMap(([a, b, c, half, along]) => [
+          ...flat([a, Math.max(b, -0.05), c]),
+          ...[half * grown, along * grown],
         ]),
-    ),
+      ]),
+    })),
   };
 }
 /** How many of the land's sheets are before a form: those that end nearer than it stands. @param {Float32Array} edges @param {number[]} foot */
@@ -304,7 +300,7 @@ export const NONE = {
     table: () => NONE,
     standing: () => ({ plants: new Float32Array(), behind: new Uint8Array() }),
     asked: () => ({ plants: [], looks: [] }),
-    matters: () => [],
+    ...{ matters: () => [], bark: () => null },
     grow() {},
   },
   rocks: { forms: () => NONE, programs: () => [], shapes: () => [] },
@@ -400,6 +396,10 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     device.queue.writeTexture({ texture }, data, { bytesPerRow: 4 * each * size[0] }, size);
     return texture;
   };
+  /** in the place of the barks' pictures, where there is no tree */
+  const bare = gpu.texture({
+    ...{ label: 'Arising painting no bark', format: 'rgba8unorm', size: [1, 1, 1], usage: TEXTURE_BINDING },
+  });
   const deep = (/** @type {number} */ side) =>
     gpu.texture({ label: 'Arising painting depth', size: [side, side], format: FORMAT, usage: RENDER_ATTACHMENT });
   /** Lays one form flat in its own picture. @param {GPUCommandEncoder} encoder @param {GPUTexture} to @param {number} at which of them */
@@ -533,13 +533,16 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     const grounded = cards.filter((card) => card.from !== 'tufts');
     const unders = listed(grounded, UNDER_NUMBERS, (card) => underOf(card, ground));
     for (const card of grounded) card.under = card.at;
-    const crowned = those('trees');
-    const crowns = listed(crowned, CROWN_NUMBERS, (card) => card.crown(card.before, card.at));
+    /** the volumes of every crown, one tree after another, each with its wood */
+    const masses = those('trees').flatMap((card) =>
+      card.masses.map((/** @type {any} */ mass) => Object.assign(mass, { before: card.before })),
+    );
+    const crowns = listed(masses, CROWN_NUMBERS, (mass) => mass.crown(mass.before, mass.at));
     const seenCrowns = gpu.texture({
-      ...{ label: 'Arising painting crowns', format: 'rgba8unorm', size: [...SEEN, Math.max(1, crowned.length)] },
+      ...{ label: 'Arising painting crowns', format: 'rgba8unorm', size: [...SEEN, Math.max(1, masses.length)] },
       usage: TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
-    for (const { seen: picture, at } of crowned)
+    for (const { seen: picture, at } of masses)
       device.queue.writeTexture({ texture: seenCrowns, origin: [0, 0, at] }, picture, { bytesPerRow: 4 * SEEN[0] }, [
         ...SEEN,
       ]);
@@ -550,12 +553,9 @@ export function createPainting(context, scene, others = Promise.resolve()) {
         ...[...foot, before, ...clothes, tall, chance, 2 * half, 0, ...line],
       ],
     );
-    // (each tree's trunks and limbs, one tree after another)
-    const strips = cards
-      .filter((card) => card.wood)
-      .flatMap((card) => card.wood.map((/** @type {any} */ row) => ({ card, row })));
-    const woods = listed(strips, WOOD_NUMBERS, ({ card, row }) => row(card.before));
-    for (const { card, at } of strips) card.firstWood ??= at;
+    const strips = masses.flatMap((mass) => mass.wood.map((/** @type {any} */ row) => ({ mass, row })));
+    const woods = listed(strips, WOOD_NUMBERS, ({ mass, row }) => row(mass.before));
+    for (const { mass, at } of strips) mass.firstWood ??= at;
     /** the triangles of these, one form after another, and where each one's are @param {number[][]} lists */
     const triangles = (lists) => {
       const all = new Float32Array(
@@ -595,7 +595,7 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     const ofForms = bound(drawn.form, [
       ...[crowns, facets.buffer, woods, stoneRows, unders].map((buffer) => ({ buffer })),
       high,
-      seenCrowns.createView({ dimension: '2d-array' }),
+      ...[seenCrowns, plants.bark() ?? bare].map((pictures) => pictures.createView({ dimension: '2d-array' })),
     ]);
     /** where each of the people is, which goes on changing */
     const persons = things.people.map(() => {
@@ -658,7 +658,7 @@ export function createPainting(context, scene, others = Promise.resolve()) {
     };
     const made = [];
     let pass = begun();
-    for (const { from, at, wood, firstWood, under, drawn: own } of laid.cards) {
+    for (const { from, at, masses = [], under, drawn: own } of laid.cards) {
       if (from === 'people') {
         made.push(pass.finish({ label }));
         pass = begun();
@@ -668,14 +668,16 @@ export function createPainting(context, scene, others = Promise.resolve()) {
         pass.setPipeline(drawn.get('under', format));
         pass.draw(4, 1, 0, under);
       }
-      if (wood?.length > 0) {
-        pass.setPipeline(drawn.get('wood', format));
-        pass.draw(WOOD_CORNERS, wood.length, 0, firstWood);
-      }
-      if (from === 'trees') {
+      // (a trunk goes up into its own volume, and before those behind it)
+      for (const mass of masses) {
+        if (mass.wood.length > 0) {
+          pass.setPipeline(drawn.get('wood', format));
+          pass.draw(WOOD_CORNERS, mass.wood.length, 0, mass.firstWood);
+        }
         pass.setPipeline(drawn.get('crown', format));
-        pass.draw(CROWN_CORNERS, 1, 0, at);
-      } else if (from === 'rocks') {
+        pass.draw(CROWN_CORNERS, 1, 0, mass.at);
+      }
+      if (from === 'rocks') {
         pass.setPipeline(drawn.get('stone', format));
         pass.draw(own.count, 1, own.first, at);
       }
@@ -756,7 +758,7 @@ export function createPainting(context, scene, others = Promise.resolve()) {
       gone = true;
       if (laid) freed(laid);
       if (tile) gpu.free(tile);
-      gpu.free(paper);
+      for (const one of [paper, bare]) gpu.free(one);
     },
   };
 }

@@ -2,6 +2,7 @@
 // How the sheets of cut paper look (painting.js): the land's, mountains too, all in one program for the whole picture; crowns;
 // the planes that rocks are cut into (painting-pieces.js); and trunks and people. One brush goes over all of it, from one tile of
 // strokes (painting-tooth.js).
+import { BARK_M, BARK_SIDE } from './bark-wgsl.js';
 import { SOLID_PAINTED_WGSL } from './painted.ts';
 import { ENDS, FACE_HIGH, FACE_LOW, FACE_ROUND, FACE_TOP, HILLS, NARROWS, ROUND, SHEETS } from './painting-cut.js';
 import { ACROSS } from './painting-ground.js';
@@ -366,10 +367,11 @@ export const FORM_WGSL = (
 ) => /* wgsl */ `${PAPER(materials)}
 ${SOLID_PAINTED_WGSL(programs)}
 // foot: from the Eye, east, up and north; before: how many of the land's sheets are before it; what it is of, and in autumn
-// at: which of the pictures is its own; box: where that lies, metres from its foot: left, low, right, high
-struct Crown { foot: vec3f, before: f32, leaf: vec4f, autumn: vec4f, height: f32, chance: f32, at: f32, b: f32, box: vec4f }
-// a trunk or a limb: its colour; each place along it: aside from the foot, up, and half its width
-struct Wood { foot: vec3f, before: f32, colour: vec4f, height: f32, chance: f32, a: f32, b: f32, line: array<vec4f, ${PLACES}> }
+// at: which of the pictures is its own; tone: how light it is beside the others that its tree has; box: where that lies, metres from its foot: left, low, right, high
+struct Crown { foot: vec3f, before: f32, leaf: vec4f, autumn: vec4f, height: f32, chance: f32, at: f32, tone: f32, box: vec4f }
+// a trunk or a limb: its colour; each place along it: aside from the foot, up, half its width, and how far along it that is, metres; its bark's picture
+// (colour.w), and where in that it begins, as in Realistic
+struct Wood { foot: vec3f, before: f32, colour: vec4f, height: f32, chance: f32, begins: vec2f, line: array<vec4f, ${PLACES}> }
 // covers: how high the ground before it comes, at places from its left side to its right, metres over its foot
 struct Rock { foot: vec3f, before: f32, clothes: vec4f, tall: f32, chance: f32, wide: f32, c: f32, covers: array<vec4f, ${ACROSS / 4}> }
 @group(1) @binding(0) var<storage, read> crowns: array<Crown>;
@@ -380,6 +382,8 @@ ${EDGES(5)}
 ${LYING}${PIECES}
 /** each crown as the Eye sees it: whether it is there, how it is turned, and how far to its side it is (crown-seen.ts) */
 @group(1) @binding(6) var seen: texture_2d_array<f32>;
+/** the pictures of bark (bark-wgsl.js) */
+@group(1) @binding(7) var bark: texture_2d_array<f32>;
 /** how far the wind takes a tree's tip, a share of its height */
 fn bentBy(push: f32, chance: f32) -> f32 { return 0.004 * push + 0.006 * sin(1.3 * clock() + 20.0 * chance) * min(abs(push), 6.0) / 6.0; }
 /** a corner of a tree's paper, from how far aside and how far up it is: the wind bends it from its foot */
@@ -405,7 +409,7 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   let chance = crowns[number].chance;
   // (an olive paper, not a green one)
   let leaf = mix(crowns[number].leaf.rgb, crowns[number].autumn.rgb, seasonNow().turned);
-  let colour = snowedOn(mix(vec3f(dot(leaf, vec3f(0.3, 0.6, 0.1))), leaf, 0.84) * ownPaper(chance) * vec3f(1.00, 0.96, 0.72), 0.75, chance) * toneOf(far);
+  let colour = snowedOn(mix(vec3f(dot(leaf, vec3f(0.3, 0.6, 0.1))), leaf, 0.84) * ownPaper(chance) * vec3f(1.00, 0.96, 0.72), 0.75, chance) * toneOf(far) * crowns[number].tone;
   let clip = cornerOf(at, foot + vec3f(0.0, 0.5 * crowns[number].height, 0.0));
   let away = normalize(foot.xz);
   let light = lightWay();
@@ -434,7 +438,7 @@ struct Leafy { @builtin(position) clip: vec4f, @location(0) on: vec3f, @location
   let faces_ = vec3f(2.0 * seen_.yz - 1.0, 0.0);
   let faces = vec3f(faces_.xy, sqrt(max(1.0 - dot(faces_, faces_), 0.0)));
   let round = asin(clamp(2.0 * seen_.w - 1.0, -1.0, 1.0));
-  let own = fract(e.met.w * vec2f(13.0, 37.0));
+  let own = fract(e.met.w * vec2f(13.0, 37.0) + crowns[number].tone * vec2f(5.0, 11.0));
   let laid = vec2f(2.3 * up + 0.10 * round, 0.60 * (round - 1.9 * up)) + own;
   let brush = strokesAt(laid, log2(max(length(fwidth(laid)) * ${TOOTH}.0, 1.0)) - 0.9);
   let bristles = bristlesAt(laid) * plainer(e.on.z);
@@ -520,12 +524,13 @@ fn coveredTo(number: u32, aside: f32) -> f32 {
 // straight over the whole of a paper that narrows); its three flat strips' colours
 struct Strip { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location(1) across: vec2f, @location(2) @interpolate(flat) left: vec3f,
   @location(3) @interpolate(flat) middle: vec3f, @location(4) @interpolate(flat) right: vec3f,
-  @location(5) @interpolate(flat) before: f32 }
+  @location(5) @interpolate(flat) before: f32, @location(6) along: f32, @location(7) @interpolate(flat) skin: vec3f,
+  @location(8) @interpolate(flat) pale: f32 }
 @vertex fn wood_vs(@builtin(vertex_index) id: u32, @builtin(instance_index) number: u32) -> Strip {
   let foot = woods[number].foot;
   let height = woods[number].height;
   let k = i32(id >> 1u);
-  let here = woods[number].line[k].xyz;
+  let here = woods[number].line[k];
   let run = woods[number].line[min(k + 1, ${PLACES - 1})].xy - woods[number].line[max(k - 1, 0)].xy;
   let side = select(-1.0, 1.0, (id & 1u) == 1u);
   let aside = normalize(vec2f(run.y, -run.x) + vec2f(1e-5, 0.0)) * side;
@@ -533,7 +538,8 @@ struct Strip { @builtin(position) clip: vec4f, @location(0) on: vec2f, @location
   let clip = cornerOf(at, foot + vec3f(0.0, 0.5 * height, 0.0));
   let own = woods[number].colour.rgb * toneOf(length(foot)) * vec3f(1.10, 0.92, 0.88);
   return Strip(clip, lookedAt(at, foot), vec2f(side, 1.0) * max(here.z, 1e-4), stripAt(own, foot, -0.8), stripAt(own, foot, -0.05), stripAt(own, foot, 0.8),
-    woods[number].before);
+    woods[number].before, here.w, vec3f(woods[number].begins, woods[number].colour.w),
+    smoothstep(0.12, 0.45, dot(woods[number].colour.rgb, vec3f(0.2, 0.7, 0.1))));
 }
 /** (a trunk is round: from side to side it faces from one hand to the other, by way of the Eye) */
 fn stripAt(own: vec3f, foot: vec3f, side: f32) -> vec3f {
@@ -546,7 +552,13 @@ fn stripAt(own: vec3f, foot: vec3f, side: f32) -> vec3f {
   let px = max(fwidth(across), 1e-4);
   let share = clamp((1.0 - abs(across)) / px, 0.0, 1.0) * overLand(e.clip.xy, e.before);
   let colour = mix(mix(e.left, e.middle, smoothstep(-0.7, -0.1, across)), e.right, smoothstep(0.0, 0.7, across));
-  let lit = colour * brushed(e.on, 10.0, strokesAt(upward(e.on), levelOf(40.0)));
+  // (what its bark is marked with, where that is in Realistic: the marks lie deeper than the most of it)
+  let on = vec2f(asin(clamp(across, -1.0, 1.0)) * e.across.y, e.along) / vec2f(${BARK_M.join(', ')}) + e.skin.xy;
+  let level = max(log2(fwidth(e.along) * ${BARK_SIDE / BARK_M[1]}) + 0.5, 2.0);
+  let deep = textureSampleLevel(bark, tiled, on, i32(e.skin.z), 9.0).z - textureSampleLevel(bark, tiled, on, i32(e.skin.z), level).z;
+  // (they are black, and show as much as the bark is pale)
+  let marked = 1.0 - 0.88 * smoothstep(0.06, 0.20, deep) * e.pale;
+  let lit = colour * marked * brushed(e.on, 10.0, strokesAt(upward(e.on), levelOf(40.0)));
   if share <= 0.0 { discard; }
   return vec4f(lit * share, share);
 }`;

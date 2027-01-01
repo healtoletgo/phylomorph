@@ -6,7 +6,7 @@ import { SEEN } from './plant-looks.ts';
 /** metres from the tree's foot: to the right of who looks, up, and away from them; and how far it reaches round that */
 export type Ball = [number, number, number, number];
 
-/** cells from the crown's foot to its tip, or from side to side if that is more. One that looks small has half as many, and
+/** cells from the foot to the tip of all that the tree bears, or from side to side if that is more. One that looks small has half as many, and
  * all that is counted in cells is half as much: the same shape, for an eighth of the work */
 const CELLS = 46;
 /** It is wrapped: it goes out until the gaps between its boughs close, and then comes in again as far. Each is a softening,
@@ -28,8 +28,8 @@ interface Volume {
   full: Float32Array;
 }
 
-function filled(balls: readonly Ball[], detail: number): Volume {
-  const rim = ROUND * detail;
+/** the corners of the box that these are in */
+function boxOf(balls: readonly Ball[]): { from: [number, number, number]; to: number[] } {
   const from: [number, number, number] = [Infinity, Infinity, Infinity];
   const to = [-Infinity, -Infinity, -Infinity];
   for (const ball of balls)
@@ -37,7 +37,17 @@ function filled(balls: readonly Ball[], detail: number): Volume {
       from[k] = Math.min(from[k] as number, (ball[k] as number) - ball[3]);
       to[k] = Math.max(to[k] as number, (ball[k] as number) + ball[3]);
     }
-  const cell = Math.max(...to.map((t, k) => t - (from[k] as number))) / (CELLS * detail);
+  return { from, to };
+}
+/** how large a cell is for a tree that bears all of these: each of its volumes is wrapped as closely @param detail 1, or a half for one
+ * that looks small */
+export function cellOf(balls: readonly Ball[], detail: 1 | 0.5): number {
+  const { from, to } = boxOf(balls);
+  return Math.max(...to.map((t, k) => t - (from[k] as number))) / (CELLS * detail);
+}
+function filled(balls: readonly Ball[], cell: number, detail: number): Volume {
+  const rim = ROUND * detail;
+  const { from, to } = boxOf(balls);
   const size = to.map((t, k) => Math.ceil((t - (from[k] as number)) / cell) + 2 * rim) as Volume['size'];
   for (let k = 0; k < 3; k++) from[k] = (from[k] as number) - rim * cell;
   const [w, h, d] = size;
@@ -139,10 +149,10 @@ function roundOf([w, h]: Volume['size'], face: Float32Array): (i: number, j: num
   };
 }
 
-/** @param detail 1, or a half for one that looks small */
-export function crownSeen(balls: readonly Ball[], detail: 1 | 0.5): Seen {
-  const volume = filled(balls, detail);
-  const { cell, from, size } = volume;
+/** @param cell and @param detail as cellOf has them */
+export function crownSeen(balls: readonly Ball[], cell: number, detail: 1 | 0.5): Seen {
+  const volume = filled(balls, cell, detail);
+  const { from, size } = volume;
   const wrapped = softened(size, volume.full, OUT.soft * detail).map((full) => Number(full >= OUT.full));
   const face = faceOf(volume, softened(size, wrapped, IN.soft * detail));
   const round = roundOf(size, face);
